@@ -1,0 +1,47 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\ExperimentNumber}{039}
+\newcommand{\AppendixFooter}{G-set / discrete refinement}
+\usepackage{maxcut-appendix}
+\begin{document}
+\appendixheading{EXPERIMENT 039 / EMPIRICAL RESULTS}{Discrete refinement of frozen rounding solutions}{71 G-set graphs; 30 matched starts; no new EVA solves}
+\textbf{Research question.} Does direct optimization improve frozen cuts, and does the rounding initialization remain useful after refinement? Does ensemble entropy provide better exact-block neighborhoods than uniform selection?
+\section{Experimental design}
+For each graph and each of three initializers, recover the highest-scoring partition of every Experiment038 trajectory (patience 300), verifying its SHA-256 provenance and original signed cut. Compare eight refinement arms; each non-control arm receives a one-second search budget per start (early stopping and one-operation overrun permitted). Five pilot graphs also have 30 random-label starts. Pilot checkpoints are reused in the full benchmark.
+For spin labels \(x_i\in\{-1,1\}\), the objective is
+\[
+ C(x)=\frac12\sum_{\{i,j\}\in E}w_{ij}(1-x_ix_j),\qquad
+ \Delta_i=x_i(Wx)_i .
+\]
+Quality is \(100C/B_g\), with \(B_g\) the archived best-known cut. Values above 100 are possible for uncertified references and are not automatically new public records. Best-of-30 maximizes within a graph and arm; graph-equal means give each graph equal weight.
+\section{Methods compared}
+\begin{description}
+\item[None.] Frozen start, no changes.
+\item[1-flip.] Greedily take the largest positive \(\Delta_i\) until no improvement or time budget.
+\item[2-flip.] After greedy convergence, check every adjacent pair for positive \(\Delta_i+\Delta_j-2w_{ij}x_ix_j\). Nonadjacent pairs cannot improve at a 1-flip optimum. Accept a pair atomically and repeat.
+\item[Tabu.] Repeatedly choose the best admissible flip, including worsening moves; finite randomized tenure with aspiration for a new best.
+\item[Adaptive perturbation.] BLS-inspired variant (not a faithful reproduction): greedy ascent alternates with mostly high-gain and some random flips, adapting strength to stagnation. Retain historical best.
+\item[Path relinking.] Greedy ascent then greedily flip differing vertices toward an aligned guide sampled from the ten highest-scoring archived solutions; retain best encountered, return to incumbent and repeat.
+\item[Entropy block / Random block.] At a 1-flip optimum, select 12 vertices using probabilities proportional to aligned ensemble binary entropy plus 0.05, or uniformly. Enumerate all \(2^{12}\) subsets by Gray code, keeping the rest fixed, accept only positive joint gain, then resume greedy ascent.
+\end{description}
+\sectionpage{Primary numerical results}
+\input{findings.tex}
+\begin{table}[H]\centering
+\caption{Graph-equal mean best-of-30 reference attained, percent.}
+\input{best_table.tex}
+\end{table}
+\resultfigure[.38\textheight]{quality}{Mean-of-30 and best-of-30 attained reference.}{Compare fixed refinement arms within the same initializer.}
+\sectionpage{Graph-level best solutions}
+\resultfigure[.72\textheight]{graph_best}{Best-of-30 for the best available non-control arm within each initializer (in-sample oracle). Black markers show unrefined controls.}{The zero-based axes avoid exaggerated bar lengths; the archived reference is 100 percent.}
+\sectionpage{Graph heterogeneity}
+\resultfigure[.72\textheight]{heatmap}{Best-of-30 improvement over the matching unrefined control, by graph and arm.}{Graph-level differences show where each search procedure helps.}
+\sectionpage{Entropy-guided neighborhood ablation}
+\begin{table}[H]\centering
+\caption{Paired graph-mean entropy minus random-block quality, percentage points; nominal 95 percent graph bootstrap intervals (10,000 draws).}
+\input{entropy_table.tex}
+\end{table}
+\resultfigure[.48\textheight]{ablation}{Entropy versus uniform block selection and measured search-time versus gain; labels 1--7 correspond to the non-control arm order.}{Intervals are descriptive of this benchmark mix; graph families may be dependent.}
+\sectionpage{Random-start pilot and reproducibility}
+\resultfigure[.33\textheight]{pilot}{Five pilot graphs only: randomly assigned labels compared with the three archived initializers under identical refinement policies.}{This small pilot is exploratory and not a full benchmark.}
+All improvement records retain packed partitions, timestamps and move counts in the durable VM archive. Every recorded incumbent is rescored against the original signed edge list. No prior numerical archive is modified. Reported elapsed times are wall-clock times under parallel load; deadlines are approximate and trajectories are not bitwise reproducible under time limits. Entropy is a heuristic disagreement measure, not calibrated posterior probability. Neither tabu, adaptive perturbation nor relinking is claimed to be a reference implementation of a published algorithm. The fixed block search is exact only within the sampled neighborhood.
+The full archive manifest, compact summary, figure generator and this LaTeX source accompany the report. Reproduce using the repository protocol and recorded archive paths. No new SDP or EVA solutions are computed.
+\end{document}
