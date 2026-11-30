@@ -1,0 +1,176 @@
+name: Experiment040 - eight-hour record search
+on:
+  push:
+    branches: [experiment040-record-search]
+    paths: ['.github/workflows/experiment040-record-search.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: maxkcut-experiment040
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.repository == 'heri-espino/maxkcut' && github.ref == 'refs/heads/experiment040-record-search'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'numpy>=1.26,<3' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl
+      - run: python scripts/experiment040_record_search.py --test
+  compute:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 540
+    steps:
+      - name: Confirm designated idle VM
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw 'Wrong runner' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active research checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[234][0-9]' }
+          if ($active) { throw 'Another research process appears active; do not compete with the VM' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          fetch-depth: 1
+      - name: Locate existing Conda without changing VM packages
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $prefix=$null
+          if ($env:MAXKCUT_CONDA_PREFIX -and (Split-Path $env:MAXKCUT_CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:MAXKCUT_CONDA_PREFIX }
+          if (-not $prefix -and $env:CONDA_PREFIX -and (Split-Path $env:CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:CONDA_PREFIX }
+          if (-not $prefix -and (Get-Command conda -ErrorAction SilentlyContinue)) {
+            $json=(& conda env list --json | Out-String | ConvertFrom-Json)
+            foreach ($e in @($json.envs)) { if ((Split-Path $e -Leaf) -ieq 'maxkcut' -and (Test-Path (Join-Path $e 'python.exe'))) { $prefix=$e; break } }
+          }
+          if (-not $prefix) {
+            foreach ($candidate in @("$env:LOCALAPPDATA\miniconda3\envs\maxkcut","$env:USERPROFILE\miniconda3\envs\maxkcut",'C:\ProgramData\miniconda3\envs\maxkcut')) {
+              if (Test-Path (Join-Path $candidate 'python.exe')) { $prefix=$candidate; break }
+            }
+          }
+          if (-not $prefix -or -not (Test-Path (Join-Path $prefix 'python.exe'))) { throw 'Existing maxkcut Conda environment unavailable' }
+          Add-Content $env:GITHUB_ENV "EX040_PREFIX=$prefix"
+          Add-Content $env:GITHUB_ENV "EX040_PYTHON=$(Join-Path $prefix 'python.exe')"
+      - name: Eight-hour checkpointed elite search; archive on durable VM path
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          Remove-Item Env:PYTHONHOME -ErrorAction SilentlyContinue
+          $env:PYTHONPATH=(Join-Path (Get-Location).Path 'src')+';'+(Join-Path (Get-Location).Path 'scripts')
+          $env:PYTHONNOUSERSITE='1'
+          $env:NUMBA_NUM_THREADS='1'; $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
+          $base=Split-Path (Split-Path $env:EX040_PREFIX -Parent) -Parent
+          $conda=Join-Path $base 'Scripts\conda.exe'
+          if (-not (Test-Path $conda)) {
+            $cmd=Get-Command conda.exe -ErrorAction SilentlyContinue
+            if (-not $cmd) { throw 'Conda executable unavailable; do not modify environment' }
+            $conda=$cmd.Source
+          }
+          $archive=Join-Path $env:USERPROFILE "maxkcut-archives\experiment040\run-$env:GITHUB_RUN_ID"
+          $source=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment039\run-46434283695'
+          if (-not (Test-Path $source)) { throw 'Frozen E039 archive missing; do not recompute' }
+          New-Item -ItemType Directory -Force -Path $archive | Out-Null
+          Add-Content $env:GITHUB_ENV "EX040_ARCHIVE=$archive"
+          Write-Host "Durable VM archive: $archive"
+          & $conda run --no-capture-output -p $env:EX040_PREFIX python -c "import datetime, numpy, scipy, numba; print('Conda import check passed')"
+          if ($LASTEXITCODE -ne 0) { throw 'Conda import check failed' }
+          & $conda run --no-capture-output -p $env:EX040_PREFIX python -u scripts/experiment040_record_search.py --test
+          if ($LASTEXITCODE -ne 0) { throw 'Synthetic tests failed' }
+          & $conda run --no-capture-output -p $env:EX040_PREFIX python -u scripts/experiment040_record_search.py --source $source --archive $archive --hours 8 --workers 16
+          if ($LASTEXITCODE -ne 0) { throw 'Experiment040 failed; preserve checkpoints and retry same run' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment040-report-input
+          path: ${{ env.EX040_ARCHIVE }}/compact/
+          if-no-files-found: error
+          retention-days: 90
+  report:
+    needs: compute
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment040-report-input
+          path: ${{ runner.temp }}/e040-data
+      - name: Generate compact summaries and figure assets
+        run: |
+          set -euo pipefail
+          python -m pip install 'numpy>=1.26,<3' 'matplotlib==3.10.8' 'pymupdf==1.26.5' 'awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def'
+          python scripts/experiment040_report.py --data "$RUNNER_TEMP/e040-data" --output "$RUNNER_TEMP/e040-latex"
+          cp "$RUNNER_TEMP/e040-data/per_graph.csv" "$RUNNER_TEMP/e040-data/records.csv" "$RUNNER_TEMP/e040-latex/"
+          cp docs/templates/numerical-appendix/experiment040-main.tex "$RUNNER_TEMP/e040-latex/main.tex"
+          cp docs/templates/numerical-appendix/maxcut-appendix.sty "$RUNNER_TEMP/e040-latex/"
+      - name: Install LaTeX and STIX2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-extra texlive-science texlive-fonts-extra poppler-utils
+          kpsewhich stix2.sty
+      - name: Compile and verify appendix
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/e040-latex"
+          latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+          if grep -E 'Overfull \\[hv]box|undefined references|There were undefined' main.log; then exit 1; fi
+          pdffonts main.pdf > "$RUNNER_TEMP/e040-fonts.txt"
+          grep -i 'STIXTwoText' "$RUNNER_TEMP/e040-fonts.txt"
+          grep -i 'STIXTwoMath' "$RUNNER_TEMP/e040-fonts.txt"
+          pdftotext main.pdf "$RUNNER_TEMP/e040-text.txt"
+          grep -F 'Methods compared' "$RUNNER_TEMP/e040-text.txt"
+          mkdir -p "$RUNNER_TEMP/e040-preview"
+          pdftoppm -r 80 -png main.pdf "$RUNNER_TEMP/e040-preview/page"
+          cp main.pdf "$RUNNER_TEMP/Experiment040_Numerical_Appendix.pdf"
+          latexmk -c
+          rm -f main.pdf
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          files=[{"path":str(p),"bytes":p.stat().st_size,"sha256":hashlib.sha256(p.read_bytes()).hexdigest()} for p in sorted(Path(".").rglob("*")) if p.is_file()]
+          Path("provenance.json").write_text(json.dumps({"files":files},indent=2)+"\n")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: experiment040-appendix
+          path: |
+            ${{ runner.temp }}/Experiment040_Numerical_Appendix.pdf
+            ${{ runner.temp }}/e040-latex/
+            ${{ runner.temp }}/e040-preview/
+          if-no-files-found: ignore
+          retention-days: 90
+      - name: Publish compact appendix and provenance only
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config core.autocrlf false
+          root=results/gset/experiment040-record-search/full
+          mkdir -p "$root/latex"
+          cp "$RUNNER_TEMP/Experiment040_Numerical_Appendix.pdf" "$root/"
+          cp "$RUNNER_TEMP/e040-data/storage_manifest.json" "$root/"
+          cp -a "$RUNNER_TEMP/e040-latex/." "$root/latex/"
+          git add -f "$root/"
+          git diff --cached --check
+          git commit -m 'experiment040: publish audited record-search appendix'
+          git push origin HEAD:experiment040-record-search
