@@ -9,6 +9,7 @@ METHODS=("gw","random-sweep","kmeansnm")
 FOLDERS=("gw","hs","kmeansnm")
 def sha(p):
     with Path(p).open("rb") as f: return hashlib.file_digest(f,"sha256").hexdigest()
+def text_sha(p): return hashlib.sha256(Path(p).read_bytes().replace(b"\r\n",b"\n")).hexdigest()
 def load(p): return json.loads(Path(p).read_text(encoding="utf-8"))
 def check(p,h):
     if sha(p)!=h: raise ValueError(f"SHA-256 mismatch: {p}")
@@ -49,8 +50,16 @@ def main(data,source,archive,out,workers):
     data,source,archive,out=map(Path,(data,source,archive,out))
     assert source.resolve()!=archive.resolve() and source.resolve() not in out.resolve().parents and archive.resolve() not in out.resolve().parents
     manifest=load(data/"storage_manifest.json"); oldmanifest=source/"storage_manifest.json"
-    check(oldmanifest,manifest["source_manifest_sha256"])
-    oldfiles={x["path"]:x["sha256"] for x in load(oldmanifest)["files"]}
+    # E038 hashed the *repository checkout* of E037's manifest, not the VM copy.
+    # Require an exact SHA match to one of the two Git checkout line-ending forms.
+    committed=Path("results/gset/experiment037-best-known-dashboards/full/data/storage_manifest.json")
+    raw=committed.read_bytes(); lf=raw.replace(b"\r\n",b"\n")
+    expected=manifest["source_manifest_sha256"]
+    assert expected in {hashlib.sha256(v).hexdigest() for v in (raw,lf,lf.replace(b"\n",b"\r\n"))}, "E037 committed source manifest SHA mismatch"
+    oldfiles={x["path"]:x["sha256"] for x in load(committed)["files"]}
+    vmfiles={x["path"]:x["sha256"] for x in load(oldmanifest)["files"]}
+    assert vmfiles==oldfiles, "E037 VM and trusted committed file manifests differ"
+    print("Verified committed E037 manifest hash and VM file checksum map",flush=True)
     with (data/"per_start_policy.csv").open(newline="",encoding="utf-8") as f:
         rows=list(csv.DictReader(f))
     final=[x for x in rows if int(x["patience"])==300]
@@ -66,7 +75,7 @@ def main(data,source,archive,out,workers):
         p=out/folder/"per_start_policy.csv"
         with p.open("w",newline="",encoding="utf-8") as f:
             writer=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator="\n");writer.writeheader();writer.writerows(x for x in rows if x["method"]==method)
-    (out/"trajectory_manifest.json").write_text(json.dumps({"experiment":"038","source_manifest_sha256":sha(data/"storage_manifest.json"),"policy_sha256":sha(data/"per_start_policy.csv"),"workers":n,"files":outputs},indent=2)+"\n",encoding="utf-8")
+    (out/"trajectory_manifest.json").write_text(json.dumps({"experiment":"038","source_manifest_sha256":text_sha(data/"storage_manifest.json"),"policy_sha256":text_sha(data/"per_start_policy.csv"),"text_hash_encoding":"LF-normalized","workers":n,"files":outputs},indent=2)+"\n",encoding="utf-8")
     print(f"Export verified: {len(outputs)} files, {sum(x['records'] for x in outputs)} observed attempts including initials",flush=True)
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--data",required=True);p.add_argument("--source",required=True);p.add_argument("--archive",required=True);p.add_argument("--output",required=True);p.add_argument("--workers",type=int,default=16)

@@ -17,6 +17,7 @@ def csvout(p,rows):
         w=csv.DictWriter(f,fieldnames=list(rows[0]),lineterminator="\n");w.writeheader();w.writerows(rows)
 def sha(p):
     with Path(p).open("rb") as f:return hashlib.file_digest(f,"sha256").hexdigest()
+def text_sha(p): return hashlib.sha256(Path(p).read_bytes().replace(b"\r\n",b"\n")).hexdigest()
 def new(title,shape=(3,2)):
     style();fig,axs=plt.subplots(*shape,figsize=(7,9.1),squeeze=False)
     fig.suptitle(title,fontsize=14,y=.96);return fig,axs
@@ -193,7 +194,7 @@ def compact(data,out):
 def detailed(data,out):
     graphs,a,z,end=load_data(data)
     manifest=json.loads((out/"trajectory_manifest.json").read_text())
-    assert manifest["source_manifest_sha256"]==sha(data/"storage_manifest.json") and manifest["policy_sha256"]==sha(data/"per_start_policy.csv")
+    assert manifest["source_manifest_sha256"]==text_sha(data/"storage_manifest.json") and manifest["policy_sha256"]==text_sha(data/"per_start_policy.csv")
     records={x["path"]:x for x in manifest["files"]};assert len(records)==213
     for k,folder in enumerate(FOLDERS):
         dest=out/folder;pages=[]
