@@ -1,0 +1,129 @@
+name: Experiment038 - centroid sweep extension
+on:
+  push:
+    branches: [experiment038-patience300]
+    paths: ['.github/workflows/experiment038-centroid-sweep.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment038-centroid-extension
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/experiment038-patience300'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'numpy>=1.26,<3' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl
+      - run: python scripts/experiment038_centroid_sweep.py --test
+  compute:
+    needs: validate
+    if: github.ref == 'refs/heads/experiment038-patience300'
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 330
+    steps:
+      - name: Confirm named VM and idle research processes
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw 'Wrong runner; no archive access' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active research checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[23][0-9]' }
+          if ($active) { throw 'Another research process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Compute only centroid sweep and recover baseline archive
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $prefix=$null
+          if ($env:MAXKCUT_CONDA_PREFIX -and (Split-Path $env:MAXKCUT_CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:MAXKCUT_CONDA_PREFIX }
+          if (-not $prefix -and $env:CONDA_PREFIX -and (Split-Path $env:CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:CONDA_PREFIX }
+          if (-not $prefix -and (Get-Command conda -ErrorAction SilentlyContinue)) {
+            $json=(& conda env list --json | Out-String | ConvertFrom-Json)
+            foreach ($e in @($json.envs)) { if ((Split-Path $e -Leaf) -ieq 'maxkcut' -and (Test-Path (Join-Path $e 'python.exe'))) { $prefix=$e; break } }
+          }
+          if (-not $prefix) {
+            foreach ($candidate in @("$env:LOCALAPPDATA\miniconda3\envs\maxkcut","$env:USERPROFILE\miniconda3\envs\maxkcut",'C:\ProgramData\miniconda3\envs\maxkcut')) {
+              if (Test-Path (Join-Path $candidate 'python.exe')) { $prefix=$candidate; break }
+            }
+          }
+          if (-not $prefix -or -not (Test-Path (Join-Path $prefix 'python.exe'))) { throw 'Existing Conda unavailable' }
+          $env:CONDA_PREFIX=$prefix; $env:CONDA_DEFAULT_ENV='maxkcut'
+          foreach ($part in @('Library\mingw-w64\bin','Library\usr\bin','Library\bin','Scripts','')) {
+            $p=Join-Path $prefix $part; if (Test-Path $p) { $env:PATH="$p;$env:PATH" }
+          }
+          $env:PYTHONPATH=(Join-Path (Get-Location).Path 'src')+';'+(Join-Path (Get-Location).Path 'scripts')
+          $env:NUMBA_NUM_THREADS='1'; $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
+          $source=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment037\run-46065620135'
+          $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment038\run-46099945409'
+          $output=Join-Path $env:RUNNER_TEMP "e038-export-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          if (-not (Test-Path $source) -or -not (Test-Path $archive)) { throw 'Original archive unavailable; do not recompute' }
+          Add-Content $env:GITHUB_ENV "E038_EXPORT=$output"
+          $csarchive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment038\centroid-sweep-v1'
+          $csout=Join-Path $env:RUNNER_TEMP "e038-cs-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          Add-Content $env:GITHUB_ENV "E038_CS=$csout"
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_centroid_sweep.py --data 'results/gset/experiment038-patience300/full/data' --source $source --archive $csarchive --output $csout --workers 16
+          if ($LASTEXITCODE -ne 0) { throw 'Centroid compute failed; completed start checkpoints preserved' }
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_export_trajectories.py --data 'results/gset/experiment038-patience300/full/data' --source $source --archive $archive --output $output --workers 16
+          if ($LASTEXITCODE -ne 0) { throw 'Read-only export failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment038-centroid-baselines
+          path: ${{ env.E038_EXPORT }}/
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment038-centroid-new
+          path: ${{ env.E038_CS }}/
+          if-no-files-found: error
+          retention-days: 90
+  report:
+    needs: compute
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-centroid-baselines
+          path: ${{ runner.temp }}/e038-base
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-centroid-new
+          path: ${{ runner.temp }}/e038-cs
+      - name: Generate verified four-method dashboards
+        run: |
+          python -m pip install 'numpy>=1.26,<3' 'matplotlib==3.10.8' 'pymupdf==1.26.5' 'awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def'
+          python scripts/experiment038_four_method_report.py --data 'results/gset/experiment038-patience300/full/data' --baseline "$RUNNER_TEMP/e038-base" --centroid "$RUNNER_TEMP/e038-cs" --output "$RUNNER_TEMP/e038-four"
+          cp -a "$RUNNER_TEMP/e038-cs/centroid-sweep/." "$RUNNER_TEMP/e038-four/centroid-sweep/"
+          cp "$RUNNER_TEMP/e038-cs/centroid_manifest.json" "$RUNNER_TEMP/e038-four/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment038-four-method-dashboards
+          path: ${{ runner.temp }}/e038-four/
+          if-no-files-found: error
+      - name: Publish additive reports only
+        run: bash scripts/experiment038_publish_refined.sh "$RUNNER_TEMP/e038-four" 'results/gset/experiment038-patience300/full/refined'
