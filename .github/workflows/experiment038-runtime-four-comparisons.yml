@@ -1,0 +1,178 @@
+name: Experiment038 - four runtime comparisons
+on:
+  push:
+    branches: [experiment038-patience300]
+    paths: ['.github/workflows/experiment038-runtime-four-comparisons.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: experiment038-runtime-four-comparisons
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/experiment038-patience300'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'numpy>=1.26,<3' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl
+      - run: python scripts/experiment038_cpu_replay.py --test
+  seconds_report:
+    if: github.ref == 'refs/heads/experiment038-patience300'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-centroid-baselines
+          run-id: 46548965648
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/e038-base
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-centroid-new
+          run-id: 46548965648
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/e038-cs
+      - name: Generate elapsed seconds median and mean reports
+        run: |
+          python -m pip install 'numpy>=1.26,<3' 'matplotlib==3.10.8' 'pymupdf==1.26.5' 'awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def'
+          python scripts/experiment038_runtime_comparisons.py --data 'results/gset/experiment038-patience300/full/data' --baseline "$RUNNER_TEMP/e038-base" --centroid "$RUNNER_TEMP/e038-cs" --output "$RUNNER_TEMP/e038-reports"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment038-seconds-comparisons
+          path: ${{ runner.temp }}/e038-reports/
+          if-no-files-found: error
+      - name: Publish only new runtime folders
+        run: bash scripts/experiment038_publish_refined.sh "$RUNNER_TEMP/e038-reports" 'results/gset/experiment038-patience300/full/refined/runtime'
+  cpu_measure:
+    needs: validate
+    if: github.ref == 'refs/heads/experiment038-patience300'
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 350
+    steps:
+      - name: Confirm named VM and idle research processes
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw 'Wrong runner; no archive access' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active research checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[23][0-9]' }
+          if ($active) { throw 'Another research process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-centroid-baselines
+          run-id: 46548965648
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/e038-base
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-centroid-new
+          run-id: 46548965648
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/e038-cs
+      - name: Measure actual CPU time on archived paths
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $prefix=$null
+          if ($env:MAXKCUT_CONDA_PREFIX -and (Split-Path $env:MAXKCUT_CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:MAXKCUT_CONDA_PREFIX }
+          if (-not $prefix -and $env:CONDA_PREFIX -and (Split-Path $env:CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:CONDA_PREFIX }
+          if (-not $prefix -and (Get-Command conda -ErrorAction SilentlyContinue)) {
+            $json=(& conda env list --json | Out-String | ConvertFrom-Json)
+            foreach ($e in @($json.envs)) { if ((Split-Path $e -Leaf) -ieq 'maxkcut' -and (Test-Path (Join-Path $e 'python.exe'))) { $prefix=$e; break } }
+          }
+          if (-not $prefix) {
+            foreach ($candidate in @("$env:LOCALAPPDATA\miniconda3\envs\maxkcut","$env:USERPROFILE\miniconda3\envs\maxkcut",'C:\ProgramData\miniconda3\envs\maxkcut')) {
+              if (Test-Path (Join-Path $candidate 'python.exe')) { $prefix=$candidate; break }
+            }
+          }
+          if (-not $prefix -or -not (Test-Path (Join-Path $prefix 'python.exe'))) { throw 'Existing Conda unavailable' }
+          $env:CONDA_PREFIX=$prefix; $env:CONDA_DEFAULT_ENV='maxkcut'
+          foreach ($part in @('Library\mingw-w64\bin','Library\usr\bin','Library\bin','Scripts','')) {
+            $p=Join-Path $prefix $part; if (Test-Path $p) { $env:PATH="$p;$env:PATH" }
+          }
+          $env:PYTHONPATH=(Join-Path (Get-Location).Path 'src')+';'+(Join-Path (Get-Location).Path 'scripts')
+          $env:NUMBA_NUM_THREADS='1'; $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
+          $source=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment037\run-46065620135'
+          $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment038\run-46099945409'
+          $csarchive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment038\centroid-sweep-v1'
+          $checkpoint=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment038\cpu-replay-v1'
+          $output=Join-Path $env:RUNNER_TEMP "e038-cpu-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          Add-Content $env:GITHUB_ENV "E038_CPU=$output"
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_cpu_replay.py --data 'results/gset/experiment038-patience300/full/data' --source $source --archive $archive --csarchive $csarchive --baseline (Join-Path $env:RUNNER_TEMP 'e038-base') --centroid (Join-Path $env:RUNNER_TEMP 'e038-cs') --checkpoint $checkpoint --output $output --workers 16
+          if ($LASTEXITCODE -ne 0) { throw 'CPU replay failed; verified checkpoints remain' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment038-cpu-measurements
+          path: ${{ env.E038_CPU }}/
+          if-no-files-found: error
+          retention-days: 90
+  cpu_report:
+    needs: cpu_measure
+    if: github.ref == 'refs/heads/experiment038-patience300'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-centroid-baselines
+          run-id: 46548965648
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/e038-base
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-centroid-new
+          run-id: 46548965648
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/e038-cs
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-cpu-measurements
+          path: ${{ runner.temp }}/e038-cpu-input
+      - name: Generate CPU median and mean reports
+        run: |
+          python -m pip install 'numpy>=1.26,<3' 'matplotlib==3.10.8' 'pymupdf==1.26.5' 'awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def'
+          python scripts/experiment038_runtime_comparisons.py --data 'results/gset/experiment038-patience300/full/data' --baseline "$RUNNER_TEMP/e038-base" --centroid "$RUNNER_TEMP/e038-cs" --cpu "$RUNNER_TEMP/e038-cpu-input" --output "$RUNNER_TEMP/e038-reports"
+          cp -a "$RUNNER_TEMP/e038-cpu-input" "$RUNNER_TEMP/e038-reports/cpu_measurements"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment038-cpu-comparisons
+          path: ${{ runner.temp }}/e038-reports/
+          if-no-files-found: error
+      - name: Publish only new runtime folders
+        run: bash scripts/experiment038_publish_refined.sh "$RUNNER_TEMP/e038-reports" 'results/gset/experiment038-patience300/full/refined/runtime'
