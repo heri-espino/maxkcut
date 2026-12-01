@@ -1,0 +1,1 @@
+Rebuild with latexmk -pdf main.tex. Compact audited per-graph data and record event table are included; full packed partitions and checkpoints remain on the named VM. Regenerate with scripts/experiment040_report.py --data <compact> --output <latex project>.
