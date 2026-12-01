@@ -38,7 +38,7 @@ def main(data,base,cs,out):
                     cc=c[off[j]:off[j+1]];ss=s[off[j]:off[j+1]]
                     assert len(cc)==int(v["stop"][i,k,j,-1])+1
                     np.testing.assert_allclose([100*cc.max()/ref,ss.sum()],[v["quality"][i,k,j,-1],v["seconds"][i,k,j,-1]],rtol=1e-10,atol=1e-8)
-                    if k==3:np.testing.assert_allclose(100*cc[0]/ref,cr[g,j+1,300]["initial"],atol=1e-8)
+                    if k==3:np.testing.assert_allclose(100*cc[0]/ref,float(cr[g,j+1,300]["initial"]),atol=1e-8)
                     tt=np.cumsum(ss[1:])
                     if len(tt):
                         max_time=max(max_time,tt[-1]);positive=tt[tt>0]

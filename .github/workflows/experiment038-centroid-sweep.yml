@@ -125,5 +125,7 @@ jobs:
           name: experiment038-four-method-dashboards
           path: ${{ runner.temp }}/e038-four/
           if-no-files-found: error
+      # The original run may use its pinned pre-fix report. A queued retry
+      # reuses SHA-verified CS checkpoints; it never repeats completed searches.
       - name: Publish additive reports only
         run: bash scripts/experiment038_publish_refined.sh "$RUNNER_TEMP/e038-four" 'results/gset/experiment038-patience300/full/refined'
