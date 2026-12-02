@@ -14,3 +14,7 @@ Build: `latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error ma
 ## Reproducibility and review
 
 The source snapshot is [64c6bc6](https://github.com/heri-espino/maxkcut/tree/64c6bc6d0f7c488558a215e4176645d20a45fbd6). [Controlled replay](https://github.com/heri-espino/maxkcut/actions/runs/46566364302) completed successfully. The result table uses `four_method_summary.csv` (patience=300) and `runtime/seconds-mean/terminal_timing.csv` (scope=benchmark) under `results/gset/experiment038-patience300/full/refined`. The paired CHS/HS difference uses `centroid_paired_comparisons.csv`. CPU limitations are from `runtime/cpu-mean/provenance.json`. No new computations or claims of global optimality. Certified-optimum early stopping is not implemented in this version. Do not treat the literature comparison as an empirical comparison or claim priority for angular enumeration. Bibliography is a targeted review, not exhaustive; verify remaining related work and citation metadata before submission.
+
+## Build correction
+
+The first hosted compile (46598577651) failed at `\\bottomrule` with `Misplaced \\noalign`: the row-only input ended at a table-alignment boundary. `results-table.tex` now contains the complete table environment and is included outside the alignment. Numeric rows and all scientific content are unchanged. The workflow separately validates the PDF and publishes logs even on failure.

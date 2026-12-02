@@ -135,19 +135,7 @@ Q_{gsh}(t)=100\frac{B_{gsh}(t)}{R_g},
 \]
 where \(B_{gsh}(t)\) is the best cut among completed attempts by elapsed time \(t\), with the initial cut available at zero, and \(R_g>0\) is the frozen reference cut. References are best known or certified where supported, not uniformly proven optima. After termination, carry the final incumbent forward; do not interpolate or credit future work. Mean quality is the equally weighted mean of the 71 graphwise means over 30 starts. Median quality is the median of the graphwise medians, and best-of-30 quality is averaged across graphs. Mean confidence bands use 10,000 paired graph-bootstrap resamples (2,000 start resamples for individual graphs); median bands use interquartile ranges, not confidence intervals. Bands are pointwise.
 
-\begin{table}[htbp]
-\centering
-\small
-\caption{Experiment038, patience 300: terminal quality as a percentage of frozen reference cuts; mean post-initial elapsed search seconds from the controlled replay.}
-\label{tab:results}
-\begin{tabular}{lrrrrr}
-\toprule
-Method & Mean \% & Median \% & Best-of-30 \% & Seconds & Attempts\\
-\midrule
 \input{results-table}
-\bottomrule
-\end{tabular}
-\end{table}
 CHS has the largest observed mean terminal quality. Its paired graph-mean difference from HS is \(0.128\) percentage points (95\% percentile graph-bootstrap interval \(0.084\)--\(0.176\)); the graphwise mean is higher on 61 graphs, equal on 3, and lower on 7. These are descriptive benchmark comparisons, not an improved approximation guarantee. KMeansNM terminates much sooner at stable assignments; its lower terminal runtime is not evidence of cheaper first attempts than GW or of superior quality at every time budget. Compare time-aligned quality curves for equal elapsed budgets. G48 and G49 are connected unit-weight bipartite graphs with certified cut 6,000; 26 and 16 of their 30 respective shared starts are already optimal. The current protocol nonetheless retains the original patience rule; early certified-optimum termination and exclusion sensitivity are separate analyses, not results reported here.
 
 \section*{Implementation and reproducibility}
