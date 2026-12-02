@@ -1,0 +1,41 @@
+name: Hyperplane sweep tutorial smoke test
+on:
+  push:
+    branches: [experiment038-patience300]
+    paths: ['papers/hyperplane-sweep-experiment038/hyperplane_sweep_tutorial.ipynb', '.github/workflows/hyperplane-sweep-tutorial.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  execute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install numpy pandas networkx plotly nbformat nbclient ipykernel
+      - name: Execute notebook
+        working-directory: papers/hyperplane-sweep-experiment038
+        env:
+          PLOTLY_RENDERER: plotly_mimetype
+          OPENBLAS_NUM_THREADS: '1'
+        run: |
+          python - <<'PY'
+          import nbformat
+          from nbclient import NotebookClient
+          nb=nbformat.read("hyperplane_sweep_tutorial.ipynb",as_version=4)
+          nbformat.validate(nb)
+          NotebookClient(nb,timeout=180,kernel_name="python3").execute()
+          nbformat.write(nb,"hyperplane_sweep_tutorial_executed.ipynb")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hyperplane-sweep-tutorial-executed
+          path: |
+            papers/hyperplane-sweep-experiment038/hyperplane_sweep_tutorial_executed.ipynb
+            papers/hyperplane-sweep-experiment038/hyperplane_sweep_tutorial_results.zip
+          if-no-files-found: error

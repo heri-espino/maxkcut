@@ -1,0 +1,142 @@
+\section{Fixed-embedding rounding}
+Let \(G=(V,E,w)\) be an undirected graph with \(n=|V|\), \(m=|E|\), no self-loops and real (possibly negative) edge weights. A spin vector \(x\in\{-1,1\}^n\) defines a cut of weight
+\begin{equation}
+\cut(x)=\frac12\sum_{\{i,j\}\in E}w_{ij}(1-x_ix_j).
+\label{eq:cut}
+\end{equation}
+The Goemans--Williamson (GW) relaxation \citep{goemans1995} replaces the products \(x_ix_j\) with entries of a positive semidefinite unit-diagonal matrix:
+\[
+\max_{X\succeq0,\,X_{ii}=1}\frac12
+\sum_{\{i,j\}\in E}w_{ij}(1-X_{ij}).
+\]
+Write \(X=YY^\top\), where \(Y\in\R^{n\times d}\) has rows \(y_i^\top\).
+We use a fixed, numerically computed factor obtained with EVA \citep{eva2026}; no relaxation is resolved during rounding. For a unit normal \(r\in\mathbb S^{d-1}\), let
+\[
+x_i(r)=2\mathbf 1\{y_i^\top r>0\}-1,\qquad F(r)=\cut(x(r)).
+\]
+GW draws an isotropic Gaussian \(z\sim N(0,I_d)\), sets \(r=z/\|z\|_2\), and evaluates one cut. Our objective is instead to search for better normals while retaining the original factor and the best observed cut. Monotone retention of a GW start does not by itself establish a new worst-case approximation ratio; in particular, an approximate low-rank factor need not be an optimal SDP solution.
+
+\section{Event-driven great-semicircle search}
+For a unit tangent \(u\) satisfying \(r^\top u=0\), rotate the normal along the open semicircle
+\begin{equation}
+r(\theta)=r\cos\theta+u\sin\theta,\qquad
+-\pi/2<\theta<\pi/2.
+\label{eq:arc}
+\end{equation}
+Set \(a=Yr\), \(b=Yu\). The projected coordinate of vertex \(i\) is
+\(a_i\cos\theta+b_i\sin\theta\).
+Because \(\cos\theta>0\) on this domain, if \(b_i\ne0\), its sign changes precisely once, at
+\begin{equation}
+\theta_i=\arctan(-a_i/b_i).
+\label{eq:event}
+\end{equation}
+For \(b_i=0\), the label is constant, determined by \(a_i>0\), including the identically zero case. Thus the partition immediately after the left endpoint has \(x_i=2\mathbf 1\{b_i<0\}-1\) for \(b_i\ne0\), and the fixed sign otherwise.
+
+There are at most \(n\) distinct crossing angles and at most \(n+1\) open event intervals. Every interval has a constant cut. Crossing an isolated event changes only one spin; when several events coincide, all associated spins must be flipped before scoring the next interval. At a crossing itself the strict positivity convention may yield an additional boundary-only partition in degenerate configurations; our search enumerates the open intervals, with the incumbent separately retained.
+
+\paragraph{Incremental cut updates.}
+For current spins \(x\), define the gain from flipping vertex \(i\):
+\[
+g_i=\cut(x^{\oplus i})-\cut(x)
+=x_i\sum_{j\in N(i)}w_{ij}x_j.
+\]
+The identity follows by subtracting the two edge contributions in \eqref{eq:cut}. With pre-flip values of \(x_i,x_j\), the exact updates are
+\begin{equation}
+\cut\gets\cut+g_i,\qquad
+g_j\gets g_j-2w_{ij}x_ix_j\quad(j\in N(i)),\qquad
+x_i\gets-x_i,\quad g_i\gets-g_i.
+\label{eq:gain}
+\end{equation}
+These identities do not require nonnegative weights. No additional matrix-vector multiplication is required for a crossing. Sorting the angles ensures that the visited partitions are geometrically attainable in their order along \eqref{eq:arc}; arbitrarily flipping vertices would instead constitute a different discrete local-search algorithm.
+
+\begin{algorithm}[htbp]
+\caption{Signed cut sweep on a fixed great semicircle}
+\label{alg:sweep}
+\begin{algorithmic}[1]
+\Require Fixed factor \(Y\), graph \(G\), orthonormal \(r,u\)
+\State Compute \(a=Yr\), \(b=Yu\), initial spins, cut and gains
+\State Compute and sort events \(\theta_i\) for all \(b_i\ne0\)
+\State Record the first interval and its score as the best
+\For{each equal-angle group in increasing angular order}
+  \For{each vertex in the group}
+    \State Apply the spin and gain updates in \eqref{eq:gain}
+  \EndFor
+  \State Record the following interval if its cut exceeds the best
+\EndFor
+\State Choose the midpoint \(\theta^\star\) of the best open interval
+\State Reconstruct \(r^\star=r(\theta^\star)\) and independently score \(x(r^\star)\)
+\State \Return the reconstructed candidate if valid and nonworsening; otherwise \(r\)
+\end{algorithmic}
+\end{algorithm}
+
+\begin{proposition}
+In exact arithmetic, the event scan finds the maximum of \(F(r(\theta))\) over the open event intervals of the specified semicircle. Including the starting cut makes the returned cut nonworsening. One sweep costs \(O(nd+m+n\log n)\) time and \(O(n+d)\) auxiliary working storage beyond the factor and sparse graph representation.
+\end{proposition}
+\begin{proof}
+By \eqref{eq:event}, the signs are constant between consecutive roots. The initial spins are correct in the leftmost open interval. At each event group \eqref{eq:gain} maintains the cut and all gains, so by induction every open-interval score is visited exactly. The largest such score is recorded; the separately evaluated incumbent cannot be lost. The two projections and final reconstruction cost \(O(nd)\), sorting costs \(O(n\log n)\), and initializing gains and updating them along the sweep costs \(O(n+m)\). Each vertex flips at most once, and \(\sum_i |N(i)|=2m\). The cut audits and angle reconstruction do not change this asymptotic bound. Arrays of projections, events, spins and gains require \(O(n)\) storage, with \(O(d)\) direction vectors; the graph and factor occupy \(O(n+m+nd)\).
+\end{proof}
+The floating-point implementation uses grouped equal roots, reconstructs a midpoint normal, checks the predicted partition and original signed cut, and falls back to the incumbent if reconstruction is numerically inconsistent. Thus exactness refers to open intervals in exact arithmetic, not global Max-Cut optimality or an unconditional floating-point guarantee.
+
+\paragraph{Why sort rather than reevaluate?}
+With \(n+1\) candidate intervals, independently forming \(Yr(\theta)\) and evaluating every cut costs \(O(n^2d+nm)\). Precomputing \(a,b\) reduces label computation to \(O(n)\) per candidate and the total to \(O(nd+n^2+nm)\), but still rescans edges for each candidate. Ordered events permit all local updates in \(O(n+m)\) after sorting. Sorting is therefore advantageous relative to independent exhaustive evaluation in the usual sparse-graph setting. It is not a claim that comparison sorting is necessary for every exact implementation: fixed-width radix ordering and alternative interval-search formulations could reduce or avoid the comparison-sort cost. These alternatives have not been benchmarked here.
+
+\section{Repeated searches and comparators}
+Let \(P_r=I_d-rr^\top\) be the orthogonal projector onto \(r^\perp\); it is applied implicitly, as \(P_rz=z-r(r^\top z)\). The four methods use the same available initial cut.
+
+\paragraph{Repeated GW.} At each attempt draw an independent Gaussian normal and retain the best signed cut. No tangent is used.
+\paragraph{Hyperplane Sweep (HS).} Draw \(z\sim N(0,I_d)\) and set \(u=P_rz/\|P_rz\|_2\). Apply Algorithm~\ref{alg:sweep} and accept the returned normal only when the original signed cut strictly improves.
+\paragraph{Centroid Hyperplane Sweep (CHS).} Let \(A_\pm=\{i:x_i(r)=\pm1\}\) and let the normalized cluster sums be
+\[
+c_\pm=\frac{\sum_{i\in A_\pm}y_i}{\|\sum_{i\in A_\pm}y_i\|_2},
+\qquad
+q=\frac{c_+-c_-}{\|c_+-c_-\|_2}.
+\]
+When the preceding attempt was successful, use \(u=P_rq/\|P_rq\|_2\). The first attempt and the attempt following a rejection use a random tangent. If a normalized sum or projected direction is undefined or numerically degenerate, fall back to the paired random tangent; a deterministic orthogonal basis direction is the final safeguard. The centroid selects the search plane, but acceptance maximizes the original cut, not inertia.
+\paragraph{KMeansNM.} Following the normalized-centroid rounding of \citet{rodriguez2020}, initialize two antipodal centers so that the first labels agree with GW. Alternate normalized cluster sums and assignment by the larger inner product \(y_i^\top c_\pm\); use the implemented random-row fallback for an empty or vanishing cluster. Retain the largest signed cut seen even if a Lloyd assignment lowers it. This implementation is a NumPy spherical Lloyd loop, not an external clustering estimator.
+
+For GW, HS and CHS, the patience is 300 consecutive attempts without a strict cut improvement (tolerance \(10^{-8}\)), with a cap of 5,000 post-initial attempts. KMeansNM can terminate earlier at stable assignments and is subject to the same outer limits. In exact arithmetic, strict acceptance makes the sweep incumbents monotone and the number of strict improvements finite; the stopping rule does not certify a globally optimal normal.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Per-attempt arithmetic complexity with a prepared sparse graph.}
+\begin{tabular}{ll}
+\toprule
+Method & Time\\
+\midrule
+GW & \(O(nd+m)\)\\
+KMeansNM & \(O(nd+m)\)\\
+HS & \(O(nd+m+n\log n)\)\\
+CHS & \(O(nd+m+n\log n)\)\\
+\bottomrule
+\end{tabular}
+\end{table}
+The centroid computations in CHS add \(O(nd)\) work, already present in the sweep bound. An HS/CHS attempt explores up to \(n+1\) intervals while a GW or Lloyd attempt scores one new partition; equal iteration counts therefore do not represent equal computational budgets.
+
+\section{Relation to other hyperplane-search methods}
+The closest classical precedent is the deterministic angular rounding routine \emph{Procedure-CUT} in the rank-two CirCut heuristic of \citet{burer2002}, Section~4, p.~510. Its ordered circular vectors allow all semicircular partitions to be examined. In our case, the coordinates \((a_i,b_i)\) are the projection of a frozen \(d\)-dimensional factor onto an adaptively selected two-dimensional subspace; normalizing nonzero projected rows does not change their signs. The fixed-plane sweep is consequently closely related to rank-two angular rounding. The distinction is repeated random or centroid-guided changes of the search plane without reoptimizing the vector relaxation. We do not claim originality of ordered angular enumeration itself.
+
+The threshold sweep of \citet{lang2004} translates a separator along a fixed direction for a balanced graph-cut objective, rather than rotating a homogeneous normal for signed Max-Cut. Outward rotations \citep{zwick1999} modify the embedding prior to rounding. The neural-policy approach of \citet{maliakal2025} adapts the distribution of rounding normals using reinforcement learning; HS and CHS instead use exact open-interval line searches without learning a policy. Clustering-based rounding \citep{rodriguez2020} supplies the KMeansNM comparator and motivates the centroid direction, but CHS uses the cut objective to choose the angle.
+
+The repository also contains earlier antipodal-sum, inertia-guided and hybrid sweeps (Experiment036). The antipodal direction uses the difference of unnormalized sums; the inertia variant chooses an interval using spherical inertia instead of the maximal cut; the hybrid cycles centroid, antipodal and random proposals. Only HS and CHS are included in the four-arm timing benchmark described below. The literature comparisons are methodological, not head-to-head numerical comparisons against CirCut, threshold sweeping or learned policies.
+
+\section{Computational comparison}
+We use 71 canonical G-set graphs with positive or signed edge weights and 30 matched initializations per graph, giving 2,130 trajectories per method (8,520 in total). All arms use identical frozen EVA factors and shared initial partitions. Gaussian proposal streams are coupled by graph, start and attempt for GW, HS and CHS. No Flip, KL or ILS post-refinement is included.
+
+\paragraph{Timing protocol.}
+The controlled replay uses 16 parallel graph workers on the same Windows university VM, with one numerical-library thread per worker (BLAS/OpenMP/MKL/Numba limits); the four methods are measured serially within a start, rotating their order across starts. Graph edge arrays and sorted CSR adjacency are prepared once, and all methods are warmed up before measurement. Time zero is the common available initial partition, before method-specific search. Elapsed time includes online proposals, the first and subsequent centroid updates, cut evaluation, verification, incumbent and stopping updates, and common in-memory recording; factor loading, initial partition construction, graph preparation, warm-up, file I/O and external auditing are excluded. Every replayed candidate cut, partition and interval count is verified against the original archived sequence. This is a comparison under shared 16-worker contention, not an isolated single-core benchmark or end-to-end SDP solver timing.
+
+\paragraph{Why elapsed time rather than CPU time?}
+Both clocks were measured in the same replay using \texttt{perf\_counter\_ns()} and \texttt{process\_time\_ns()}. The observed smallest positive Windows process CPU duration was \(15.625\) ms despite a nominal clock resolution of \(100\) ns; 978 trajectories registered zero total CPU time, and 3,251,836 per-attempt increments were zero. This granularity obscures the early convergence of fast methods. We therefore use elapsed search seconds as the primary metric, retain the CPU reports as diagnostics, and do not interpret zero CPU increments as instantaneous work. Elapsed time is sensitive to scheduling and contention.
+
+For graph \(g\), start \(s\), and method \(h\), define
+\[
+Q_{gsh}(t)=100\frac{B_{gsh}(t)}{R_g},
+\]
+where \(B_{gsh}(t)\) is the best cut among completed attempts by elapsed time \(t\), with the initial cut available at zero, and \(R_g>0\) is the frozen reference cut. References are best known or certified where supported, not uniformly proven optima. After termination, carry the final incumbent forward; do not interpolate or credit future work. Mean quality is the equally weighted mean of the 71 graphwise means over 30 starts. Median quality is the median of the graphwise medians, and best-of-30 quality is averaged across graphs. Mean confidence bands use 10,000 paired graph-bootstrap resamples (2,000 start resamples for individual graphs); median bands use interquartile ranges, not confidence intervals. Bands are pointwise.
+
+\input{results-table}
+CHS has the largest observed mean terminal quality. Its paired graph-mean difference from HS is \(0.128\) percentage points (95\% percentile graph-bootstrap interval \(0.084\)--\(0.176\)); the graphwise mean is higher on 61 graphs, equal on 3, and lower on 7. These are descriptive benchmark comparisons, not an improved approximation guarantee. KMeansNM terminates much sooner at stable assignments; its lower terminal runtime is not evidence of cheaper first attempts than GW or of superior quality at every time budget. Compare time-aligned quality curves for equal elapsed budgets. G48 and G49 are connected unit-weight bipartite graphs with certified cut 6,000; 26 and 16 of their 30 respective shared starts are already optimal. The current protocol nonetheless retains the original patience rule; early certified-optimum termination and exclusion sensitivity are separate analyses, not results reported here.
+
+\section*{Implementation and reproducibility}
+The frozen source and data are in the public \href{https://github.com/heri-espino/maxkcut/tree/64c6bc6d0f7c488558a215e4176645d20a45fbd6}{maxkcut repository (commit 64c6bc6)}. The mathematical sweep kernel is in \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/src/maxkcut/eva_direct_rounding.py}{\texttt{eva\_direct\_rounding.py}}; its prepared-graph variant is in \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/scripts/experiment038_prepared_sweep.py}{\texttt{experiment038\_prepared\_sweep.py}}. The four-arm controlled replay is \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/scripts/experiment038_fair_replay.py}{\texttt{experiment038\_fair\_replay.py}}. The \href{https://github.com/heri-espino/maxkcut/tree/64c6bc6d0f7c488558a215e4176645d20a45fbd6/results/gset/experiment038-patience300/full/refined/runtime}{runtime folder} contains the elapsed and CPU median/mean dashboards and raw timing summaries; the \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/results/gset/experiment038-patience300/full/refined/four_method_summary.csv}{four-method summary} contains the quality and attempt statistics. The \href{https://github.com/heri-espino/maxkcut/actions/runs/46566364302}{completed controlled-replay workflow} provides the execution audit.

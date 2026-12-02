@@ -1,0 +1,52 @@
+name: Experiment038 - best-of-30 report only
+on:
+  push:
+    branches: [experiment038-patience300]
+    paths: ['.github/workflows/experiment038-best-of-30-report.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment038-best-of-30-report
+  cancel-in-progress: false
+jobs:
+  report:
+    if: github.ref == 'refs/heads/experiment038-patience300'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify deterministic data and SVG charts
+        run: |
+          node scripts/experiment038_best_of_30.mjs
+          git diff --exit-code -- results/gset/experiment038-patience300/full/data/best_of_30.csv results/gset/experiment038-patience300/full/figures/best_of_30.svg results/gset/experiment038-patience300/full/figures/best_of_30_shortfall.svg
+      - name: Append chart pages to completed PDF
+        run: |
+          python -m pip install 'numpy>=1.26,<3' 'matplotlib==3.10.8' 'pymupdf==1.26.5' 'awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def'
+          python scripts/experiment038_append_best_of_30.py --root 'results/gset/experiment038-patience300/full' --output "$RUNNER_TEMP/e038-best"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment038-best-of-30-report
+          path: ${{ runner.temp }}/e038-best/
+      - name: Publish only the report and new figure PDFs
+        run: |
+          set -euo pipefail
+          root='results/gset/experiment038-patience300/full'
+          cp "$RUNNER_TEMP/e038-best/Experiment038_Dashboard_Appendix.pdf" "$root/"
+          cp "$RUNNER_TEMP/e038-best/"best_of_30*.pdf "$root/figures/"
+          git add -f "$root/Experiment038_Dashboard_Appendix.pdf" "$root/figures/"best_of_30*.pdf
+          git diff --cached --check
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! git diff --cached --quiet; then
+            git commit -m 'experiment038: append verified best-of-30 bar chart pages'
+            git push origin HEAD:experiment038-patience300
+          fi

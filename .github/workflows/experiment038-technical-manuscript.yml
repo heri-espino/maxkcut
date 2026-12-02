@@ -1,0 +1,33 @@
+name: Experiment038 technical manuscript
+on:
+  push:
+    branches: [experiment038-patience300]
+    paths: ['papers/hyperplane-sweep-experiment038/**', '.github/workflows/experiment038-technical-manuscript.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Install LaTeX
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science lmodern poppler-utils
+      - name: Compile short technical manuscript
+        working-directory: papers/hyperplane-sweep-experiment038
+        run: |
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+          test -s main.pdf
+          if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|Package natbib Warning: There were undefined citations' main.log; then exit 1; fi
+          pdfinfo main.pdf | grep '^Pages:'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: experiment038-technical-manuscript
+          path: |
+            papers/hyperplane-sweep-experiment038/main.pdf
+            papers/hyperplane-sweep-experiment038/main.log
+          if-no-files-found: error

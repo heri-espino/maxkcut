@@ -1,0 +1,124 @@
+name: Experiment038 - time-based convergence and trajectory recovery
+on:
+  push:
+    branches: [experiment038-patience300]
+    paths: ['.github/workflows/experiment038-time-convergence.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment038-report-refinements
+  cancel-in-progress: false
+jobs:
+  export:
+    if: github.ref == 'refs/heads/experiment038-patience300'
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 90
+    steps:
+      - name: Confirm named VM and idle research processes
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw 'Wrong runner; no archive access' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active research checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[23][0-9]' }
+          if ($active) { throw 'Another research process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+      - name: Verify and export archived trajectories without optimization
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $prefix=$null
+          if ($env:MAXKCUT_CONDA_PREFIX -and (Split-Path $env:MAXKCUT_CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:MAXKCUT_CONDA_PREFIX }
+          if (-not $prefix -and $env:CONDA_PREFIX -and (Split-Path $env:CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:CONDA_PREFIX }
+          if (-not $prefix -and (Get-Command conda -ErrorAction SilentlyContinue)) {
+            $json=(& conda env list --json | Out-String | ConvertFrom-Json)
+            foreach ($e in @($json.envs)) { if ((Split-Path $e -Leaf) -ieq 'maxkcut' -and (Test-Path (Join-Path $e 'python.exe'))) { $prefix=$e; break } }
+          }
+          if (-not $prefix) {
+            foreach ($candidate in @("$env:LOCALAPPDATA\miniconda3\envs\maxkcut","$env:USERPROFILE\miniconda3\envs\maxkcut",'C:\ProgramData\miniconda3\envs\maxkcut')) {
+              if (Test-Path (Join-Path $candidate 'python.exe')) { $prefix=$candidate; break }
+            }
+          }
+          if (-not $prefix -or -not (Test-Path (Join-Path $prefix 'python.exe'))) { throw 'Existing Conda unavailable' }
+          $env:CONDA_PREFIX=$prefix; $env:CONDA_DEFAULT_ENV='maxkcut'
+          foreach ($part in @('Library\mingw-w64\bin','Library\usr\bin','Library\bin','Scripts','')) {
+            $p=Join-Path $prefix $part; if (Test-Path $p) { $env:PATH="$p;$env:PATH" }
+          }
+          $env:NUMBA_NUM_THREADS='1'; $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
+          $source=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment037\run-46065620135'
+          $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment038\run-46099945409'
+          $output=Join-Path $env:RUNNER_TEMP "e038-export-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          if (-not (Test-Path $source) -or -not (Test-Path $archive)) { throw 'Original archive unavailable; do not recompute' }
+          Add-Content $env:GITHUB_ENV "E038_EXPORT=$output"
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_export_trajectories.py --data 'results/gset/experiment038-patience300/full/data' --source $source --archive $archive --output $output --workers 16
+          if ($LASTEXITCODE -ne 0) { throw 'Read-only export failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment038-method-trajectories
+          path: ${{ env.E038_EXPORT }}/
+          if-no-files-found: error
+          retention-days: 90
+  methods:
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-method-trajectories
+          path: ${{ runner.temp }}/e038-methods
+      - name: Build per-method PDFs from verified archived starts
+        run: |
+          python -m pip install 'numpy>=1.26,<3' 'matplotlib==3.10.8' 'pymupdf==1.26.5' 'awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def'
+          python scripts/experiment038_refined_report.py --mode detailed --data 'results/gset/experiment038-patience300/full/data' --output "$RUNNER_TEMP/e038-methods"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment038-method-reports
+          path: ${{ runner.temp }}/e038-methods/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish individual method folders
+        run: |
+          bash scripts/experiment038_publish_refined.sh "$RUNNER_TEMP/e038-methods" 'results/gset/experiment038-patience300/full/refined'
+  runtime:
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-method-trajectories
+          path: ${{ runner.temp }}/e038-time-input
+      - name: Reconstruct time-aligned curves and extend runtime PDF
+        run: |
+          python -m pip install 'numpy>=1.26,<3' 'matplotlib==3.10.8' 'pymupdf==1.26.5' 'awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def'
+          python scripts/experiment038_time_convergence.py --data 'results/gset/experiment038-patience300/full/data' --export "$RUNNER_TEMP/e038-time-input" --old-runtime 'results/gset/experiment038-patience300/full/refined/runtime' --output "$RUNNER_TEMP/e038-time-report"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment038-time-convergence
+          path: ${{ runner.temp }}/e038-time-report/
+          if-no-files-found: error
+      - name: Publish runtime update only
+        run: |
+          mkdir -p "$RUNNER_TEMP/e038-time-publish/runtime"
+          cp -a "$RUNNER_TEMP/e038-time-report/." "$RUNNER_TEMP/e038-time-publish/runtime/"
+          rm -f "$RUNNER_TEMP/e038-time-publish/runtime/"preview-*.png
+          bash scripts/experiment038_publish_refined.sh "$RUNNER_TEMP/e038-time-publish" 'results/gset/experiment038-patience300/full/refined'
