@@ -1,14 +1,17 @@
-# Hyperplane Sweep interactive dashboard
+# Hyperplane Sweep interactive tutorial
 
-Open `index.html` directly in a browser, or use the intended GitHub Pages address: https://heri-espino.github.io/maxkcut/dashboard/ . The original standalone HTML is preserved byte for byte; the supplied filename was changed to `index.html` for Pages routing. It embeds Plotly.js and does not require a backend or external network.
+Live site: https://heri-espino.github.io/maxkcut/dashboard/
 
-To reproduce (Python 3):
+The page retains the eight-vector, 13-edge synthetic demonstration, rotatable 3D projection, signed cut, tangent controls, exact event intervals and incumbent history. It adds a notation table, the SDP formulation, both arcsine identities, event-angle derivation, complexity, a live correlation example, per-vertex projections, and a complete Python reference implementation. No network access, Plotly, EVA or SDP solver is needed.
+
+## Reproduce and check
+
+From the repository root with Python 3:
 
 ```sh
-python -m pip install plotly
-python build_dashboard.py
+python dashboard/sweep_demo.py
+python dashboard/build_dashboard.py
+python dashboard/build_dashboard.py --check
 ```
 
-The original generator writes `hyperplane_sweep_dashboard.html` in this directory. To intentionally refresh the published page, replace `index.html` with that generated file after review. See `../documents/hyperplane-sweep/source-manifest.json` for provenance. No numerical benchmark is run.
-
-The GitHub-hosted Pages workflow deploys the dashboard and, if present, the explainer PDF. A missing PDF does not block the dashboard. The separate research manuscript and experimental archives are not published by it. Enable GitHub Actions as the Pages source in repository settings before deployment.
+The toy example asserts 14 → 23, nine intervals, signed-edge/tie handling, and monotone incumbent history. The authoritative page source is `template.html`; `sweep_demo.py` is embedded into the generated `index.html`. Commit all three together. GitHub Pages publishes the standalone index through the existing workflow on main. The tutorial deliberately rescans edges for clarity; `src/maxkcut/eva_direct_rounding.py` is the optimized research implementation. The graph and historical experimental results are unchanged. No new approximation guarantee is claimed.
