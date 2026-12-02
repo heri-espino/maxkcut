@@ -359,3 +359,8 @@ The user authorized merging all open PRs and pruning remaining branch heads. Ori
 ## Standalone rank-three hyperplane sweep tutorial
 
 [Open in Colab](https://colab.research.google.com/github/heri-espino/maxkcut/blob/experiment038-patience300/papers/hyperplane-sweep-experiment038/hyperplane_sweep_tutorial.ipynb). All data and code are embedded; run all cells. Explicit rank 3 gives exact 3D geometry; default rank 5 compared separately. Weighted Petersen graph: exact cut 36, two optimal partitions. Seed 1 intentionally illustrates improvement from 35 to 36. Per-pass and per-coordinate EVA traces, weighted field, random hyperplane, sorted angle events, gain audits, interactive rotation, four-method patience-five demonstration and CSV/NPZ export. Hosted smoke test only; no changes to numerical benchmarks, university runner or historical results.
+
+
+## Tutorial revision: rank collapse and Colab math
+
+All notebook math uses `$...$` inline and `$$...$$` for display. The full EVA runs at dimensions 2, 3, 4 and default 5 are retained; singular-value diagnostics show near-planar convergence at every dimension. The actual 3D sweep now uses pass 3 of the rank-three run (objective about 40.147354, seed 11, cut 33→36); set DEMO_PASS=None to use the converged factor. A separate exact numerical sweep uses the converged four-dimensional factor (seed 2, cut 29→36). This preserves real 3D geometry without pretending a 4D embedding is 3D. No benchmark data are changed. Hosted notebook validation runs on push.
