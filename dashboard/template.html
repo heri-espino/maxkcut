@@ -7,11 +7,11 @@ main.shell{padding-top:29px;padding-bottom:48px;min-height:65vh}.page{margin:0 a
 .evidence{margin:24px 0 0;border-top:1px solid var(--line);padding:22px 0 0}.curve{height:auto;aspect-ratio:640/250;max-height:300px;width:100%}.curve svg,#rho-plot svg{display:block;width:100%;height:100%}.evidence-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(275px,1fr);gap:24px;align-items:start}.chart{margin:0;min-width:0}.chart figcaption{margin-top:6px}.tablewrap{overflow-x:auto;max-width:100%;min-width:0}.events-table .tablewrap{max-height:325px;overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:8px 9px;border-bottom:1px solid #e4e7e9;vertical-align:top}th{font-weight:600;color:#454b50;background:#f6f7f8}tr.selected{background:#eaf1ef}tr[data-index]{cursor:pointer}tr[data-index]:hover{background:#f0f3f5}.interval-button{border:0;background:transparent;padding:0;color:var(--blue);text-align:left;white-space:nowrap;text-decoration:underline}.projection{margin:20px 0 0;border-top:1px solid var(--line);padding-top:12px}.projection summary{font-size:15px}.projection table{min-width:560px}.projection .help{margin:9px 0}.projections td:last-child,.projections th:last-child{text-align:right}
 .reading{max-width:800px;margin:0 auto;font-size:16px;line-height:1.75}.reading .page-head{margin-bottom:22px}.reading h3{font-size:20px;margin:33px 0 10px;padding-top:21px;border-top:1px solid var(--line)}.reading .equation{font:20px/1.7 Georgia,"Times New Roman",serif;overflow-x:auto;padding:10px 4px;text-align:center;margin:14px 0;max-width:100%}.reading math{font-size:1.08em}.reading var{font-family:Georgia,"Times New Roman",serif;font-size:1.05em}.reading .note{border-left:3px solid #cbd2d6;padding-left:14px;color:var(--muted);font-size:14px}.toc{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:13px;border-block:1px solid var(--line);padding:12px 0;margin:0 0 18px}.toc a{text-decoration:none}.toc a:hover{text-decoration:underline}.notation td:first-child{min-width:145px;white-space:normal;font-family:Georgia,"Times New Roman",serif;font-size:16px}.notation td,.notation th{padding:12px}.notation td{font-size:14px}.reading pre{white-space:pre;overflow:auto;max-height:620px;tab-size:4;font-size:13px;padding:18px}.reading .buttons{align-items:center}.copy-status{font-size:12px;color:var(--muted)}#rho-plot{height:auto;aspect-ratio:610/170;width:100%;max-height:200px}.rho-demo{border:1px solid var(--line);padding:17px 20px;margin:20px 0}.rho-demo p{margin:7px 0;font-size:14px}.page-link{margin-top:30px;border-top:1px solid var(--line);padding-top:14px;font-size:14px}.site-footer{border-top:1px solid var(--line);padding:18px 0 25px}.site-footer .shell{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.site-footer a{white-space:nowrap}
 @media(max-width:900px){.workspace{grid-template-columns:minmax(0,1.2fr) minmax(265px,1fr);gap:15px}.shell{padding-left:22px;padding-right:22px}.figure-panel{padding:13px}.controls{padding:15px}.legend{grid-template-columns:1fr}.evidence-grid{grid-template-columns:1fr}.curve{max-height:280px}}@media(max-width:680px){.shell{padding-left:16px;padding-right:16px}.intro{padding:23px 0 16px}.intro h1{font-size:36px}.intro p{font-size:14px}.brand{padding:12px 0}.navigation{gap:18px}.navigation a{font-size:13px}main.shell{padding-top:23px}.workspace{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,1fr);padding:0}.metric{padding:10px 14px}.metric:nth-child(2){border-right:0}.metric:nth-child(-n+2){border-bottom:1px solid var(--line)}.metric strong{font-size:24px}.plot{max-height:none}.legend{grid-template-columns:1fr 1fr}.reading{font-size:15px}.reading .equation{font-size:17px}.reading .page-head h2,.page-head h2{font-size:26px}.notation td:first-child{min-width:110px}.notation td,.notation th{padding:8px}.reading pre{font-size:12px;padding:12px}.rho-demo{padding:12px}.evidence{margin-top:20px}.curve{min-height:180px}.brand span{display:none}}@media(max-width:370px){.legend{grid-template-columns:1fr}}
-</style></head><body>
+.algorithm{border:1px solid var(--line);margin:18px 0 20px}.algorithm-title{font-size:12px;font-weight:650;letter-spacing:.025em;padding:10px 14px;border-bottom:1px solid var(--line);background:#fff}.reading .algorithm pre{margin:0;border:0;max-height:none;background:#f7f8f9;font-size:13px;line-height:1.65;padding:16px;white-space:pre;overflow:auto}.cost-table td:last-child{font-variant-numeric:tabular-nums;white-space:normal}.cost-table th:first-child{min-width:135px}.cost-table td{padding:11px 10px}.cost-table td strong{color:var(--blue)}@media(max-width:680px){.reading .algorithm pre{font-size:11.5px;padding:12px}.cost-table{min-width:490px}}</style></head><body>
 <header class="site-header"><div class="shell">
 <div class="brand"><a href="https://github.com/heri-espino/maxkcut">Max-Cut research</a><span>Methods / Randomized rounding</span><a href="https://github.com/heri-espino/maxkcut">GitHub ↗</a></div>
 <div class="intro"><h1>Hyperplane sweep</h1><p>A geometric, event-driven improvement to Goemans–Williamson rounding.</p></div>
-<nav class="navigation" aria-label="Tutorial chapters"><a href="#demo" data-tab aria-current="page">Interactive demo</a><a href="#math" data-tab>Mathematical guide</a><a href="#notation" data-tab>Notation</a><a href="#python" data-tab>Python</a><a href="#references" data-tab>References</a></nav>
+<nav class="navigation" aria-label="Tutorial chapters"><a href="#demo" data-tab aria-current="page">Interactive demo</a><a href="#math" data-tab>Mathematical guide</a><a href="#algorithms" data-tab>Algorithms &amp; complexity</a><a href="#notation" data-tab>Notation</a><a href="#python" data-tab>Python</a><a href="#references" data-tab>References</a></nav>
 </div></header>
 <main class="shell">
 <section id="demo" class="page" data-page aria-label="Interactive demonstration">
@@ -69,8 +69,158 @@ main.shell{padding-top:29px;padding-bottom:48px;min-height:65vh}.page{margin:0 a
 <p>After finding the best candidate q, reconstruct its signs and compute the original cut again. Accept q only if F(q) &gt; F(r). Repeat using another random tangent at the incumbent.</p>
 <div class="equation">F(r₀) ≤ F(r₁) ≤ ⋯ ≤ F(rₜ).</div>
 <p class="note">Only the incumbent sequence is nondecreasing; the cut along an individual rotation may rise or fall. The sweep is exact over event-free intervals in its chosen plane in exact arithmetic, not a proof of a global maximum. Floating-point ties and degenerate projections require care. Retaining an initial GW cut preserves its applicable expected guarantee, but does not establish a stronger worst-case ratio.</p>
-<p class="page-link"><a href="#demo">Return to the interactive demo</a> · <a href="#python">View the Python implementation →</a></p></section>
+<p class="page-link"><a href="#demo">Return to the interactive demo</a> · <a href="#algorithms">Continue to pseudocode and complexity →</a></p></section>
 
+<section id="algorithms" class="page reading" data-page>
+<div class="page-head"><h2>Algorithms and complexity</h2><p>Compare three rounding procedures on the same fixed embedding: independent random GW, spherical K-MeansNM, and random-tangent Hyperplane Sweep. The SDP/EVA solution is computed beforehand and is excluded from all costs below.</p></div>
+<nav class="toc" aria-label="Algorithm guide contents"><a href="#cost-comparison">Cost comparison</a><a href="#gw-algorithm">Random GW</a><a href="#km-algorithm">K-MeansNM</a><a href="#sweep-algorithm">Hyperplane Sweep</a><a href="#repeated-algorithm">Repeated sweep</a><a href="#cost-derivation">Cost derivation</a></nav>
+<h3 id="cost-comparison">Complexity per iteration</h3>
+<p>Let <var>n</var> be the number of vertices, <var>m</var> the number of undirected edges, and <var>p</var> the number of columns in Y ∈ ℝ<sup>n×p</sup>. We assume dense embedding rows, a sparse graph with prepared, sorted adjacency lists, and constant-time scalar arithmetic. Every reported candidate is scored using the original signed graph weights.</p>
+<div class="tablewrap"><table class="cost-table"><thead><tr><th>Method</th><th>Unit of work</th><th>Time</th></tr></thead><tbody>
+<tr><td>Random GW</td><td>One independent Gaussian draw, rounding and scoring</td><td><strong>O(np + m)</strong></td></tr>
+<tr><td>K-MeansNM</td><td>One spherical Lloyd iteration with cut tracking (k = 2)</td><td><strong>O(np + m)</strong></td></tr>
+<tr><td>Random-tangent Hyperplane Sweep</td><td>One full event-driven semicircle search</td><td><strong>O(np + n log n + m)</strong></td></tr>
+<tr><td>Teaching sweep (browser/Python)</td><td>One sweep with full rescoring of each interval</td><td>O(n log n + (s+1)(np + m))</td></tr>
+</tbody></table></div>
+<p class="help">Here s is the number of distinct crossing angles, s ≤ n. The teaching implementation has worst-case time O(n²p + nm + n log n); it intentionally sacrifices efficiency for readability.</p>
+<p>One sweep can examine up to n+1 distinct event-free intervals, whereas one random GW draw produces a single partition and one Lloyd step produces one current partition. Equal iteration counts therefore do not imply equal computational budgets.</p>
+<h3 id="gw-algorithm">Algorithm 1. Independent random GW rounding</h3>
+<p>Random GW proposes a completely new direction at every draw, independently of previous directions. It uses the original signed cut as the selection criterion when taking the best of repeated trials.</p>
+<div class="algorithm"><div class="algorithm-title">RANDOM-GW(Y, E, T)</div><pre><code>Input: unit-row embedding Y, signed edge list E,
+       number of random draws T ≥ 1
+Output: best normal r*, labels x*, cut B
+
+B ← −∞
+for t = 1, …, T:
+    g ← sample N(0, Iₚ)
+    r ← g / ‖g‖₂
+    x ← sign(Yr)
+    C ← CUT(E, x)
+    if C &gt; B:
+        r*, x*, B ← r, x, C
+return r*, x*, B</code></pre></div>
+<p>Drawing and normalizing g costs O(p), multiplying Y by r costs O(np), producing signs costs O(n), and scoring the m edges costs O(m). Hence each draw costs O(np + m), and T draws cost O(T(np + m)). Normalization is optional for sign rounding because positive scaling preserves the labels.</p>
+<h3 id="km-algorithm">Algorithm 2. Spherical K-MeansNM</h3>
+<p>NM refers to initializing the two centroids at a random normal and its negative. Given unit centroids c₊ and c₋, assign each embedded vertex to the centroid with the larger inner product. Then replace each centroid by its normalized cluster sum.</p>
+<div class="equation">xᵢ ← argmax<sub>j∈{+,−}</sub> yᵢᵀc<sub>j</sub>, &nbsp; c<sub>j</sub> ← (Σ<sub>i:xᵢ=j</sub> yᵢ) / ‖Σ<sub>i:xᵢ=j</sub> yᵢ‖₂.</div>
+<div class="algorithm"><div class="algorithm-title">K-MEANSNM(Y, E, T)</div><pre><code>Input: unit-row embedding Y, signed edge list E,
+       maximum number of Lloyd iterations T
+Output: best observed labels x*, cut B
+
+r ← normalize(sample N(0, Iₚ))
+c₊, c₋ ← r, −r
+previous ← none
+B ← −∞
+
+for t = 1, …, T:
+    x ← assign each yᵢ to centroid of largest dot product
+    C ← CUT(E, x)
+    if C &gt; B:
+        x*, B ← x, C
+
+    if x equals previous:
+        break
+    previous ← x
+
+    for j in {+, −}:
+        h ← sum of yᵢ assigned to j
+        if the cluster is empty or ‖h‖₂ is near zero:
+            cⱼ ← randomly selected row of Y
+        else:
+            cⱼ ← h / ‖h‖₂
+
+return x*, B</code></pre></div>
+<p>The first assignment with c₊ = r and c₋ = −r equals a GW hyperplane cut away from ties. Subsequent centroids need not remain antipodal, but their equal-norm assignment boundary still passes through the origin: compare yᵢᵀ(c₊ − c₋) to zero. The clustering objective is the spherical similarity sum, not the graph cut. Cut values can decrease between Lloyd iterations; keeping the best observed cut preserves the initial one.</p>
+<p>For k centroids, the assignment matrix Y Cᵀ costs O(nkp), rowwise argmax costs O(nk), and updating cluster sums costs O(np + kp) with a single accumulation pass. The repository uses masks and sums for each cluster; at k = 2 these also cost O(np). Checking convergence and saving improved labels costs O(n), and graph scoring costs O(m). Thus for K-MeansNM, k = 2:</p>
+<div class="equation">T<sub>NM, iteration</sub> = O(np + m).</div>
+<p>With ℓ realized Lloyd iterations, one initialization costs O(ℓ(np + m)). Without scoring intermediate cuts, the geometric Lloyd step alone costs O(np). The actual repository uses a label-stability stopping rule or a maximum iteration budget; empty/near-zero centroid handling can reseed a center.</p>
+<h3 id="sweep-algorithm">Algorithm 3. One event-driven hyperplane sweep</h3>
+<p>Unlike GW, this procedure searches a whole great semicircle around the incumbent. Unlike K-MeansNM, it chooses the direction by optimizing the original signed cut within that arc, not by improving a clustering surrogate.</p>
+<div class="algorithm"><div class="algorithm-title">SWEEP(Y, E, r, z)</div><pre><code>Input: unit-row embedding Y, graph E with adjacency lists,
+       unit incumbent normal r, Gaussian proposal z
+Output: best realized normal q, labels x*, cut B
+
+u ← normalize(z − (zᵀr)r)
+a ← Yr; b ← Yu
+x₀ ← sign(a)
+B₀ ← CUT(E, x₀)
+
+events ← sorted pairs (arctan(−aᵢ/bᵢ), i), bᵢ ≠ 0
+group events with equal crossing angles
+
+# Labels in the first open interval:
+for i = 1, …, n:
+    if bᵢ ≠ 0: xᵢ ← sign(−bᵢ)
+    else:      xᵢ ← sign(aᵢ)
+
+C ← CUT(E, x)
+Δᵢ ← xᵢ Σⱼ∈N(i) wᵢⱼ xⱼ for every i
+B ← C; best_prefix ← 0; prefix ← 0
+
+for each event group in increasing angle order:
+    for each vertex i in the group:
+        old ← xᵢ; d ← Δᵢ
+        C ← C + d
+        for each neighbor j of i:
+            Δⱼ ← Δⱼ − 2 wᵢⱼ old xⱼ
+        xᵢ ← −old
+        Δᵢ ← −d
+        prefix ← prefix + 1
+    if C &gt; B:
+        B ← C; best_prefix ← prefix
+
+# Reconstruct the winner, not every intermediate partition:
+θ* ← midpoint of the interval at best_prefix
+q ← normalize(r cos θ* + u sin θ*)
+x* ← sign(Yq)
+B_real ← CUT(E, x*)
+verify x* equals the expected prefix partition
+verify B_real agrees with B
+if verification fails or B_real &lt; B₀:
+    return r, x₀, B₀
+return q, x*, B_real</code></pre></div>
+<p class="note">Here sign(t) = +1 for t &gt; 0, −1 otherwise, matching the sweep implementation. The repository's separate GW/FJ helper uses ≥ 0 and the K-MeansNM argmax breaks exact ties toward the first centroid. A continuously sampled nondegenerate Gaussian direction hits an individual zero projection with probability zero. The pseudocode omits numerical tolerances and assumes a nonzero projected tangent; the implementation checks these conditions and rejects or resamples degenerate proposals.</p>
+<p>Equal-angle vertices must flip as a complete group before comparing the cut. The search is exact over event-free intervals in its chosen arc in exact arithmetic; exceptional tie-angle partitions are not exhaustively searched. The starting cut remains a fallback.</p>
+<h3 id="repeated-algorithm">Algorithm 4. Repeated random-tangent sweeps</h3>
+<div class="algorithm"><div class="algorithm-title">HYPERPLANE-SWEEP(Y, E, T)</div><pre><code>Input: fixed Y, graph E, sweep budget T
+Output: best normal r, labels x, cut B
+
+r ← normalize(sample N(0, Iₚ))
+x ← sign(Yr)
+B ← CUT(E, x)
+
+for t = 1, …, T:
+    z ← sample N(0, Iₚ)
+    if z − (zᵀr)r is numerically zero:
+        resample z (or use a valid perpendicular fallback)
+
+    q, x_candidate, C ← SWEEP(Y, E, r, z)
+
+    if C &gt; B:
+        r, x, B ← q, x_candidate, C
+
+    record B
+
+return r, x, B</code></pre></div>
+<p>The incumbent sequence satisfies B₀ ≤ B₁ ≤ ⋯ ≤ Bₜ. Not every sweep produces a strict improvement. With T sweeps, total time is O(T(np + n log n + m)) plus the initial GW draw. A patience rule or target cut can terminate early; the bound uses the number of sweeps actually performed.</p>
+<h3 id="cost-derivation">Deriving the sweep complexity</h3>
+<div class="tablewrap"><table class="cost-table"><thead><tr><th>Operation</th><th>Cost per sweep</th></tr></thead><tbody>
+<tr><td>Gaussian proposal, projection, normalization</td><td>O(p)</td></tr>
+<tr><td>Compute a = Yr and b = Yu</td><td>O(np)</td></tr>
+<tr><td>Form at most n crossing angles</td><td>O(n)</td></tr>
+<tr><td>Sort and group crossing events</td><td>O(n log n)</td></tr>
+<tr><td>Initialize labels, cut and all flip gains</td><td>O(n + m)</td></tr>
+<tr><td>Process all vertex flips and update neighbor gains</td><td>O(n + m)</td></tr>
+<tr><td>Reconstruct winning prefix and independently re-score</td><td>O(np + n + m)</td></tr>
+</tbody></table></div>
+<p>The critical observation is that each vertex crosses at most once on the open semicircle. If dᵢ is the degree of vertex i, the sum of all neighbor-update costs is bounded by the degree sum:</p>
+<div class="equation">Σ<sub>i crossing</sub> dᵢ ≤ Σ<sub>i=1</sub><sup>n</sup> dᵢ = 2m.</div>
+<p>Thus there is no factor of n multiplying the edge-scan term in the optimized sweep. Storing only the best prefix, rather than copying the entire label vector after every improved event, avoids an additional O(n²) worst-case cost. Gram–Schmidt uses z − (zᵀr)r rather than explicitly constructing the p×p projection matrix.</p>
+<div class="equation">T<sub>sweep</sub> = O(np + n log n + m).</div>
+<p>For a sparse graph with m = O(n) and fixed p, the random GW and K-MeansNM steps are O(n), while a sweep is O(n log n). If p grows at least as fast as log n, or m dominates n log n, the extra sorting term is asymptotically absorbed by the projection/scoring work. For a dense graph with m = Θ(n²), edge processing can dominate all three. The formulas do not imply equal wall-clock times: BLAS, memory bandwidth, implementation overhead and iteration counts matter.</p>
+<p>Working storage beyond the input embedding and prepared graph is O(n+p) for the mathematical sweep (labels, projections, gains, event order and directions). Materializing a sparse graph or edge arrays for auditing can add O(n+m) temporary memory; storing a history of T complete partitions adds O(Tn), or less if packed. Preprocessing an unsorted graph, reading archived factors, file I/O, compilation and downstream local search are excluded from the per-iteration model.</p>
+<p class="page-link">Repository implementations: <a href="https://github.com/heri-espino/maxkcut/blob/main/src/maxkcut/eva_direct_rounding.py">event-driven sweep</a> · <a href="https://github.com/heri-espino/maxkcut/blob/main/src/maxkcut/rounding.py">GW and K-MeansNM</a> · <a href="https://github.com/heri-espino/maxkcut/blob/main/scripts/experiment033_raw_hyperplane_sweep.py">matched random GW / random sweep experiment</a>. <a href="#python">View runnable Python →</a></p>
+</section>
 <section id="notation" class="page reading" data-page><div class="page-head"><h2>Notation</h2><p>We use column vectors for individual embedded vertices and store their transposes as rows of the matrix <var>Y</var>. All edges are undirected and counted once.</p></div><div class="tablewrap">
 <table class="notation"><thead><tr><th>Symbol</th><th>Meaning</th></tr></thead><tbody>
 <tr><td>G = (V, E, w)</td><td>Weighted graph; <var>V</var> is its vertex set, <var>E</var> its edge set, and <var>w</var> the edge-weight function.</td></tr>
@@ -83,7 +233,7 @@ main.shell{padding-top:29px;padding-bottom:48px;min-height:65vh}.page{margin:0 a
 <tr><td>P = Iₚ − rrᵀ</td><td>Orthogonal projection matrix onto the tangent subspace r⊥; h = Pz. It is not the two-dimensional rotation plane.</td></tr>
 <tr><td>Π = span(r,u)</td><td>Two-dimensional rotation plane (lavender in the figure). H(q) is the (p−1)-dimensional separating hyperplane (green), with normal q.</td></tr>
 <tr><td>θ, θᵢ, aᵢ, bᵢ</td><td>Rotation angle, vertex crossing angle, and coordinates aᵢ = yᵢᵀr and bᵢ = yᵢᵀu.</td></tr>
-<tr><td>C(x), F(r), Δᵢ</td><td>Original signed cut, cut induced by a normal, and change in cut weight from flipping vertex i.</td></tr>
+<tr><td>k, T, ℓ, s, dᵢ</td><td>Number of centroids, iteration/draw budget, realized Lloyd iterations, distinct crossing angles, and vertex degree, respectively.</td></tr><tr><td>C(x), F(r), Δᵢ</td><td>Original signed cut, cut induced by a normal, and change in cut weight from flipping vertex i.</td></tr>
 </tbody></table></div><p class="page-link"><a href="#math">Continue to the mathematical guide →</a></p></section>
 
 <section id="python" class="page reading" data-page><div class="page-head"><h2>Python implementation</h2><p>The following complete, dependency-free Python 3 example uses the same eight normalized vertices, signed edges, and initial direction as the interactive demo. The first sweep improves 14 to 23. Run it directly, or replace Y and E with your own embedding and graph.</p></div>
@@ -156,7 +306,7 @@ $('expected').textContent=E.reduce((s,[i,j,w])=>s+w*Math.acos(Math.max(-1,Math.m
 $('rho').oninput=renderRho;renderRho();
 $('copy-python').onclick=async()=>{try{await navigator.clipboard.writeText($('python-code').textContent);$('copy-status').textContent='Copied.';}catch(e){$('copy-status').textContent='Select and copy the code manually.';}};
 
-const chapters=['demo','math','notation','python','references'];
+const chapters=['demo','math','algorithms','notation','python','references'];
 function showChapter(scroll=false){
   const hash=decodeURIComponent(location.hash.slice(1));
   const target=document.getElementById(hash);
