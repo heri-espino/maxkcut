@@ -10,3 +10,7 @@ The dashboard HTML is required. The explainer PDF is optional for deployment: if
 
 
 **Pages deployment recovery (2026-11-26):** [Run 45888110773](https://github.com/heri-espino/maxkcut/actions/runs/45888110773) failed during static site preparation because the original workflow required an explainer PDF that had not been committed. The standalone HTML is present on main. The revised workflow requires only the HTML, warns if the PDF is absent, and includes its link only when the PDF is available. This is a publication-only change; the PDF, LaTeX and figures still need to be archived separately. No numerical computation or university runner is needed.
+
+## Minimal mathematical tutorial
+
+The dashboard now includes an explicit notation table, Gaussian sign arcsine law, alternative arcsine crossing-angle expression, SDP objective, per-vertex projection table and executable Python reference. The original eight-vector signed toy graph and interactive controls are retained. The site is dependency-free; `dashboard/template.html` and `dashboard/sweep_demo.py` generate the published `dashboard/index.html`. Run `python dashboard/sweep_demo.py` and `python dashboard/build_dashboard.py --check` from the repository root. No numerical benchmark or solver changes.
