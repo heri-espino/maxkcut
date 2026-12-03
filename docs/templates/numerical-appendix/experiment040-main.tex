@@ -1,0 +1,33 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\ExperimentNumber}{040}
+\newcommand{\AppendixFooter}{G-set / record-seeking continuation}
+\usepackage{maxcut-appendix}
+\begin{document}
+\appendixheading{EXPERIMENT 040 / EMPIRICAL RESULTS}{Eight-hour elite Max-Cut continuation}{Frozen Experiment039 partitions; 71 canonical G-set graphs}
+\textbf{Research question.} Can longer search from an elite population improve our strongest feasible partitions or exceed archived best-known references?
+\section{Experimental design}
+Verify the Experiment039 archive against its published SHA-256 manifest and independently rescore the 720 final partitions per graph from its three SDP initializers and eight arms. Deduplicate globally complemented partitions, retain up to 16 high-quality diverse candidates, and preserve the best initial cut. No new EVA or SDP computation. The five random-label pilot controls of Experiment039 are excluded to preserve the same baseline.
+The original signed objective is
+\[
+ C(x)=\frac12\sum_{\{i,j\}\in E}w_{ij}(1-x_ix_j),\quad
+ \Delta_i=x_i(Wx)_i.
+\]
+Use up to 16 graph workers and an eight-hour shared active wall-clock search budget. Each scheduled slice lasts up to 30 seconds; no graph is searched by two workers concurrently. Certified optima are retired between slices. Uncertified reference matches receive priority weight 3, uncertified graphs within 0.1 percentage points weight 2, other uncertified graphs weight 1, and remaining certified graphs weight 0.5. Schedule the eligible graph with the smallest cumulative search time divided by its fixed weight. No stop at an uncertified reference.
+\section{Methods compared}
+The frozen E039 portfolio maximum is the control. The new search rotates adaptive perturbation, tabu, adaptive perturbation and path relinking. The former alternates greedy signed-gain ascent and stagnation-adaptive perturbations. Tabu allows worsening flips and uses randomized tenure and aspiration; path relinking moves toward aligned elite guides. Each slice begins from the elite best or a sampled elite member. After each slice, retain the best result and refresh the bounded elite pool using cut quality and Hamming diversity. These are E039 implementations, not exact reproductions of published heuristics.
+\section{Primary numerical results}
+\input{findings.tex}
+\begin{table}[H]\centering
+\caption{Candidate improvements over frozen archived references, not externally verified records.}
+\input{records_table.tex}
+\end{table}
+\sectionpage{Graph-level best cuts}
+\resultfigure[.75\textheight]{best}{Best feasible cut as a percentage of the archived reference for all 71 graphs.}{Zero-based bars compare the E039 portfolio with the E040 continuation.}
+\sectionpage{Remaining gaps}
+\resultfigure[.75\textheight]{gap}{Shortfall from the archived reference in percentage points.}{Negative values indicate an exceeded archived reference; zero indicates a match.}
+\sectionpage{Convergence}
+\resultfigure[.56\textheight]{convergence}{Graph-equal mean best quality and number of reference matches or exceedances over active search time.}{Only audited strict record improvements affect the step histories.}
+\sectionpage{Budget allocation and reproducibility}
+\resultfigure[.52\textheight]{allocation}{Search minutes per graph. Green bars indicate improvement over E039.}{Weighted scheduling favors near-reference uncertified graphs; it is not an equal-budget method comparison.}
+Every completed slice saves the elite population, packed strict improvement partitions, cut scores, timestamps and predecessor SHA-256 in an atomic checkpoint. Resume the same run to reuse completed slices; unfinished slices may be lost. Full records are independently rescored before publication. Report construction does not repeat optimization. Wall-clock stopping is not bitwise deterministic, and candidate improvements over the frozen snapshot must be compared against current public benchmarks before any record claim. Certified optima cannot be exceeded. The source archive is read-only; raw checkpoints remain on the designated VM.
+\end{document}

@@ -1,0 +1,1 @@
+Generated E039 report. Rebuild PDF with latexmk -pdf main.tex. To regenerate figures and tables use scripts/experiment039_report.py --data <VM full archive> --output <latex project>. Full per-start inputs are retained on the VM; summary.json provides compact numeric results.
