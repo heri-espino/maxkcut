@@ -1,0 +1,83 @@
+name: Compile and publish manuscript PDFs
+on:
+  push:
+    branches: [paper-eva-rank-collapse]
+    paths: ['papers/eva-rank-collapse/main.tex', '.github/workflows/publish-paper-pdfs.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: paper-eva-rank-collapse-publish
+  cancel-in-progress: false
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/paper-eva-rank-collapse'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          lfs: false
+          sparse-checkout: |
+            papers
+            results/gset/experiment025-gw16-bestcut-quality/analysis
+            published/experiment027/releases/experiment027-data-71g-2b313a624780291eb4dd/analysis
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install compiler and numerical dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-pictures lmodern poppler-utils
+          python -m pip install numpy matplotlib pymupdf
+      - name: Reproduce small graph and verify historical table
+        run: |
+          python papers/eva-rank-collapse/reproduce.py
+          python papers/seven-rounding-methods/verify_results.py
+      - name: Compile all four manuscripts
+        run: |
+          set -euo pipefail
+          for d in eva-rank-collapse hyperplane-sweep-experiment038 hyperplane-sweep seven-rounding-methods; do
+            (cd "papers/$d" && latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex)
+            if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references' "papers/$d/main.log"; then exit 1; fi
+          done
+      - name: Render and validate every page
+        run: |
+          python - <<'PY'
+          import fitz
+          from pathlib import Path
+          for d in ("eva-rank-collapse","hyperplane-sweep-experiment038","hyperplane-sweep","seven-rounding-methods"):
+              p=Path("papers")/d/"main.pdf"
+              with fitz.open(p) as doc:
+                  assert len(doc)>0
+                  for page in doc:
+                      assert len(page.get_text().strip())>20, (d,page.number)
+                      pix=page.get_pixmap(matrix=fitz.Matrix(.8,.8))
+                      assert pix.width>0 and pix.height>0
+                  print(d, len(doc), "pages rendered", p.stat().st_size, "bytes")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compiled-manuscripts
+          path: |
+            papers/*/main.pdf
+            papers/*/main.log
+            papers/eva-rank-collapse/rank_diagnostics.pdf
+            papers/eva-rank-collapse/numerical_results.json
+            papers/eva-rank-collapse/trajectories.csv
+      - name: Publish PDFs to paper branch and fast-forward main if unchanged
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f papers/{eva-rank-collapse,hyperplane-sweep-experiment038,hyperplane-sweep,seven-rounding-methods}/main.pdf
+          git add -f papers/eva-rank-collapse/{rank_diagnostics.pdf,numerical_results.json,trajectories.csv}
+          git commit -m "papers: publish four compiled manuscripts and rank diagnostics"
+          git push origin HEAD:refs/heads/paper-eva-rank-collapse
+          git fetch origin main
+          # User explicitly authorized merging these paper changes. Never overwrite concurrent work.
+          test "$(git rev-parse FETCH_HEAD)" = "24aa06da2a6e4ef7b00e29e35873f5f1f0cd134c"
+          git merge-base --is-ancestor FETCH_HEAD HEAD
+          git push origin HEAD:refs/heads/main

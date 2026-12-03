@@ -1,0 +1,125 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,amsthm,booktabs,microtype}
+\usepackage[margin=25mm]{geometry}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+\newtheorem{proposition}{Proposition}
+\newcommand{\R}{\mathbb R}
+\title{\textbf{Why EVA Embeddings Approach a Great Circle}\\[3pt]\large Rank collapse in a signed Petersen Max-Cut relaxation}
+\author{}
+\date{Technical note --- December 2026}
+\begin{document}
+\maketitle
+\section{Geometry and the vector relaxation}
+Let \(W=W^\top\in\R^{n\times n}\) be the signed adjacency matrix of an undirected graph with zero diagonal. Let \(Y\in\R^{n\times p}\) have unit rows \(y_i^\top\). EVA maximizes
+\[
+ F(Y)=\frac12\sum_{\{i,j\}\in E}w_{ij}(1-y_i^\top y_j)
+ =c-\frac14\operatorname{tr}(WYY^\top),\qquad
+ c=\frac12\sum_{\{i,j\}\in E}w_{ij}.
+\]
+The ambient dimension \(p\) bounds the rank but does not prescribe it. If the rows lie in a two-dimensional linear subspace \(L\), their unit lengths imply that they lie on the great circle \(L\cap\mathbb S^{p-1}\). In \(\R^3\), this is an ordinary circle through the central plane of the sphere, not a small circle offset from the origin.
+
+For singular values \(\sigma_1\ge\cdots\ge\sigma_p\ge0\) of \(Y\), the fraction of squared energy outside the best linear plane is
+\[
+ \eta_2(Y)=\frac{\sum_{j>2}\sigma_j^2}{\sum_j\sigma_j^2}
+ =\frac1n\sum_{j>2}\sigma_j^2.
+\]
+The last equality uses the unit row constraints. Small \(\eta_2\) measures near-planarity, not exact algebraic rank. Increasing \(p\) from three to four does not force the optimizer to use an additional independent direction.
+
+\section{EVA and the stationary matrix}
+Holding the other rows fixed, define \(h_i=\sum_j w_{ij}y_j\). The variable part of \(F\) is \(-y_i^\top h_i/2\). When \(h_i\ne0\), Cauchy--Schwarz gives the exact coordinate maximizer
+\[
+ y_i^+=-\frac{h_i}{\|h_i\|_2},\qquad
+ F(Y^+)-F(Y)=\frac12(\|h_i\|_2+y_i^\top h_i)\ge0.
+\]
+EVA performs these updates sequentially (Gauss--Seidel). The updates are normalized linear combinations: an existing common subspace is invariant under nonzero-field updates. A zero-field random fallback can break this invariance. The invariance alone does not establish that a full-dimensional initialization will collapse.
+
+At an exact fixed point with nonzero fields, write \(d_i=\|h_i\|_2\) and \(D=\operatorname{diag}(d_i)\). Then
+\[
+ d_i y_i+\sum_j w_{ij}y_j=0,\qquad
+ \boxed{MY=0,\quad M=W+D}.
+\]
+Hence each column of \(Y\) belongs to \(\ker M\) and
+\[
+ \operatorname{rank}(Y)\le\dim\ker M.
+\]
+At finite tolerance this relation is only approximate. A stationary matrix with two zero eigenvalues therefore explains the planar limiting geometry, provided the limiting relation is valid. Different graphs can have different stationary matrices and ranks.
+
+\section{Why a third direction can be unnecessary}
+The unrestricted convex SDP, written in terms of \(X=YY^\top\), is
+\[
+ F^*=\max_{X\succeq0,\ \operatorname{diag}X=\mathbf1}
+ \left(c-\tfrac14\operatorname{tr}(WX)\right).
+\]
+For any real diagonal \(D\) such that \(M=W+D\succeq0\),
+\[
+ F(X)=c+\tfrac14\operatorname{tr}(D)-\tfrac14\operatorname{tr}(MX)
+ \le c+\tfrac14\operatorname{tr}(D).
+\]
+This is the SDP dual bound, in the sign and scaling convention of the weighted adjacency matrix. It follows from positivity of the trace of a product of positive semidefinite matrices.
+\begin{proposition}
+If a feasible factor satisfies \(MY=0\) and \(M\succeq0\), it attains the unrestricted SDP optimum. If, additionally, \(\dim\ker M=2\), every optimal Gram matrix has rank at most two.
+\end{proposition}
+\begin{proof}
+For \(X=YY^\top\), \(\operatorname{tr}(MX)=0\), so the primal objective attains the dual bound. Every optimal \(X\) likewise satisfies \(\operatorname{tr}(MX)=0\). Positivity implies \(M^{1/2}X^{1/2}=0\), so \(\operatorname{range}X\subseteq\ker M\). The rank bound follows.
+\end{proof}
+This is stronger than invariance: under the hypotheses, a genuinely three-dimensional optimal configuration is impossible. If \(M\) has a positive spectral gap above the two-dimensional kernel, energy in the remaining directions incurs an objective penalty.
+
+For example, take a planar stationary unit factor and a unit vector \(v\perp L\). Perturb its rows by
+\[
+ y_i(\epsilon)=\sqrt{1-\epsilon^2 z_i^2}\,y_i+\epsilon z_i v .
+\]
+These remain unit vectors. Taylor expansion, using \(WY=-DY\), gives
+\[
+ F(Y(\epsilon))-F(Y)=-\frac{\epsilon^2}{4}z^\top Mz+O(\epsilon^4).
+\]
+Thus directions orthogonal to the kernel are locally unfavorable when \(M\) is positive semidefinite. This is a local curvature statement, not a proof of global convergence of the EVA iteration.
+
+\section{Numerical example: the signed Petersen graph}
+The ten-vertex, fifteen-edge graph in the tutorial has total edge weight 18. Enumeration of all \(2^9=512\) sign partitions modulo complementation gives an exact discrete optimum of 36, with two maximizing partitions. The EVA initialization is normalized positive-uniform random rows (NumPy seed 2026); updates follow increasing vertex order. We stop when the largest row angle per pass is below \(10^{-3}\) radians.
+\begin{table}[ht]
+\centering
+\caption{Same graph, different ambient dimensions. Singular values are rounded.}
+\small
+\begin{tabular}{rrrrrr}
+\toprule
+\(p\)&Passes&\(F(Y)\)&\(\sigma_1\)&\(\sigma_2\)&\(\sigma_3\)\\
+\midrule
+2&11&40.59743959&2.402687&2.055990&--\\
+3&23&40.59742611&2.402642&2.056028&0.007748\\
+4&27&40.59742647&2.402642&2.056028&0.007660\\
+5&21&40.59742631&2.402642&2.056028&0.007701\\
+\bottomrule
+\end{tabular}
+\end{table}
+The fourth singular value at \(p=4\) is \(1.24\times10^{-8}\); at \(p=5\), the fourth and fifth values are about \(3.89\times10^{-7}\) and \(2.86\times10^{-14}\). Thus higher ambient dimension does not remove the near-planarity.
+\begin{figure}[ht]
+\centering
+\includegraphics[width=.92\linewidth]{rank_diagnostics.pdf}
+\caption{Actual rank-three EVA trajectory: the relaxed objective rises as the third singular value decreases after the initial passes.}
+\end{figure}
+At pass three, \(\sigma_3=0.638176\) and \(\eta_2=4.073\%\); at pass 23, \(\sigma_3=0.007748\) and \(\eta_2=0.000600\%\). The latter vectors appear to form a great circle even though the computed factor is not exactly rank two.
+
+\paragraph{Numerical dual check.}
+A tighter rank-two run, using a maximum row-displacement tolerance of \(10^{-12}\), yields \(F(Y)=40.597441862458\) and \(\|MY\|_F\simeq5.3\times10^{-12}\). The eigenvalues of \(M\), rounded, are
+\[
+ (0,0,1.005387,4.024888,12.607499,15.017933,
+ 17.759847,19.575744,25.042598,31.355871).
+\]
+The two smallest computed eigenvalues are approximately \(-5.94\times10^{-13}\) and \(5.83\times10^{-13}\). Adding \(10^{-8}+\max(0,-\lambda_{\min}(M))\) to every diagonal entry gives a numerically positive dual slack. The corresponding numerical lower and upper bounds are
+\[
+ 40.597441862458\ \lesssim F^*\lesssim\ 40.597441887459.
+\]
+The gap is about \(2.5\times10^{-8}\). This is a strong floating-point check, not an interval-arithmetic certificate of rank, positive semidefiniteness or exact optimality.
+
+\section{Implication for the interactive sweep}
+The tutorial uses the third pass of the rank-three run to preserve visible depth. This is a deliberately early-stopped feasible factor, not the converged SDP factor used in the main benchmark. Alternatively, a small graph with a rank-three optimal solution would allow a fully converged, nonplanar demonstration. Rank-four optimization followed by a 3D projection is not an equivalent geometric demonstration of the original separating hyperplanes.
+
+The code and numerical data accompanying this note reproduce the graph, factors, spectra, objective values and dual check. The \href{https://github.com/heri-espino/maxkcut/blob/main/src/maxkcut/eva.py}{repository EVA implementation} uses the same sequential update; its default ambient dimension is \(\lceil\sqrt{2(n+1)}\rceil\). The \href{https://github.com/heri-espino/maxkcut/blob/main/papers/hyperplane-sweep-experiment038/hyperplane_sweep_tutorial.ipynb}{interactive notebook} explains the corresponding hyperplane sweep.
+
+\begin{thebibliography}{9}
+\bibitem{gw} M.~X. Goemans and D.~P. Williamson, Improved approximation algorithms for maximum cut and satisfiability problems using semidefinite programming, \emph{J. ACM}, 42 (1995), 1115--1145. \href{https://doi.org/10.1145/227683.227684}{doi:10.1145/227683.227684}.
+\bibitem{eva} B. Gonz\'alez-Torres et al., EVA: A fast greedy optimization algorithm for the max-cut vector relaxation problem, \emph{Results in Control and Optimization} (2026). \href{https://doi.org/10.1016/j.rico.2026.100759}{doi:10.1016/j.rico.2026.100759}.
+\end{thebibliography}
+\end{document}

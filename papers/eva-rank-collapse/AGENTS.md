@@ -1,0 +1,1 @@
+Read README.md and root AGENTS.md. Keep the signed graph unchanged, distinguish numerical rank evidence from exact certificates, and regenerate numerical diagnostics before compiling. Do not rerun benchmark experiments.
