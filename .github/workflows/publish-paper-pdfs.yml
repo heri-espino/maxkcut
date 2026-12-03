@@ -2,7 +2,7 @@ name: Compile and publish manuscript PDFs
 on:
   push:
     branches: [paper-eva-rank-collapse]
-    paths: ['papers/eva-rank-collapse/main.tex', '.github/workflows/publish-paper-pdfs.yml']
+    paths: ['papers/**/*.tex', 'papers/**/*.py', '.github/workflows/publish-paper-pdfs.yml']
   workflow_dispatch:
 permissions:
   contents: write
