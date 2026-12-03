@@ -4,6 +4,7 @@ import argparse, hashlib, json, os, platform, shutil, time, urllib.request
 from concurrent.futures import ProcessPoolExecutor, as_completed
 from pathlib import Path
 import numpy as np
+import h5py
 import psutil
 from scipy import sparse
 from scipy.io import loadmat
@@ -30,6 +31,19 @@ def identity():
     files=[CONFIG,*[Path("scripts")/f for f in ("experiment041_snap.py","experiment041_snap_trace.py","experiment038_prepared_sweep.py","experiment036_inertia_guided.py","experiment038_patience300.py","experiment033_raw_hyperplane_sweep.py")],Path("src/maxkcut/eva_numba.py"),Path("src/maxkcut/eva.py"),Path("src/maxkcut/eva_direct_rounding.py"),Path("src/maxkcut/objective.py"),Path("src/maxkcut/io.py")]
     return dict(protocol=PROTOCOL,sources={str(p.as_posix()):e33.source_sha(p) for p in files},numpy=np.__version__,python=platform.python_version(),machine=platform.node())
 
+# Only the eleven successful factors from run 47113646866 may use the
+# exact pre-HDF5 driver identity. All other identity fields must match.
+LEGACY_DRIVER_SHA256="8bc4b6907736e7ef2ea99f6e011b4366240a03e778bc5c87c15f275dc89f0021"
+LEGACY_FACTOR_GRAPHS=frozenset(("adaptive","AS365","delaunay_n21","great-britain",
+    "hugetrace-00000","hugetric-00000","hugetric-00010","M6","NLR","rgg_n_2_21","rgg_n_2_22"))
+
+def factor_identity_compatible(saved,current,name):
+    if saved==current:return True
+    if name not in LEGACY_FACTOR_GRAPHS:return False
+    expected={**current,"sources":{**current["sources"],
+        "scripts/experiment041_snap.py":LEGACY_DRIVER_SHA256}}
+    return saved==expected
+
 def graph_spec(name):
     return next(x for x in read(CONFIG)["graphs"] if x["name"]==name)
 
@@ -50,6 +64,40 @@ def chunked_objective(a,y):
             i,j,w=i[mask],j[mask],w[mask]
             result+=float(.5*np.dot(w,1.-np.einsum("ij,ij->i",y[i],y[j])))
     return result
+
+def load_mat_adjacency(path):
+    """Read SuiteSparse Problem.A without ever creating a dense adjacency."""
+    try:
+        problem=loadmat(path,variable_names=["Problem"],simplify_cells=True)["Problem"]
+        if not sparse.issparse(problem["A"]):
+            raise ValueError("Expected sparse Problem.A")
+        return sparse.csr_matrix(problem["A"],dtype=np.float64)
+    except NotImplementedError:
+        if not h5py.is_hdf5(path):raise
+    with h5py.File(path,"r") as f:
+        def deref(obj):
+            if isinstance(obj,h5py.Dataset) and h5py.check_dtype(ref=obj.dtype) is not None:
+                if obj.size!=1:raise ValueError("Expected scalar MATLAB struct reference")
+                return f[obj[()].reshape(-1)[0]] if obj.shape else f[obj[()]]
+            return obj
+        problem=deref(f["Problem"])
+        a=deref(problem["A"])
+        if not isinstance(a,h5py.Group) or "MATLAB_sparse" not in a.attrs:
+            raise ValueError("Expected MATLAB sparse CSC group for Problem.A")
+        nrows=int(np.asarray(a.attrs["MATLAB_sparse"]).item())
+        ptr=np.asarray(a["jc"],dtype=np.int64).reshape(-1)
+        if nrows<0 or not len(ptr) or ptr[0]!=0 or np.any(ptr[1:]<ptr[:-1]):
+            raise ValueError("Invalid MATLAB sparse column pointers")
+        nnz=int(ptr[-1])
+        if a["ir"].size!=nnz or a["data"].size!=nnz:
+            raise ValueError("Invalid MATLAB sparse payload length")
+        rows=np.asarray(a["ir"],dtype=np.int64).reshape(-1)
+        data=np.asarray(a["data"]).reshape(-1)
+        if data.dtype.kind not in "biuf" or np.any(rows<0) or np.any(rows>=nrows):
+            raise ValueError("Invalid real MATLAB sparse adjacency")
+        csc=sparse.csc_matrix((data.astype(np.float64,copy=False),rows,ptr),
+                              shape=(nrows,len(ptr)-1))
+        return csc.tocsr()
 
 def fetch_graph(spec,folder):
     p=folder/"source.mat"; g=folder/"graph.npz"; m=folder/"graph.json"
@@ -72,8 +120,7 @@ def fetch_graph(spec,folder):
             except Exception as exc:
                 print("Download failed",repr(exc),flush=True)
         else: raise RuntimeError("No valid SuiteSparse download")
-    problem=loadmat(p,variable_names=["Problem"],simplify_cells=True)["Problem"]
-    a=sparse.csr_matrix(problem["A"],dtype=np.float64);del problem
+    a=load_mat_adjacency(p)
     a.sum_duplicates();a.eliminate_zeros();a.sort_indices()
     assert a.shape==(spec["n"],spec["n"]) and a.nnz==2*spec["m"]
     assert np.all(a.data==1) and not np.any(a.diagonal()) and (a-a.T).nnz==0
@@ -91,8 +138,9 @@ def factor(name,root):
         f=folder/"eva.npz"; yfile=folder/"factor.npy"; meta=folder/"factor.json"
         if meta.exists():
             saved=read(meta)
-            assert saved["identity"]==identity() and saved["graph"]==graph and digest(f)==saved["checkpoint_sha256"] and digest(yfile)==saved["factor_sha256"]
-            print("Verified cached factor",name,flush=True);return
+            current=identity()
+            assert factor_identity_compatible(saved["identity"],current,name) and saved["graph"]==graph and digest(f)==saved["checkpoint_sha256"] and digest(yfile)==saved["factor_sha256"]
+            print("Verified cached factor",name,"(legacy loader-only identity)" if saved["identity"]!=current else "(current identity)",flush=True);return
         eva_numba.vector_objective=chunked_objective
         def on_sweep(state):
             with (folder/"eva-sweeps.jsonl").open("a",encoding="utf8") as log:log.write(json.dumps(state)+"\n")
@@ -184,7 +232,7 @@ def start_job(args):
 def search(name,root,out,shard):
     folder=root/name;out.mkdir(parents=True,exist_ok=True);check_space(folder)
     meta=read(folder/"factor.json");ident=identity()
-    assert meta["identity"]==ident and digest(folder/"factor.npy")==meta["factor_sha256"] and digest(folder/"graph.npz")==meta["graph"]["csr_file_sha256"]
+    assert factor_identity_compatible(meta["identity"],ident,name) and digest(folder/"factor.npy")==meta["factor_sha256"] and digest(folder/"graph.npz")==meta["graph"]["csr_file_sha256"]
     spec=graph_spec(name)
     # Peak RAM includes private CSR copies, projection arrays, centroid subsets and record buffers.
     estimate=3*spec["n"]*25*8+256*spec["n"]+160*spec["m"]+512*2**20
@@ -199,7 +247,45 @@ def search(name,root,out,shard):
     assert len(rows)==24*4 and len({(r["start"],r["method"]) for r in rows})==len(rows)
     e38.write_json(out/"manifest.json",dict(identity=ident,graph=name,shard=shard,workers=workers,requested_workers=WORKERS,archive_root=str(root.resolve()),factor=meta,records=rows))
 
+def test_mat_loaders():
+    from tempfile import TemporaryDirectory
+    from scipy.io import savemat
+    # Deliberately nonsymmetric rectangular CSC: catches transpose errors.
+    expected=sparse.csc_matrix(([1.,2.,3.],([0,2,1],[1,1,3])),shape=(3,4))
+    with TemporaryDirectory() as td:
+        root=Path(td)
+        v5=root/"v5.mat";savemat(v5,{"Problem":{"A":expected}})
+        for indirect in (False,True):
+            v73=root/f"v73-{indirect}.mat"
+            with h5py.File(v73,"w",userblock_size=512) as f:
+                problem=f.create_group("Problem")
+                group=f.create_group("#refs#/A") if indirect else problem.create_group("A")
+                group.attrs["MATLAB_sparse"]=np.uint64(expected.shape[0])
+                for key,values in (("ir",expected.indices),("jc",expected.indptr),("data",expected.data)):
+                    group.create_dataset(key,data=values.reshape(-1,1))
+                if indirect:
+                    ref=problem.create_dataset("A",shape=(1,1),dtype=h5py.ref_dtype)
+                    ref[0,0]=group.ref
+            # MATLAB v7.3 header in the HDF5 user block; h5py signature at 512.
+            with v73.open("r+b") as f:
+                f.write(b"MATLAB 7.3 MAT-file".ljust(116,b" ")+b"\x00"*8+b"\x00\x02IM")
+            for path in (v5,v73):
+                actual=load_mat_adjacency(path)
+                assert sparse.isspmatrix_csr(actual) and actual.shape==expected.shape
+                assert (actual!=expected).nnz==0
+    current=identity()
+    legacy={**current,"sources":{**current["sources"],
+        "scripts/experiment041_snap.py":LEGACY_DRIVER_SHA256}}
+    assert factor_identity_compatible(current,current,"amazon")
+    assert factor_identity_compatible(legacy,current,"adaptive")
+    assert not factor_identity_compatible(legacy,current,"amazon")
+    assert not factor_identity_compatible({**legacy,"numpy":"different"},current,"adaptive")
+    assert not factor_identity_compatible({**legacy,"sources":{**legacy["sources"],
+        "src/maxkcut/eva_numba.py":"changed"}},current,"adaptive")
+    print("PASS sparse MATLAB v5/v7.3 (direct and referenced) and strict legacy factor compatibility",flush=True)
+
 def test():
+    test_mat_loaders()
     from maxkcut.eva import vector_objective
     from experiment038_budget100s import test as original_test
     original_test()

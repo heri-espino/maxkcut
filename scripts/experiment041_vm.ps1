@@ -33,6 +33,15 @@ if ($probeExit -eq 42) {
   & $python -m pip --disable-pip-version-check install --no-user --no-deps --only-binary=:all: 'psutil==7.2.2'
   if ($LASTEXITCODE -ne 0) { throw 'Targeted psutil installation failed; no numerical stages started' }
 } elseif ($probeExit -ne 0) { throw "Conda dependency probe failed: $probeExit" }
-& $python -c "import sys, numpy, scipy, numba, threadpoolctl, psutil; print('Python:',sys.executable,sys.version); print('NumPy:',numpy.__version__,'SciPy:',scipy.__version__,'Numba:',numba.__version__,'threadpoolctl:',threadpoolctl.__version__,'psutil:',psutil.__version__); print('Available RAM:',psutil.virtual_memory().available); assert psutil.virtual_memory().available > 0"
+# HDF5 loader is needed for the four SuiteSparse SNAP MATLAB v7.3 files.
+& $python -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('h5py') is not None else 42)"
+$probeExit=$LASTEXITCODE
+if ($probeExit -eq 42) {
+  if (-not $RepairDependencies) { throw 'h5py missing; run Experiment041 VM preflight' }
+  Write-Host "Installing h5py in existing Conda prefix without dependency upgrades: $prefix"
+  & $python -m pip --disable-pip-version-check install --no-user --no-deps --only-binary=:all: 'h5py>=3.12,<4'
+  if ($LASTEXITCODE -ne 0) { throw 'Targeted h5py installation failed; archive retained' }
+} elseif ($probeExit -ne 0) { throw "h5py dependency probe failed: $probeExit" }
+& $python -c "import sys, numpy, scipy, numba, threadpoolctl, psutil, h5py; print('Python:',sys.executable,sys.version); print('NumPy:',numpy.__version__,'SciPy:',scipy.__version__,'Numba:',numba.__version__,'threadpoolctl:',threadpoolctl.__version__,'psutil:',psutil.__version__,'h5py:',h5py.__version__); print('Available RAM:',psutil.virtual_memory().available); assert psutil.virtual_memory().available > 0"
 if ($LASTEXITCODE -ne 0) { throw 'Conda import or RAM probe failed; do not upgrade numerical dependencies automatically' }
 

@@ -31,7 +31,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: python -m pip install 'numpy>=1.26,<3' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl 'psutil==7.2.2' matplotlib
+      - run: python -m pip install 'numpy>=1.26,<3' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl 'psutil==7.2.2' 'h5py>=3.12,<4' matplotlib
       - run: python scripts/experiment041_snap.py test
       - run: python -m py_compile scripts/experiment041_snap_report.py
   prepare-vm:
@@ -54,7 +54,7 @@ jobs:
             src
             scripts
             configs
-      - name: Repair missing Conda dependency and validate Windows kernels
+      - name: Repair missing Conda dependencies and validate MATLAB loaders and Windows kernels
         shell: powershell
         run: |
           . ./scripts/experiment041_vm.ps1 -RepairDependencies
@@ -158,7 +158,7 @@ jobs:
           path: ${{ runner.temp }}/e041-input
       - name: Generate and validate dashboards
         run: |
-          python -m pip install 'numpy>=1.26,<3' scipy numba threadpoolctl psutil 'matplotlib==3.10.8' pymupdf
+          python -m pip install 'numpy>=1.26,<3' scipy numba threadpoolctl psutil 'h5py>=3.12,<4' 'matplotlib==3.10.8' pymupdf
           python scripts/experiment041_snap_report.py --artifacts "$RUNNER_TEMP/e041-input" --output "$RUNNER_TEMP/e041-report"
           python -c "import fitz,pathlib,os; files=list((pathlib.Path(os.environ['RUNNER_TEMP'])/'e041-report').glob('*.pdf')); assert len(files)==7; assert all(len(fitz.open(p))>=15 for p in files)"
           cp notes/experiments/experiment041-snap-rounding.md "$RUNNER_TEMP/e041-report/README.md"
