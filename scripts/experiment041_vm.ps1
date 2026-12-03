@@ -1,3 +1,4 @@
+param([switch]$RepairDependencies)
 $ErrorActionPreference='Stop'
 $prefix=$null
 if ($env:MAXKCUT_CONDA_PREFIX -and (Split-Path $env:MAXKCUT_CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:MAXKCUT_CONDA_PREFIX }
@@ -22,5 +23,16 @@ $env:NUMBA_NUM_THREADS='1'; $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS=
 $python=Join-Path $prefix 'python.exe'
 $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment041\snap-rounding-v1'
 New-Item -ItemType Directory -Force -Path $archive | Out-Null
-& $python -c "import numpy, scipy, numba, threadpoolctl, psutil; print(numpy.__version__, numba.__version__)"
-if ($LASTEXITCODE -ne 0) { throw 'Existing Conda lacks experiment dependencies; do not modify active environment silently' }
+# Only the explicitly authorized preflight may change this Conda environment.
+# Install the missing, dependency-free wheel without upgrading NumPy/Numba/BLAS.
+& $python -c "import importlib.util, sys; sys.exit(0 if importlib.util.find_spec('psutil') is not None else 42)"
+$probeExit=$LASTEXITCODE
+if ($probeExit -eq 42) {
+  if (-not $RepairDependencies) { throw 'psutil missing; run the Experiment041 VM preflight with -RepairDependencies' }
+  Write-Host "Installing psutil 7.2.2 in existing Conda prefix: $prefix"
+  & $python -m pip --disable-pip-version-check install --no-user --no-deps --only-binary=:all: 'psutil==7.2.2'
+  if ($LASTEXITCODE -ne 0) { throw 'Targeted psutil installation failed; no numerical stages started' }
+} elseif ($probeExit -ne 0) { throw "Conda dependency probe failed: $probeExit" }
+& $python -c "import sys, numpy, scipy, numba, threadpoolctl, psutil; print('Python:',sys.executable,sys.version); print('NumPy:',numpy.__version__,'SciPy:',scipy.__version__,'Numba:',numba.__version__,'threadpoolctl:',threadpoolctl.__version__,'psutil:',psutil.__version__); print('Available RAM:',psutil.virtual_memory().available); assert psutil.virtual_memory().available > 0"
+if ($LASTEXITCODE -ne 0) { throw 'Conda import or RAM probe failed; do not upgrade numerical dependencies automatically' }
+
