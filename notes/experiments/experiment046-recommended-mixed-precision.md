@@ -1,6 +1,6 @@
 # Experiment046 — ten remaining recommended-rank graphs, mixed-precision EVA and rounding
 
-**Status (2026-12-04):** scope corrected after inspecting Experiment043's published coverage. Experiment043 completed all four rounding methods and 48 paired starts for Amazon, DBLP, Delaunay n21, RGG n2 21 and YouTube (960 trajectories). Experiment046 excludes those five and covers the other ten graphs only. No old factor or rounding result is recomputed. The updated workflow performs a full live RAM/disk preflight before starting any new EVA factor. No Experiment046 numerical result is claimed until that preflight and the new run complete.
+**Status (2026-12-04):** scope corrected after inspecting Experiment043's published coverage. Experiment043 completed all four rounding methods and 48 paired starts for Amazon, DBLP, Delaunay n21, RGG n2 21 and YouTube (960 trajectories). Experiment046 excludes those five and covers the other ten graphs only. Hosted validation and source compilation passed on [run 47389512631](https://github.com/heri-espino/maxkcut/actions/runs/47389512631); its factor job is queued behind the still-running E045 memory-calibration job [47367494567](https://github.com/heri-espino/maxkcut/actions/runs/47367494567). The obsolete five-graph E046 runs 47383989005 and 47384800829 were cancelled. No old factor or rounding result is recomputed. The live 94.3 GB RAM / 480.5 GB disk preflight must pass before any new EVA factor starts. No Experiment046 numerical result is claimed yet.
 
 ## 1. Scope and provenance
 
