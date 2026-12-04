@@ -3,7 +3,14 @@ name: Experiment045 - memory-calibrated EVA rank
 on:
   push:
     branches: [experiment045-memory-calibrated-eva]
-    paths: ['.github/workflows/experiment045-memory-calibrated-eva.yml']
+    paths:
+      - '.github/workflows/experiment045-memory-calibrated-eva.yml'
+      - 'environment-eva045.yml'
+      - 'scripts/experiment045_vm.ps1'
+      - 'scripts/experiment045_eva.py'
+      - 'scripts/experiment042_snap.py'
+      - 'scripts/experiment042_eva.py'
+      - 'configs/experiment045-snap.json'
   workflow_dispatch:
 
 permissions:
@@ -31,11 +38,12 @@ jobs:
             src
             scripts
             configs
+            environment-eva045.yml
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
       - name: Install isolated validation dependencies
-        run: python -m pip install 'numpy>=1.26,<3' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl psutil 'h5py>=3.12,<4'
+        run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' 'threadpoolctl>=3.4' 'psutil==7.2.2' 'h5py>=3.12,<4'
       - name: Test memory planner, MATLAB loaders and EVA checkpoint
         run: python -u scripts/experiment045_eva.py test
       - name: Compile experiment sources
@@ -46,10 +54,11 @@ jobs:
     runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
     timeout-minutes: 350
     steps:
-      - name: Guard exact runner identity and inactive research processes
-        shell: powershell
+      - name: Guard exact runner, physical VM and inactive research processes
+        shell: powershell -NoProfile -command ". '{0}'"
         run: |
           if ($env:RUNNER_NAME -ne 'action-runner-maxkut') { throw "Wrong runner: $env:RUNNER_NAME" }
+          if ($env:COMPUTERNAME -ne 'PCAG103A-15') { throw "Wrong physical VM: $env:COMPUTERNAME" }
           $active = Get-CimInstance Win32_Process | Where-Object {
             ($_.Name -eq 'python.exe' -or $_.Name -eq 'pythonw.exe') -and
             $_.CommandLine -match 'maxkcut|experiment0[2345]'
@@ -66,26 +75,28 @@ jobs:
             src
             scripts
             configs
-      - name: Resolve the existing Conda environment and verify hardware
-        shell: powershell
+            environment-eva045.yml
+      - name: Create isolated Conda environment and run Windows numerical preflight
+        shell: powershell -NoProfile -command ". '{0}'"
         run: |
           . ./scripts/experiment045_vm.ps1
-          Write-Host 'No Conda packages were installed or upgraded.'
+          Write-Host 'Dedicated maxkcut-eva045 environment is ready.'
+          & $python -u scripts/experiment045_eva.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Windows numerical preflight failed; no EVA factors were started.' }
       - name: Compute five sequential memory-calibrated EVA factors
         id: factor
         continue-on-error: true
-        shell: powershell
+        shell: powershell -NoProfile -command ". '{0}'"
         run: |
-          # GitHub Actions starts a fresh PowerShell process for every step.
-          # Resolve Conda and the archive again in this step; do not rely on
-          # variables created by the previous preflight step.
+          # Each step is a fresh no-profile PowerShell process. Resolve the
+          # dedicated Conda prefix and persistent archive again.
           . ./scripts/experiment045_vm.ps1
           $summary = Join-Path (Get-Location).Path "results/snap/experiment045-memory-calibrated-eva/run-$env:GITHUB_RUN_ID"
           & $python -u scripts/experiment045_eva.py run --archive $archive --summary $summary
           if ($LASTEXITCODE -ne 0) { throw 'Experiment045 ended with incomplete factor coverage; compact diagnostics will still be published.' }
       - name: Publish compact factor manifests and sweep diagnostics
         if: always()
-        shell: powershell
+        shell: powershell -NoProfile -command ". '{0}'"
         run: |
           $target = "results/snap/experiment045-memory-calibrated-eva/run-$env:GITHUB_RUN_ID"
           if (Test-Path $target) {
