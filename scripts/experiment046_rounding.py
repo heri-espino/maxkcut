@@ -242,6 +242,7 @@ def start_job(args):
             ))
             row = {
                 "graph": name,
+                "arm": "recommended",
                 "start": start,
                 "method": method,
                 "n": int(adjacency.shape[0]),
@@ -325,6 +326,7 @@ def search(name, root, output, lo, hi):
     write_json(output / "manifest.json", {
         "identity": run_identity,
         "graph": name,
+        "arm": "recommended",
         "start": lo,
         "end": hi,
         "workers": int(workers),
