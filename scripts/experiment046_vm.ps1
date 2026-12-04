@@ -73,7 +73,7 @@ $probe = "import sys,numpy,scipy,numba,threadpoolctl,psutil,h5py; print('Python:
 & $python -c $probe
 if ($LASTEXITCODE -ne 0) { throw 'Experiment046 numerical environment preflight failed.' }
 
-$archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment046\snap-recommended-mixed-precision-v1'
+$archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment046\snap-remaining-ten-mixed-precision-v2'
 New-Item -ItemType Directory -Force -Path $archive | Out-Null
 $explicit = Join-Path $archive 'conda-explicit.txt'
 & $condaExe list --explicit --prefix $prefix | Set-Content -Path $explicit -Encoding ascii
