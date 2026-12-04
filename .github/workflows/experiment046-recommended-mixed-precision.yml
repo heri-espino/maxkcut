@@ -28,7 +28,7 @@ permissions:
 
 concurrency:
   group: experiment046-recommended-mixed-precision
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   validate:
@@ -97,18 +97,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Windows EVA preflight failed; no factors were started.' }
           & $python -u scripts/experiment046_rounding.py test
           if ($LASTEXITCODE -ne 0) { throw 'Windows rounding preflight failed; no factors were started.' }
-      - name: Compute five recommended-rank EVA factors
+      - name: Compute all ten remaining recommended-rank EVA factors
         shell: powershell -NoProfile -command ". '{0}'"
         run: |
           . ./scripts/experiment046_vm.ps1
-          $summary = Join-Path (Get-Location).Path "results/snap/experiment046-mixed-precision/run-$env:GITHUB_RUN_ID/factors"
+          $summary = Join-Path (Get-Location).Path "results/snap/experiment046-remaining-ten/run-$env:GITHUB_RUN_ID/factors"
           & $python -u scripts/experiment046_eva.py factor --archive $archive --summary $summary
           if ($LASTEXITCODE -ne 0) { throw 'Experiment046 EVA factor stage failed or is incomplete.' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e046-factor-manifests
-          path: results/snap/experiment046-mixed-precision/run-${{ github.run_id }}/factors/
+          name: e046-remaining-factor-manifests
+          path: results/snap/experiment046-remaining-ten/run-${{ github.run_id }}/factors/
           if-no-files-found: warn
           retention-days: 90
 
@@ -120,7 +120,7 @@ jobs:
       fail-fast: false
       max-parallel: 1
       matrix:
-        graph: [amazon, dblp, delaunay_n21, rgg_n_2_21, youtube]
+        graph: [adaptive, AS365, great-britain, hugetrace-00000, hugetric-00000, hugetric-00010, liveJournal, M6, NLR, rgg_n_2_22]
     steps:
       - name: Guard exact runner, physical VM and inactive research processes
         shell: powershell -NoProfile -command ". '{0}'"
@@ -148,14 +148,14 @@ jobs:
         shell: powershell -NoProfile -command ". '{0}'"
         run: |
           . ./scripts/experiment046_vm.ps1
-          $out = Join-Path $env:RUNNER_TEMP "e046-$env:GITHUB_RUN_ID-${{ matrix.graph }}"
+          $out = Join-Path $env:RUNNER_TEMP "e046-remaining-$env:GITHUB_RUN_ID-${{ matrix.graph }}"
           Add-Content $env:GITHUB_ENV "E046_ROUND_OUTPUT=$out"
           & $python -u scripts/experiment046_rounding.py round --graph '${{ matrix.graph }}' --lo 0 --hi 48 --archive $archive --output $out
           if ($LASTEXITCODE -ne 0) { throw 'Experiment046 rounding shard failed; durable per-method prefixes remain available for retry.' }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: e046-round-${{ matrix.graph }}
+          name: e046-remaining-round-${{ matrix.graph }}
           path: ${{ env.E046_ROUND_OUTPUT }}/
           if-no-files-found: warn
           retention-days: 90
@@ -185,33 +185,33 @@ jobs:
           python-version: '3.12'
       - uses: actions/download-artifact@v4
         with:
-          name: e046-factor-manifests
+          name: e046-remaining-factor-manifests
           path: ${{ runner.temp }}/e046-input/factors
       - uses: actions/download-artifact@v4
         with:
-          pattern: e046-round-*
+          pattern: e046-remaining-round-*
           path: ${{ runner.temp }}/e046-input/rounds
       - name: Generate and validate numerical reports
         run: |
           python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' threadpoolctl 'psutil==7.2.2' 'h5py>=3.12,<4' matplotlib
           python scripts/experiment046_report.py --artifacts "$RUNNER_TEMP/e046-input/rounds" --factor-manifests "$RUNNER_TEMP/e046-input/factors" --output "$RUNNER_TEMP/e046-report"
-          python -c "import json, pathlib, os; p=pathlib.Path(os.environ['RUNNER_TEMP'])/'e046-report'/'coverage.json'; c=json.loads(p.read_text()); assert c['complete'] and c['completed_trajectories']==960, c"
+          python -c "import json, pathlib, os; p=pathlib.Path(os.environ['RUNNER_TEMP'])/'e046-report'/'coverage.json'; c=json.loads(p.read_text()); assert c['complete'] and c['completed_trajectories']==1920, c"
       - uses: actions/upload-artifact@v4
         with:
-          name: experiment046-mixed-precision-reports
+          name: experiment046-remaining-ten-reports
           path: ${{ runner.temp }}/e046-report/
           if-no-files-found: error
           retention-days: 90
       - name: Publish compact numerical reports to the experiment branch
         run: |
           set -euo pipefail
-          target="results/snap/experiment046-mixed-precision/run-${GITHUB_RUN_ID}"
+          target="results/snap/experiment046-remaining-ten/run-${GITHUB_RUN_ID}"
           mkdir -p "$target"
           cp -a "$RUNNER_TEMP/e046-report/." "$target/"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- "$target"
-          git diff --cached --quiet || git commit -m "Archive Experiment046 mixed-precision EVA rounding reports"
+          git diff --cached --quiet || git commit -m "Archive Experiment046 remaining-ten EVA rounding reports"
           git fetch origin experiment046-recommended-mixed-precision
           git rebase FETCH_HEAD
           git push origin HEAD:experiment046-recommended-mixed-precision
