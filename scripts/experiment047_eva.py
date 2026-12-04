@@ -727,9 +727,15 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
     free_disk = int(shutil.disk_usage(archive).free)
     plan = resource_plan(spec, available, free_disk, cfg)
     print("EVA resource plan", json.dumps(plan, sort_keys=True), flush=True)
+    process = psutil.Process(os.getpid())
+    memory_stats = {"peak_rss": 0, "minimum_available": available}
+
+    def memory_guard():
+        return check_process_memory(process, cfg, memory_stats)
+
     meta_path = folder / "factor.json"
     if meta_path.is_file():
-        meta = verify_factor(folder, spec, identity)
+        meta = verify_factor(folder, spec, identity, memory_guard=memory_guard)
         copy_small_file(meta_path, summary / name / "factor.json")
         copy_small_file(folder / "graph.json", summary / name / "graph.json")
         print(f"{name}: verified completed {precision} factor; skipping", flush=True)
@@ -765,13 +771,9 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
         "seed": int(cfg["eva"]["seed"]),
         "tolerance": float(cfg["eva"]["tolerance"]),
     }
-    process = psutil.Process(os.getpid())
-    memory_stats = {"peak_rss": 0, "minimum_available": available}
+    memory_guard()
     samples = 0
     log_path = folder / "eva-sweeps.jsonl"
-
-    def memory_guard():
-        return check_process_memory(process, cfg, memory_stats)
 
     def on_sweep(state):
         nonlocal samples
@@ -1055,10 +1057,14 @@ def test():
     # The largest graph requires 75.43 GB estimated RAM. The 80 GB RSS
     # ceiling plus 80% live-available-RAM policy therefore needs at least
     # 94.3 GB currently available before any EVA factor is started.
-    available = 100_000_000_000
+    available = 47_000_000_000
     for spec in specs:
         plan = resource_plan(spec, available, 700_000_000_000, cfg)
         assert plan["ram_ok"], plan
+        assert plan["rank"] == expected[spec["name"]][0]
+        assert plan["factor_bytes"] > 0
+        assert plan["memory_mode"] == "npy_memmap_with_blockwise_access"
+        assert plan["estimated_ram_bytes"] <= plan["ram_budget_bytes"]
     disk_need = required_disk_bytes(
         specs, max(specs, key=lambda s: factor_bytes(s, s["storage"])), cfg
     )
@@ -1079,7 +1085,7 @@ def test():
     a = sparse.csr_matrix(raw)
     import tempfile
     with tempfile.TemporaryDirectory() as temporary:
-        checkpoint = Path(temporary) / "eva-q16.npz"
+        checkpoint = Path(temporary) / "eva-q16-state.json"
         solve_eva_int16(
             a, rank=4, seed=46, max_sweeps=2, checkpoint_every=1,
             checkpoint_path=checkpoint, time_target_seconds=1000, block_rows=2,
@@ -1089,9 +1095,13 @@ def test():
             checkpoint_path=checkpoint, time_target_seconds=1000, block_rows=2,
         )
         assert state["sweeps"] == 3, state
+        q_test = np.asarray(q).copy()
+        scales_test = np.asarray(scales).copy()
+        del q, scales
+    q, scales = q_test, scales_test
     validate_quantized_rows(q, scales)
     _, objective_kernel = _compiled_int16_kernels()
-    exact = float(objective_kernel(a.indptr, a.indices, a.data, q, scales))
+    exact = chunked_quantized_objective(objective_kernel, a, q, scales, 2)
     decoded = q.astype(np.float64) * scales.astype(np.float64)[:, None]
     reference = float(eva64.vector_objective(a, decoded))
     independent = independent_quantized_objective(a, q, scales)
@@ -1102,7 +1112,10 @@ def test():
     assert np.array_equal(q @ z > 0, decoded @ z > 0)
     assert np.max(np.abs(np.linalg.norm(decoded, axis=1) - 1.0)) < 2e-6
     e42.test_mat_loaders()
-    print("PASS E047 recommended ranks, resource plan, int16 EVA, checkpoint resume, MATLAB loaders and objective audits.")
+    assert int(cfg["memory"]["max_process_rss_bytes"]) == 40_000_000_000
+    assert int(cfg["memory"]["rss_trim_target_bytes"]) < int(cfg["memory"]["max_process_rss_bytes"])
+    assert int(cfg["memory"]["mapped_factor_working_set_bytes"]) < int(cfg["memory"]["max_process_rss_bytes"])
+    print("PASS E047 full recommended ranks, 40 GB memmap resource plan, int16 EVA, checkpoint resume, MATLAB loaders and objective audits.")
 
 
 if __name__ == "__main__":
