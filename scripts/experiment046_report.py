@@ -142,6 +142,10 @@ def main(artifacts: Path, factor_manifests: Path, output: Path):
                     "storage": rows[0]["storage"],
                     "metric": metric,
                     "reference": rows[0]["reference"],
+                    "normalization": (
+                        "literature_reference" if rows[0]["reference"] is not None
+                        else "edge_count"
+                    ),
                     "mean": float(values.mean()),
                     "mean_ci_low": float(low),
                     "mean_ci_high": float(high),
@@ -170,12 +174,21 @@ def main(artifacts: Path, factor_manifests: Path, output: Path):
             with PdfPages(pdf_path) as pdf:
                 for graph in complete:
                     spec = graph_spec(graph)
-                    reference = int(spec["reference"])
+                    reference = spec.get("reference")
+                    denominator = int(reference) if reference is not None else int(spec["m"])
+                    normalization = (
+                        "% of literature reference" if reference is not None
+                        else "% of graph edges cut (no verified literature reference)"
+                    )
                     fig, axes = plt.subplots(2, 2, figsize=(11.7, 8.3), layout="constrained")
+                    reference_note = (
+                        f"reference={int(reference):,}" if reference is not None
+                        else f"no verified reference; denominator=m={int(spec['m']):,}"
+                    )
                     fig.suptitle(
                         f"{graph} | {statistic} | recommended rank "
-                        f"{int(np.ceil(np.sqrt(2*(spec['n']+1))))} | "
-                        f"{spec['storage']} | 48 paired starts"
+                        f"{recommended_rank(spec['n'])} | {spec['storage']} | "
+                        f"48 paired starts | {reference_note}"
                     )
                     for method, ax in zip(METHODS, axes.flat):
                         paths = [
@@ -184,7 +197,7 @@ def main(artifacts: Path, factor_manifests: Path, output: Path):
                         ]
                         trajectories = np.asarray([
                             eval_path(path["cut"], path[axis] / scale, grid)
-                            * 100.0 / reference
+                            * 100.0 / denominator
                             for path in paths
                         ])
                         if statistic == "mean":
@@ -209,7 +222,7 @@ def main(artifacts: Path, factor_manifests: Path, output: Path):
                         ax.set(
                             title=METHOD_LABELS[method],
                             xlabel=axis.replace("_ns", " seconds"),
-                            ylabel="% of literature reference",
+                            ylabel=normalization,
                         )
                         ax.grid(alpha=0.2)
                         ax.legend(fontsize=8)
