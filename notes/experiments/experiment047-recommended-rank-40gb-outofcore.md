@@ -1,6 +1,4 @@
-# Experiment047 — full recommended-rank EVA under a 40 GB process limit
-
-**Status (2026-12-04):** the current hosted validation passed on [run 47398204630](https://github.com/heri-espino/maxkcut/actions/runs/47398204630), including the full-rank 40 GB memory-plan tests, memory-mapped EVA/checkpoint smoke test, all four rounding kernels, source compilation, and the resume-safe disk preflight. The first validation caught a K-Means projection-orientation bug; the correction passed in the subsequent run. The E047 self-hosted factor job is queued. E045 run [47367494567](https://github.com/heri-espino/maxkcut/actions/runs/47367494567) still occupies PCAG103A-15; the higher-memory E046 run [47389512631](https://github.com/heri-espino/maxkcut/actions/runs/47389512631) is also queued ahead of E047. No E047 EVA factorization or rounding result is claimed yet.
+**Status (2026-12-04):** The first Windows API repair is committed in 4435fadb. Hosted validation passed on [run 47450055994](https://github.com/heri-espino/maxkcut/actions/runs/47450055994), but the self-hosted job failed at checkout because cone-mode sparse checkout treated the environment YAML file as a directory; no Conda or EVA stage ran. The workflow now uses non-cone, anchored sparse-checkout patterns in all four checkout steps (commit 82ef589). New run [47450244994](https://github.com/heri-espino/maxkcut/actions/runs/47450244994) is in progress. The Windows API fix enforces a 40 GB per-process working-set maximum with a positive minimum and the correct 0x4 flag, verifies the applied settings, and keeps 32 GB as the separate soft trim threshold. E045 completed all five factors; E046 was rejected by its 64 GB estimated memory requirement on the current VM. No E047 factorization or rounding results are claimed.
 
 ## 1. Objective and scope
 
@@ -58,7 +56,7 @@ E047 changes the memory architecture:
 - factor_scale.npy is a memory-mapped float32 vector.
 - EVA initialization, row validation, sweep execution and objective audits use bounded row blocks.
 - The Numba Gauss-Seidel sweep processes at most 32,768 rows per Python/kernel block and checks live RSS and available RAM between blocks.
-- Windows receives an explicit process working-set ceiling of 32 GB; the application also trims the working set above the 32 GB target and stops if RSS exceeds the hard 40,000,000,000-byte ceiling.
+- Windows receives an enforced per-process working-set maximum of 40,000,000,000 bytes (40 GB), set with a positive 1 MiB minimum and QUOTA_LIMITS_HARDWS_MAX_ENABLE (0x4), then read back and verified with GetProcessWorkingSetSizeEx. The 32,000,000,000-byte (32 GB) value remains a separate soft trim threshold; the RSS monitor also fails closed above 40 GB. This per-process cap is complemented by the aggregate RAM-aware worker planner and protected system-available-RAM reserve.
 - The process stops if system-available RAM falls below the protected 8 GiB reserve.
 - Rounding projections are blockwise. No full-matrix vectors-times-direction operation is allowed to materialize a full float64 conversion of the factor.
 - Each rounding worker memory-maps the same factor. The worker planner counts the shared factor cache once and budgets each worker's graph/projection arrays separately.
@@ -94,8 +92,8 @@ The ten factors require approximately 337.28 GB of persistent storage. The initi
 
 Configuration:
 
-- Hard process RSS: 40,000,000,000 bytes.
-- Windows working-set maximum / trim target: 32,000,000,000 bytes.
+- Hard per-process RSS / Windows working-set maximum: 40,000,000,000 bytes.
+- Soft process RSS trim target: 32,000,000,000 bytes.
 - Maximum mapped-factor resident cache budget: 24,000,000,000 bytes.
 - Usable planning budget: \(\min(40\text{ GB},0.8A)\), where \(A\) is live available RAM.
 - Protected system-available RAM reserve: 8 GiB.
