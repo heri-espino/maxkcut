@@ -897,10 +897,18 @@ def test():
         [0., 1., 0., 0., -1., 0.],
     ])
     a = sparse.csr_matrix(raw)
-    q, scales, state = solve_eva_int16(
-        a, rank=4, seed=46, max_sweeps=3, checkpoint_every=1,
-        time_target_seconds=1000, block_rows=2,
-    )
+    import tempfile
+    with tempfile.TemporaryDirectory() as temporary:
+        checkpoint = Path(temporary) / "eva-q16.npz"
+        solve_eva_int16(
+            a, rank=4, seed=46, max_sweeps=2, checkpoint_every=1,
+            checkpoint_path=checkpoint, time_target_seconds=1000, block_rows=2,
+        )
+        q, scales, state = solve_eva_int16(
+            a, rank=4, seed=46, max_sweeps=3, checkpoint_every=1,
+            checkpoint_path=checkpoint, time_target_seconds=1000, block_rows=2,
+        )
+        assert state["sweeps"] == 3, state
     validate_quantized_rows(q, scales)
     _, objective_kernel = _compiled_int16_kernels()
     exact = float(objective_kernel(a.indptr, a.indices, a.data, q, scales))
@@ -912,7 +920,9 @@ def test():
     assert exact >= float(state["objective"]) - 2e-5
     z = rng.standard_normal(4)
     assert np.array_equal(q @ z > 0, decoded @ z > 0)
-    print("PASS E046 recommended ranks, mixed-precision resource plan, int16 EVA, objective and projection tests.")
+    assert np.max(np.abs(np.linalg.norm(decoded, axis=1) - 1.0)) < 2e-6
+    e42.test_mat_loaders()
+    print("PASS E046 recommended ranks, resource plan, int16 EVA, checkpoint resume, MATLAB loaders and objective audits.")
 
 
 if __name__ == "__main__":
