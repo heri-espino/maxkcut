@@ -150,16 +150,27 @@ def resource_plan(spec, available_ram: int, free_disk: int, cfg) -> dict:
     }
 
 
-def required_disk_bytes(specs, current_spec, cfg, completed_names=()) -> int:
+def required_disk_bytes(specs, current_spec, cfg, completed_names=(), archive=None) -> int:
     # The working factor is also the final factor. Checkpoint state is a small
     # atomic JSON receipt, so no second full-size NPZ or replacement copy exists.
+    # Account for partial memmap files already occupying disk after an interrupted
+    # graph; otherwise a retry would double-count the same factor's disk space.
     completed = set(completed_names)
-    remaining = sum(
-        factor_bytes(s, s["storage"])
-        for s in specs
-        if s["name"] not in completed
-    )
-    return int(remaining + int(cfg["memory"]["disk_reserve_bytes"]))
+    remaining = 0
+    for spec in specs:
+        if spec["name"] in completed:
+            continue
+        expected = factor_bytes(spec, spec["storage"])
+        remaining += expected
+        if archive is not None:
+            folder = Path(archive) / spec["name"]
+            existing = sum(
+                (folder / filename).stat().st_size
+                for filename in ("factor_q16.npy", "factor_scale.npy")
+                if (folder / filename).is_file()
+            )
+            remaining -= min(expected, existing)
+    return int(max(0, remaining) + int(cfg["memory"]["disk_reserve_bytes"]))
 
 
 def copy_verified_graph_from(source: Path, destination: Path, spec):
@@ -755,7 +766,7 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
         s["name"] for s in cfg["graphs"]
         if (archive / s["name"] / "factor.json").is_file()
     }
-    disk_need = required_disk_bytes(cfg["graphs"], spec, cfg, completed_names)
+    disk_need = required_disk_bytes(cfg["graphs"], spec, cfg, completed_names, archive)
     if disk_need > free_disk:
         raise OSError(
             f"{name}: remaining disk plan requires {disk_need/1e9:.2f} GB; "
@@ -962,6 +973,7 @@ def run_all(archive: Path, summary: Path):
         cfg["graphs"],
         max(cfg["graphs"], key=lambda s: factor_bytes(s, s["storage"])),
         cfg,
+        archive=archive,
     )
     write_json(summary / "resource-plan.json", {
         "available_ram_bytes": available,
