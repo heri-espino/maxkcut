@@ -139,12 +139,18 @@ def resource_plan(spec, available_ram: int, free_disk: int, cfg) -> dict:
     }
 
 
-def required_disk_bytes(specs, current_spec, cfg) -> int:
-    # Reserve final factors for all five graphs, plus the old and temporary
-    # current-graph checkpoints during atomic replacement, plus graph/input headroom.
-    finals = sum(factor_bytes(s, s["storage"]) for s in specs)
+def required_disk_bytes(specs, current_spec, cfg, completed_names=()) -> int:
+    # Already completed factors are already reflected in free_disk. Reserve
+    # each future final factor plus two current-factor copies for the existing
+    # checkpoint and its atomic replacement temporary, plus graph/input headroom.
+    completed = set(completed_names)
+    future = sum(
+        factor_bytes(s, s["storage"])
+        for s in specs
+        if s["name"] not in completed and s["name"] != current_spec["name"]
+    )
     current = factor_bytes(current_spec, current_spec["storage"])
-    return int(finals + 2 * current + int(cfg["memory"]["disk_reserve_bytes"]))
+    return int(future + 2 * current + int(cfg["memory"]["disk_reserve_bytes"]))
 
 
 def copy_verified_graph_from(source: Path, destination: Path, spec):
@@ -403,6 +409,13 @@ def solve_eva_int16(
     rng = np.random.default_rng(seed)
     checkpoint = Path(checkpoint_path) if checkpoint_path is not None else None
     elapsed_prior = 0.0
+    sweep_kernel, objective_kernel = _compiled_int16_kernels()
+    compile_start = time.monotonic()
+    dummy_q = np.zeros((0, p), dtype=np.int16)
+    dummy_s = np.empty(0, dtype=np.float32)
+    sweep_kernel(a.indptr[:1], a.indices[:0], a.data[:0], dummy_q, dummy_s, 0, 1.0)
+    objective_kernel(a.indptr[:1], a.indices[:0], a.data[:0], dummy_q, dummy_s)
+    compile_seconds = time.monotonic() - compile_start
 
     if checkpoint is not None and checkpoint.is_file():
         q, scales, state = load_q16_checkpoint(checkpoint, identity, n, p)
@@ -416,7 +429,6 @@ def solve_eva_int16(
         scales = np.empty(n, dtype=np.float32)
         encode_initial_rows(q, scales, rng, block_rows, 32767)
         validate_quantized_rows(q, scales)
-        sweep_kernel, objective_kernel = _compiled_int16_kernels()
         objective = float(objective_kernel(a.indptr, a.indices, a.data, q, scales))
         completed = 0
         state = {
@@ -425,14 +437,6 @@ def solve_eva_int16(
         }
         if checkpoint is not None:
             write_q16_checkpoint(checkpoint, q, scales, state, rng)
-
-    sweep_kernel, objective_kernel = _compiled_int16_kernels()
-    compile_start = time.monotonic()
-    dummy_q = np.zeros((0, p), dtype=np.int16)
-    dummy_s = np.empty(0, dtype=np.float32)
-    sweep_kernel(a.indptr[:1], a.indices[:0], a.data[:0], dummy_q, dummy_s, 0, 1.0)
-    objective_kernel(a.indptr[:1], a.indices[:0], a.data[:0], dummy_q, dummy_s)
-    compile_seconds = time.monotonic() - compile_start
 
     started = time.monotonic()
     for sweep_no in range(completed + 1, max_sweeps + 1):
@@ -554,20 +558,6 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
     free_disk = int(shutil.disk_usage(archive).free)
     plan = resource_plan(spec, available, free_disk, cfg)
     print("EVA resource plan", json.dumps(plan, sort_keys=True), flush=True)
-    if available < int(cfg["memory"]["min_available_ram_bytes"]):
-        raise MemoryError(f"{name}: protected minimum available RAM is not met")
-    if not plan["ram_ok"]:
-        raise MemoryError(
-            f"{name}: {precision} at recommended rank {rank} exceeds the live RAM budget; "
-            "no rank reduction or silent precision change is permitted."
-        )
-    if required_disk_bytes(cfg["graphs"], spec, cfg) > free_disk:
-        raise OSError(
-            f"{name}: conservative disk plan requires "
-            f"{required_disk_bytes(cfg['graphs'], spec, cfg)/1e9:.2f} GB; "
-            f"only {free_disk/1e9:.2f} GB is free."
-        )
-
     meta_path = folder / "factor.json"
     if meta_path.is_file():
         meta = verify_factor(folder, spec, identity)
@@ -579,6 +569,23 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
             "factor_sha256": meta["factor_sha256"], "objective": meta["eva"]["objective"],
             "sweeps": meta["eva"]["sweeps"], "elapsed_seconds": meta["eva"]["elapsed_seconds"],
         }
+    if available < int(cfg["memory"]["min_available_ram_bytes"]):
+        raise MemoryError(f"{name}: protected minimum available RAM is not met")
+    if not plan["ram_ok"]:
+        raise MemoryError(
+            f"{name}: {precision} at recommended rank {rank} exceeds the live RAM budget; "
+            "no rank reduction or silent precision change is permitted."
+        )
+    completed_names = {
+        s["name"] for s in cfg["graphs"]
+        if (archive / s["name"] / "factor.json").is_file()
+    }
+    disk_need = required_disk_bytes(cfg["graphs"], spec, cfg, completed_names)
+    if disk_need > free_disk:
+        raise OSError(
+            f"{name}: remaining disk plan requires {disk_need/1e9:.2f} GB; "
+            f"only {free_disk/1e9:.2f} GB is free."
+        )
 
     adjacency, graph_meta = prepare_graph(spec, folder, archive)
     expected_solver = {
