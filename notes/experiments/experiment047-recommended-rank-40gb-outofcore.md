@@ -1,6 +1,6 @@
 # Experiment047 — full recommended-rank EVA under a 40 GB process limit
 
-**Status (2026-12-04):** implementation and hosted tests are being verified. The first hosted validation caught a K-Means projection-orientation bug; that correction is committed and a new validation run is in progress. No EVA factorization or rounding result is claimed yet. The self-hosted factor job must wait until PCAG103A-15 is free after the active E045 job.
+**Status (2026-12-04):** hosted validation passed on [run 47397473956](https://github.com/heri-espino/maxkcut/actions/runs/47397473956), including the full-rank 40 GB memory-plan tests, memory-mapped EVA/checkpoint smoke test, all four rounding kernels, and source compilation. The first validation caught a K-Means projection-orientation bug; it was corrected and the rerun passed. The E047 self-hosted factor job is queued. E045 run [47367494567](https://github.com/heri-espino/maxkcut/actions/runs/47367494567) still occupies PCAG103A-15; the higher-memory E046 run [47389512631](https://github.com/heri-espino/maxkcut/actions/runs/47389512631) is also queued ahead of E047. No E047 EVA factorization or rounding result is claimed yet.
 
 ## 1. Objective and scope
 
