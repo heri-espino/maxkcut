@@ -233,7 +233,7 @@ def trace(
                 failed = not hit
             else:
                 centers = centers_blocked(vectors, previous, km_rng, scales)
-                xx = np.argmax(vectors @ centers.T, axis=1).astype(np.uint8)
+                xx = np.argmax(project_rows(vectors, centers), axis=1).astype(np.uint8)
                 value = e33.score(edges, xx)
                 interval_count = 1
                 stable = np.array_equal(xx, previous)
