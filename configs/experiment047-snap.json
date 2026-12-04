@@ -1,0 +1,229 @@
+{
+  "protocol": "experiment047-remaining-ten-recommended-rank-row-scaled-int16-eva-and-rounding-v2",
+  "graphs": [
+    {
+      "name": "adaptive",
+      "group": "DIMACS10",
+      "matrix": "adaptive",
+      "n": 6815744,
+      "m": 13624320,
+      "reference": null,
+      "unverified_table3_cut": 13519094,
+      "reference_note": "Table 3 repeats YouTube dimensions; require author confirmation before using its cut.",
+      "source": "https://sparse.tamu.edu/DIMACS10/adaptive",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/adaptive.mat",
+      "storage": "row_scaled_int16"
+    },
+    {
+      "name": "AS365",
+      "group": "DIMACS10",
+      "matrix": "AS365",
+      "n": 3799275,
+      "m": 11368076,
+      "reference": 7410569,
+      "source": "https://sparse.tamu.edu/DIMACS10/AS365",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/AS365.mat",
+      "storage": "row_scaled_int16"
+    },
+    {
+      "name": "great-britain",
+      "group": "DIMACS10",
+      "matrix": "great-britain_osm",
+      "n": 7733822,
+      "m": 8156517,
+      "reference": 7912861,
+      "source": "https://sparse.tamu.edu/DIMACS10/great-britain_osm",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/great-britain_osm.mat",
+      "storage": "row_scaled_int16"
+    },
+    {
+      "name": "hugetrace-00000",
+      "group": "DIMACS10",
+      "matrix": "hugetrace-00000",
+      "n": 4588484,
+      "m": 6879133,
+      "reference": 6785825,
+      "source": "https://sparse.tamu.edu/DIMACS10/hugetrace-00000",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/hugetrace-00000.mat",
+      "storage": "row_scaled_int16"
+    },
+    {
+      "name": "hugetric-00000",
+      "group": "DIMACS10",
+      "matrix": "hugetric-00000",
+      "n": 5824554,
+      "m": 8733523,
+      "reference": 8596089,
+      "source": "https://sparse.tamu.edu/DIMACS10/hugetric-00000",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/hugetric-00000.mat",
+      "storage": "row_scaled_int16"
+    },
+    {
+      "name": "hugetric-00010",
+      "group": "DIMACS10",
+      "matrix": "hugetric-00010",
+      "n": 6592765,
+      "m": 9885854,
+      "reference": 9280975,
+      "source": "https://sparse.tamu.edu/DIMACS10/hugetric-00010",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/hugetric-00010.mat",
+      "storage": "row_scaled_int16"
+    },
+    {
+      "name": "liveJournal",
+      "group": "SNAP",
+      "matrix": "com-LiveJournal",
+      "n": 3997962,
+      "m": 34681189,
+      "reference": 21976194,
+      "source": "https://sparse.tamu.edu/SNAP/com-LiveJournal",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/SNAP/com-LiveJournal.mat",
+      "storage": "row_scaled_int16"
+    },
+    {
+      "name": "M6",
+      "group": "DIMACS10",
+      "matrix": "M6",
+      "n": 3501776,
+      "m": 10501936,
+      "reference": 6847793,
+      "source": "https://sparse.tamu.edu/DIMACS10/M6",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/M6.mat",
+      "storage": "row_scaled_int16"
+    },
+    {
+      "name": "NLR",
+      "group": "DIMACS10",
+      "matrix": "NLR",
+      "n": 4163763,
+      "m": 12487976,
+      "reference": 8143663,
+      "source": "https://sparse.tamu.edu/DIMACS10/NLR",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/NLR.mat",
+      "storage": "row_scaled_int16"
+    },
+    {
+      "name": "rgg_n_2_22",
+      "group": "DIMACS10",
+      "matrix": "rgg_n_2_22_s0",
+      "n": 4194304,
+      "m": 30359198,
+      "reference": 18490052,
+      "source": "https://sparse.tamu.edu/DIMACS10/rgg_n_2_22_s0",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/rgg_n_2_22_s0.mat",
+      "storage": "row_scaled_int16"
+    }
+  ],
+  "eva": {
+    "seed": 2026,
+    "tolerance": 0.001,
+    "max_sweeps": 10000,
+    "time_target_seconds": 1200,
+    "checkpoint_every": 5,
+    "block_rows": 1024,
+    "dtype_float": "float64",
+    "dtype_quantized": "int16",
+    "quantization_max": 32767,
+    "accumulation": "float64",
+    "solver_threads": 1
+  },
+  "memory": {
+    "max_process_rss_bytes": 80000000000,
+    "available_ram_fraction": 0.8,
+    "min_available_ram_bytes": 8589934592,
+    "factor_overhead_multiplier": 1.15,
+    "per_vertex_overhead_bytes": 256,
+    "per_edge_overhead_bytes": 160,
+    "fixed_ram_overhead_bytes": 2147483648,
+    "disk_reserve_bytes": 21474836480
+  },
+  "rounding": {
+    "starts": 48,
+    "workers_max": 24,
+    "min_attempts": 1000,
+    "wall_budget_seconds": 100,
+    "stagnation_patience": 100,
+    "checkpoint_attempts": 25,
+    "checkpoint_seconds": 60,
+    "methods": [
+      "gw",
+      "random-sweep",
+      "kmeansnm",
+      "centroid-sweep"
+    ]
+  },
+  "rank_rule": "ceil_sqrt_2_n_plus_1",
+  "shards": [
+    {
+      "graph": "adaptive",
+      "start": 0,
+      "end": 48
+    },
+    {
+      "graph": "AS365",
+      "start": 0,
+      "end": 48
+    },
+    {
+      "graph": "great-britain",
+      "start": 0,
+      "end": 48
+    },
+    {
+      "graph": "hugetrace-00000",
+      "start": 0,
+      "end": 48
+    },
+    {
+      "graph": "hugetric-00000",
+      "start": 0,
+      "end": 48
+    },
+    {
+      "graph": "hugetric-00010",
+      "start": 0,
+      "end": 48
+    },
+    {
+      "graph": "liveJournal",
+      "start": 0,
+      "end": 48
+    },
+    {
+      "graph": "M6",
+      "start": 0,
+      "end": 48
+    },
+    {
+      "graph": "NLR",
+      "start": 0,
+      "end": 48
+    },
+    {
+      "graph": "rgg_n_2_22",
+      "start": 0,
+      "end": 48
+    }
+  ],
+  "source": "Gonzalez-Torres et al. (2026), Results in Control and Optimization 24, 100759, Table 3; https://doi.org/10.1016/j.rico.2026.100759",
+  "reference_definition": "largest feasible discrete cut printed in Table 3 across methods and ranks; not certified global optima or independently established current best-known values",
+  "excluded_already_solved_graphs": [
+    "amazon",
+    "dblp",
+    "delaunay_n21",
+    "rgg_n_2_21",
+    "youtube"
+  ],
+  "prior_coverage": {
+    "experiment": "Experiment043",
+    "run_id": 47277214527,
+    "coverage_file": "results/snap/experiment043-recommended-rank/partial-47277214527/coverage.json",
+    "completed_graphs": [
+      "amazon",
+      "dblp",
+      "delaunay_n21",
+      "rgg_n_2_21",
+      "youtube"
+    ]
+  }
+}
