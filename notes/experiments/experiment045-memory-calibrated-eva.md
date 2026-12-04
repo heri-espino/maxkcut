@@ -1,6 +1,6 @@
 # Experiment045 — memory-calibrated common-rank EVA factors
 
-**Status:** infrastructure revision v2 is under verification. Run [47367494567](https://github.com/heri-espino/maxkcut/actions/runs/47367494567) passed hosted tests, the exact runner/physical-machine guard, and repository checkout. The dedicated Conda environment is being provisioned and the Windows numerical preflight is pending. No EVA factorization or numerical result is claimed yet.
+**Status:** infrastructure revision v2 is under verification. Run [47367494567](https://github.com/heri-espino/maxkcut/actions/runs/47367494567) passed hosted tests, the exact runner/physical-machine guard, and repository checkout. The isolated Conda environment was created from `environment-eva045.yml`, its Windows numerical preflight passed, and sequential EVA factorization has started. No factor result has yet been independently verified.
 
 ## Objective
 
