@@ -247,7 +247,10 @@ def start_job(args):
                 "method": method,
                 "n": int(adjacency.shape[0]),
                 "m": int(adjacency.nnz // 2),
-                "reference": int(factor_meta["graph"]["spec"]["reference"]),
+                "reference": (
+                    None if factor_meta["graph"]["spec"].get("reference") is None
+                    else int(factor_meta["graph"]["spec"]["reference"])
+                ),
                 "eva_rank": int(factor_meta["rank"]),
                 "storage": factor_meta["storage"],
                 "initial_cut": float(initial_cut),
