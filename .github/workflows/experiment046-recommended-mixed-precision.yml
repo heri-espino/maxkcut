@@ -105,10 +105,11 @@ jobs:
           & $python -u scripts/experiment046_eva.py factor --archive $archive --summary $summary
           if ($LASTEXITCODE -ne 0) { throw 'Experiment046 EVA factor stage failed or is incomplete.' }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: e046-factor-manifests
           path: results/snap/experiment046-mixed-precision/run-${{ github.run_id }}/factors/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 90
 
   rounding:
@@ -152,10 +153,11 @@ jobs:
           & $python -u scripts/experiment046_rounding.py round --graph '${{ matrix.graph }}' --lo 0 --hi 48 --archive $archive --output $out
           if ($LASTEXITCODE -ne 0) { throw 'Experiment046 rounding shard failed; durable per-method prefixes remain available for retry.' }
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: e046-round-${{ matrix.graph }}
           path: ${{ env.E046_ROUND_OUTPUT }}/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 90
 
   report:
