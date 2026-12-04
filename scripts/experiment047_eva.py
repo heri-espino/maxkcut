@@ -228,7 +228,84 @@ def encode_vector(vector, qmax=32767):
     return q, scale
 
 
-def encode_initial_rows(q, scales, rng, block_rows: int, qmax: int):
+def trim_process_working_set():
+    """Ask Windows to trim pageable/mapped pages after a block has completed."""
+    if os.name == "nt":
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        psapi = ctypes.WinDLL("psapi", use_last_error=True)
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        psapi.EmptyWorkingSet.argtypes = [wintypes.HANDLE]
+        psapi.EmptyWorkingSet.restype = wintypes.BOOL
+        if not psapi.EmptyWorkingSet(kernel32.GetCurrentProcess()):
+            error = ctypes.get_last_error()
+            raise OSError(error, "EmptyWorkingSet failed")
+    else:
+        # Linux CI has no large mapped factors; this is only a best-effort
+        # allocator trim for local smoke tests.
+        try:
+            import ctypes.util
+            libc = ctypes.CDLL(ctypes.util.find_library("c") or None)
+            if hasattr(libc, "malloc_trim"):
+                libc.malloc_trim(0)
+        except Exception:
+            pass
+
+
+def configure_process_working_set_limit(max_bytes: int):
+    """Cap the Windows resident working set; file-backed factor pages may be paged out."""
+    if os.name != "nt":
+        return
+    from ctypes import wintypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel32.SetProcessWorkingSetSizeEx.argtypes = [
+        wintypes.HANDLE, ctypes.c_size_t, ctypes.c_size_t, wintypes.DWORD
+    ]
+    kernel32.SetProcessWorkingSetSizeEx.restype = wintypes.BOOL
+    # QUOTA_LIMITS_HARDWS_MAX_ENABLE = 0x2.
+    ok = kernel32.SetProcessWorkingSetSizeEx(
+        kernel32.GetCurrentProcess(), 0, int(max_bytes), 0x2
+    )
+    if not ok:
+        error = ctypes.get_last_error()
+        raise OSError(error, "Could not enforce the Windows process working-set ceiling")
+
+
+def check_process_memory(process, cfg, stats=None):
+    mem = cfg["memory"]
+    rss = int(process.memory_info().rss)
+    available = int(psutil.virtual_memory().available)
+    if rss > int(mem["rss_trim_target_bytes"]):
+        trim_process_working_set()
+        rss = int(process.memory_info().rss)
+        available = int(psutil.virtual_memory().available)
+    if stats is not None:
+        stats["peak_rss"] = max(int(stats.get("peak_rss", 0)), rss)
+        stats["minimum_available"] = min(
+            int(stats.get("minimum_available", available)), available
+        )
+    if rss > int(mem["max_process_rss_bytes"]):
+        raise MemoryError(
+            f"Process RSS {rss/1e9:.2f} GB exceeds the hard "
+            f"{mem['max_process_rss_bytes']/1e9:.1f} GB ceiling."
+        )
+    if available < int(mem["min_available_ram_bytes"]):
+        raise MemoryError(
+            f"System available RAM {available/2**30:.2f} GiB is below "
+            f"the protected {mem['min_available_ram_bytes']/2**30:.1f} GiB reserve."
+        )
+    return rss, available
+
+
+def flush_memmap(path: Path, array):
+    if hasattr(array, "flush"):
+        array.flush()
+    with Path(path).open("rb") as stream:
+        os.fsync(stream.fileno())
+
+
+def encode_initial_rows(q, scales, rng, block_rows: int, qmax: int, memory_guard=None):
     n, p = q.shape
     for lo in range(0, n, block_rows):
         hi = min(lo + block_rows, n)
@@ -247,10 +324,12 @@ def encode_initial_rows(q, scales, rng, block_rows: int, qmax: int):
             raise FloatingPointError("Invalid initial int16 rows")
         q[lo:hi] = qblock
         scales[lo:hi] = (1.0 / norms).astype(np.float32)
+        if memory_guard is not None:
+            memory_guard()
 
 
-def independent_quantized_objective(adjacency, q, scales, edge_block=2048):
-    """Independent COO/vectorized objective audit for row-scaled int16 factors."""
+def independent_quantized_objective(adjacency, q, scales, edge_block=2048, memory_guard=None):
+    """Independent COO/vectorized objective audit using bounded edge blocks."""
     upper = sparse.triu(adjacency, k=1, format="coo")
     total = 0.0
     for lo in range(0, len(upper.data), edge_block):
@@ -264,23 +343,27 @@ def independent_quantized_objective(adjacency, q, scales, edge_block=2048):
         right *= scales[j].astype(np.float64)[:, None]
         dots = np.einsum("ij,ij->i", left, right)
         total += float(0.5 * np.dot(w, 1.0 - dots))
+        if memory_guard is not None:
+            memory_guard()
     return total
 
 
-def validate_quantized_rows(q, scales, tolerance=2e-6, block_rows=4096):
+def validate_quantized_rows(q, scales, tolerance=2e-6, block_rows=4096, memory_guard=None):
     if q.ndim != 2 or q.dtype != np.int16:
         raise ValueError("Quantized factor must be a two-dimensional int16 array")
     if scales.shape != (q.shape[0],) or scales.dtype != np.float32:
         raise ValueError("Row scales must be a float32 vector with one value per vertex")
-    if not np.isfinite(scales).all() or np.any(scales <= 0):
-        raise ValueError("Invalid row scales")
     maximum_error = 0.0
     for lo in range(0, q.shape[0], block_rows):
         hi = min(lo + block_rows, q.shape[0])
         block = q[lo:hi].astype(np.float64)
         norms = np.sqrt(np.einsum("ij,ij->i", block, block))
         norms *= scales[lo:hi].astype(np.float64)
+        if not np.isfinite(norms).all() or np.any(scales[lo:hi] <= 0):
+            raise ValueError("Invalid quantized row or row scale")
         maximum_error = max(maximum_error, float(np.max(np.abs(norms - 1.0))))
+        if memory_guard is not None:
+            memory_guard()
     if maximum_error > tolerance:
         raise ArithmeticError(f"Quantized unit-row audit failed: {maximum_error}")
     return maximum_error
@@ -294,12 +377,12 @@ def _compiled_int16_kernels():
         from numba import njit
 
         @njit(cache=True)
-        def sweep(indptr, indices, weights, q, scales, start, min_cos):
+        def sweep(indptr, indices, weights, q, scales, start, stop, min_cos):
             n, p = q.shape
             h = np.empty(p, dtype=np.float64)
             qnew = np.empty(p, dtype=np.int16)
             gain = 0.0
-            for i in range(start, n):
+            for i in range(start, stop):
                 for t in range(p):
                     h[t] = 0.0
                 first, last = indptr[i], indptr[i + 1]
@@ -323,7 +406,7 @@ def _compiled_int16_kernels():
                     old_dot += old_scale * float(q[i, t]) * value
                 norm = np.sqrt(norm_sq)
                 if norm < 1e-15 or maximum <= 0.0:
-                    return gain, min_cos, i
+                    return gain, min_cos, i, i
                 qnorm_sq = 0.0
                 for t in range(p):
                     value = int(np.rint((-h[t] / maximum) * 32767.0))
@@ -334,7 +417,7 @@ def _compiled_int16_kernels():
                     qnew[t] = np.int16(value)
                     qnorm_sq += value * value
                 if qnorm_sq <= 0.0:
-                    return gain, min_cos, i
+                    return gain, min_cos, i, i
                 new_scale = np.float32(1.0 / np.sqrt(qnorm_sq))
                 new_dot = 0.0
                 cosine = 0.0
@@ -342,8 +425,6 @@ def _compiled_int16_kernels():
                 for t in range(p):
                     new_dot += stored_scale * float(qnew[t]) * h[t]
                     cosine += old_scale * float(q[i, t]) * stored_scale * float(qnew[t])
-                # A quantized coordinate is accepted only if its realized
-                # float64 local field does not decrease the Max-Cut objective.
                 if new_dot < old_dot:
                     for t in range(p):
                         q[i, t] = qnew[t]
@@ -357,13 +438,13 @@ def _compiled_int16_kernels():
                     cosine = -1.0
                 if cosine < min_cos:
                     min_cos = cosine
-            return gain, min_cos, n
+            return gain, min_cos, n, stop
 
         @njit(cache=True)
-        def objective(indptr, indices, weights, q, scales):
+        def objective(indptr, indices, weights, q, scales, start, stop):
             total = 0.0
             n, p = q.shape
-            for i in range(n):
+            for i in range(start, stop):
                 si = float(scales[i])
                 for edge in range(indptr[i], indptr[i + 1]):
                     j = indices[edge]
@@ -380,46 +461,64 @@ def _compiled_int16_kernels():
     return build()
 
 
-def write_q16_checkpoint(path: Path, q, scales, state, rng):
+def write_q16_checkpoint(path: Path, q, scales, state, rng, in_progress=False):
+    """Commit only a small state receipt; q/scales are the persistent memmaps."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = __import__("tempfile").mkstemp(
-        prefix=".eva-q16-", suffix=".npz", dir=path.parent
-    )
-    try:
-        with os.fdopen(fd, "wb") as stream:
-            np.savez(
-                stream,
-                q=q,
-                scales=scales,
-                metadata=np.array(json.dumps({
-                    **state, "rng_state": rng.bit_generator.state
-                }, sort_keys=True)),
-            )
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(tmp_name, path)
-    finally:
-        if os.path.exists(tmp_name):
-            os.unlink(tmp_name)
+    if not in_progress:
+        flush_memmap(q.filename, q)
+        flush_memmap(scales.filename, scales)
+    payload = {
+        **state,
+        "rng_state": rng.bit_generator.state,
+        "in_progress": bool(in_progress),
+        "q_file": Path(q.filename).name,
+        "scales_file": Path(scales.filename).name,
+        "q_shape": list(q.shape),
+        "q_dtype": str(q.dtype),
+        "scales_dtype": str(scales.dtype),
+    }
+    write_json(path, payload)
 
 
 def load_q16_checkpoint(path: Path, expected_identity, n: int, p: int):
-    with np.load(path, allow_pickle=False) as stored:
-        q = stored["q"].copy()
-        scales = stored["scales"].copy()
-        state = json.loads(str(stored["metadata"].item()))
-    if state.get("identity") != expected_identity or q.shape != (n, p):
-        raise ValueError("Quantized EVA checkpoint identity or shape mismatch")
-    if q.dtype != np.int16 or scales.dtype != np.float32:
-        raise ValueError("Quantized EVA checkpoint has incompatible storage dtype")
+    state = read_json(path)
+    if state.get("identity") != expected_identity:
+        raise ValueError("Quantized EVA checkpoint identity mismatch")
+    if state.get("in_progress"):
+        return None, None, state
+    qpath = path.parent / state.get("q_file", "")
+    spath = path.parent / state.get("scales_file", "")
+    if not qpath.is_file() or not spath.is_file():
+        raise FileNotFoundError("Committed EVA state references missing memmap factor files")
+    q = np.load(qpath, mmap_mode="r+")
+    scales = np.load(spath, mmap_mode="r+")
+    if q.shape != (n, p) or q.dtype != np.int16:
+        raise ValueError("Quantized EVA memmap shape/dtype mismatch")
+    if scales.shape != (n,) or scales.dtype != np.float32:
+        raise ValueError("Quantized EVA scale memmap shape/dtype mismatch")
     validate_quantized_rows(q, scales)
     return q, scales, state
+
+
+def chunked_quantized_objective(objective_kernel, adjacency, q, scales, block_rows, memory_guard=None):
+    total = 0.0
+    n = q.shape[0]
+    for lo in range(0, n, block_rows):
+        hi = min(lo + block_rows, n)
+        total += float(objective_kernel(
+            adjacency.indptr, adjacency.indices, adjacency.data,
+            q, scales, lo, hi,
+        ))
+        if memory_guard is not None:
+            memory_guard()
+    return total
 
 
 def solve_eva_int16(
     adjacency, *, rank, tolerance=1e-3, max_sweeps=10000, seed=2026,
     checkpoint_path=None, checkpoint_every=5, on_sweep=None,
-    time_target_seconds=1200, block_rows=1024, source_identity=None,
+    time_target_seconds=1200, block_rows=1024, sweep_block_rows=32768,
+    source_identity=None, memory_guard=None,
 ):
     a = eva64._prepared_graph(adjacency)
     a.sort_indices()
@@ -429,66 +528,100 @@ def solve_eva_int16(
         raise ValueError("Invalid EVA rank")
     if tolerance <= 0 or max_sweeps < 1 or checkpoint_every < 1 or seed < 0:
         raise ValueError("Invalid EVA settings")
+    if checkpoint_path is None:
+        raise ValueError("Out-of-core EVA requires a persistent checkpoint state path")
     identity = eva64._identity(a, p, seed, tolerance)
-    identity["algorithm"] = "eva-sequential-numba-row-scaled-int16-v1"
+    identity["algorithm"] = "eva-sequential-numba-row-scaled-int16-memmap-v1"
     identity["dtype"] = "int16+float32-row-scale/float64-accumulation"
     identity["experiment_source_identity"] = source_identity
     rng = np.random.default_rng(seed)
-    checkpoint = Path(checkpoint_path) if checkpoint_path is not None else None
+    checkpoint = Path(checkpoint_path)
+    qpath = checkpoint.with_name("factor_q16.npy")
+    spath = checkpoint.with_name("factor_scale.npy")
     elapsed_prior = 0.0
     sweep_kernel, objective_kernel = _compiled_int16_kernels()
     compile_start = time.monotonic()
     dummy_q = np.zeros((0, p), dtype=np.int16)
     dummy_s = np.empty(0, dtype=np.float32)
-    sweep_kernel(a.indptr[:1], a.indices[:0], a.data[:0], dummy_q, dummy_s, 0, 1.0)
-    objective_kernel(a.indptr[:1], a.indices[:0], a.data[:0], dummy_q, dummy_s)
+    sweep_kernel(a.indptr[:1], a.indices[:0], a.data[:0], dummy_q, dummy_s, 0, 0, 1.0)
+    objective_kernel(a.indptr[:1], a.indices[:0], a.data[:0], dummy_q, dummy_s, 0, 0)
     compile_seconds = time.monotonic() - compile_start
 
-    if checkpoint is not None and checkpoint.is_file():
+    completed = 0
+    state = None
+    if checkpoint.is_file():
         q, scales, state = load_q16_checkpoint(checkpoint, identity, n, p)
-        rng.bit_generator.state = state["rng_state"]
-        completed = int(state["sweeps"])
-        elapsed_prior = float(state.get("elapsed_seconds", 0.0))
-        if state.get("converged") or completed >= max_sweeps or elapsed_prior >= time_target_seconds:
-            return q, scales, {k: v for k, v in state.items() if k != "rng_state"}
-    else:
-        q = np.empty((n, p), dtype=np.int16)
-        scales = np.empty(n, dtype=np.float32)
-        encode_initial_rows(q, scales, rng, block_rows, 32767)
-        validate_quantized_rows(q, scales)
-        objective = float(objective_kernel(a.indptr, a.indices, a.data, q, scales))
+        if q is not None:
+            rng.bit_generator.state = state["rng_state"]
+            completed = int(state["sweeps"])
+            elapsed_prior = float(state.get("elapsed_seconds", 0.0))
+            if state.get("converged") or completed >= max_sweeps or elapsed_prior >= time_target_seconds:
+                return q, scales, {k: v for k, v in state.items()
+                                   if k not in ("rng_state", "in_progress")}
+        else:
+            print(
+                "An interrupted sweep was detected; discarding only the uncommitted "
+                "memmap state and restarting this graph from its fixed seed.",
+                flush=True,
+            )
+            q = scales = None
+
+    if q is None:
+        q = np.lib.format.open_memmap(
+            qpath, mode="w+", dtype=np.int16, shape=(n, p)
+        )
+        scales = np.lib.format.open_memmap(
+            spath, mode="w+", dtype=np.float32, shape=(n,)
+        )
+        rng = np.random.default_rng(seed)
+        encode_initial_rows(q, scales, rng, block_rows, 32767, memory_guard)
+        validate_quantized_rows(q, scales, memory_guard=memory_guard)
+        if memory_guard is not None:
+            memory_guard()
+        objective = chunked_quantized_objective(
+            objective_kernel, a, q, scales, sweep_block_rows, memory_guard
+        )
         completed = 0
         state = {
             "identity": identity, "sweeps": 0, "converged": False,
             "objective": objective, "max_angle": None, "elapsed_seconds": 0.0,
+            "compile_seconds": compile_seconds,
         }
-        if checkpoint is not None:
-            write_q16_checkpoint(checkpoint, q, scales, state, rng)
+        write_q16_checkpoint(checkpoint, q, scales, state, rng)
 
     started = time.monotonic()
+    process = psutil.Process(os.getpid())
     for sweep_no in range(completed + 1, max_sweeps + 1):
+        # The in-progress receipt prevents an interrupted in-place memmap sweep
+        # from ever being mistaken for a valid prior checkpoint.
+        write_q16_checkpoint(checkpoint, q, scales, {
+            **state, "sweeps": sweep_no - 1
+        }, rng, in_progress=True)
         lowest_cosine = 1.0
         delta = 0.0
         index = 0
         while index < n:
-            added, lowest_cosine, zero_index = sweep_kernel(
-                a.indptr, a.indices, a.data, q, scales, index, lowest_cosine
+            stop = min(index + sweep_block_rows, n)
+            added, lowest_cosine, zero_index, next_index = sweep_kernel(
+                a.indptr, a.indices, a.data, q, scales,
+                index, stop, lowest_cosine,
             )
             delta += added
-            if zero_index == n:
-                break
-            # Rare zero-field fallback: draw in float64, quantize one row,
-            # and measure the realized angular change after quantization.
-            old_q = q[zero_index].astype(np.float64)
-            old_scale = float(scales[zero_index])
-            vector = rng.random(p, dtype=np.float64)
-            vector /= np.linalg.norm(vector)
-            new_q, new_scale = encode_vector(vector)
-            cosine = old_scale * float(new_scale) * float(old_q @ new_q.astype(np.float64))
-            q[zero_index] = new_q
-            scales[zero_index] = new_scale
-            lowest_cosine = min(lowest_cosine, float(np.clip(cosine, -1.0, 1.0)))
-            index = zero_index + 1
+            if zero_index < n:
+                old_q = q[zero_index].astype(np.float64)
+                old_scale = float(scales[zero_index])
+                vector = rng.random(p, dtype=np.float64)
+                vector /= np.linalg.norm(vector)
+                new_q, new_scale = encode_vector(vector)
+                cosine = old_scale * float(new_scale) * float(old_q @ new_q.astype(np.float64))
+                q[zero_index] = new_q
+                scales[zero_index] = new_scale
+                lowest_cosine = min(lowest_cosine, float(np.clip(cosine, -1.0, 1.0)))
+                index = zero_index + 1
+            else:
+                index = next_index
+            if memory_guard is not None:
+                memory_guard()
 
         objective = float(state["objective"]) + delta
         if objective < float(state["objective"]) - 1e-7 * max(1.0, abs(float(state["objective"]))):
@@ -499,10 +632,13 @@ def solve_eva_int16(
             or sweep_no == max_sweeps
         )
         if write_due:
-            exact = float(objective_kernel(a.indptr, a.indices, a.data, q, scales))
+            exact = chunked_quantized_objective(
+                objective_kernel, a, q, scales, sweep_block_rows, memory_guard
+            )
             if not np.isclose(exact, objective, atol=2e-5, rtol=1e-8):
                 raise ArithmeticError(
-                    f"Quantized incremental objective disagrees with independent audit: {objective} vs {exact}"
+                    f"Quantized incremental objective disagrees with independent audit: "
+                    f"{objective} vs {exact}"
                 )
             objective = exact
         state = {
@@ -523,7 +659,6 @@ def solve_eva_int16(
         ):
             break
     return q, scales, state
-
 
 def verify_factor(folder: Path, spec, identity):
     meta_path = folder / "factor.json"
