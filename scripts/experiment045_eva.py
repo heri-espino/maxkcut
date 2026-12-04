@@ -171,6 +171,8 @@ def load_or_select_rank(root: Path, specs, cfg, identity: dict) -> dict:
         selection = saved["selection"]
         available = int(psutil.virtual_memory().available)
         free_disk = int(shutil.disk_usage(root).free)
+        if available < int(cfg["memory"]["min_available_ram_bytes"]):
+            raise MemoryError("Current available RAM is below the protected minimum.")
         current_budget = min(
             int(cfg["memory"]["max_process_rss_bytes"]),
             int(float(cfg["memory"]["available_ram_fraction"]) * available),
@@ -180,8 +182,12 @@ def load_or_select_rank(root: Path, specs, cfg, identity: dict) -> dict:
                 "Current available RAM no longer supports the frozen rank. "
                 "No automatic rank reduction is allowed."
             )
-        if required_disk_bytes(specs, int(selection["rank"]), cfg) > free_disk:
-            raise OSError("Current free disk no longer supports the frozen rank.")
+        remaining = [
+            s for s in specs
+            if not (root / s["name"] / "factor.json").is_file()
+        ]
+        if required_disk_bytes(remaining, int(selection["rank"]), cfg) > free_disk:
+            raise OSError("Current free disk no longer supports the remaining frozen-rank factors.")
         return saved
 
     available = int(psutil.virtual_memory().available)
@@ -214,6 +220,10 @@ def factor_one(spec, rank: int, root: Path, identity: dict, selection: dict, cfg
     log_path = folder / "eva-sweeps.jsonl"
 
     available = int(psutil.virtual_memory().available)
+    if available < int(cfg["memory"]["min_available_ram_bytes"]):
+        raise MemoryError(
+            f"{name}: available RAM {available / 2**30:.2f} GiB is below the protected reserve."
+        )
     ram_budget = min(
         int(cfg["memory"]["max_process_rss_bytes"]),
         int(float(cfg["memory"]["available_ram_fraction"]) * available),
@@ -409,6 +419,17 @@ def run(archive: Path, summary: Path):
     })
     for spec in ordered:
         try:
+            remaining = [
+                s for s in specs
+                if not (archive / s["name"] / "factor.json").is_file()
+            ]
+            free_disk = int(shutil.disk_usage(archive).free)
+            disk_need = required_disk_bytes(remaining, rank, cfg)
+            if disk_need > free_disk:
+                raise OSError(
+                    f"Remaining factors need an estimated {disk_need / 1e9:.2f} GB "
+                    f"of free disk; only {free_disk / 1e9:.2f} GB is available."
+                )
             row = factor_one(spec, rank, archive, identity, selection, cfg, summary)
             results.append(row)
         except Exception as exc:
@@ -419,6 +440,11 @@ def run(archive: Path, summary: Path):
             }
             failures.append(failure)
             print(f"FAILED {spec['name']}: {type(exc).__name__}: {exc}", flush=True)
+            # Preserve partial logs and graph/checkpoint provenance even on failure.
+            folder = archive / spec["name"]
+            copy_small_file(folder / "graph.json", summary / spec["name"] / "graph.json")
+            copy_small_file(folder / "eva-identity.json", summary / spec["name"] / "eva-identity.json")
+            copy_small_file(folder / "eva-sweeps.jsonl", summary / spec["name"] / "eva-sweeps.jsonl")
         finally:
             gc.collect()
         write_json(summary / "run-summary.json", {
