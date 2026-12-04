@@ -264,23 +264,80 @@ def trim_process_working_set():
 
 
 def configure_process_working_set_limit(max_bytes: int):
-    """Cap the Windows resident working set; file-backed factor pages may be paged out."""
+    """Enforce the process hard working-set ceiling on Windows.
+
+    The 32 GB RSS trim target is deliberately separate: check_process_memory()
+    requests a trim above that soft threshold, while this API enforces the
+    configured 40 GB hard maximum. Windows requires a positive minimum working
+    set and QUOTA_LIMITS_HARDWS_MAX_ENABLE is 0x4 (not 0x2).
+    """
     if os.name != "nt":
-        return
+        return None
+
+    max_bytes = int(max_bytes)
+    minimum_bytes = min(1 << 20, max_bytes)
+    if max_bytes < 13 * 4096 or minimum_bytes <= 0 or minimum_bytes > max_bytes:
+        raise ValueError(f"Invalid Windows working-set range: {minimum_bytes=} {max_bytes=}")
+
     from ctypes import wintypes
+
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.GetCurrentProcess.restype = wintypes.HANDLE
     kernel32.SetProcessWorkingSetSizeEx.argtypes = [
         wintypes.HANDLE, ctypes.c_size_t, ctypes.c_size_t, wintypes.DWORD
     ]
     kernel32.SetProcessWorkingSetSizeEx.restype = wintypes.BOOL
-    # QUOTA_LIMITS_HARDWS_MAX_ENABLE = 0x2.
+    kernel32.GetProcessWorkingSetSizeEx.argtypes = [
+        wintypes.HANDLE,
+        ctypes.POINTER(ctypes.c_size_t),
+        ctypes.POINTER(ctypes.c_size_t),
+        ctypes.POINTER(wintypes.DWORD),
+    ]
+    kernel32.GetProcessWorkingSetSizeEx.restype = wintypes.BOOL
+
+    hard_max_enable = 0x00000004
+    handle = kernel32.GetCurrentProcess()
     ok = kernel32.SetProcessWorkingSetSizeEx(
-        kernel32.GetCurrentProcess(), 0, int(max_bytes), 0x2
+        handle, minimum_bytes, max_bytes, hard_max_enable
     )
     if not ok:
         error = ctypes.get_last_error()
-        raise OSError(error, "Could not enforce the Windows process working-set ceiling")
+        raise OSError(
+            error,
+            "SetProcessWorkingSetSizeEx failed while applying the hard working-set ceiling",
+        )
+
+    actual_min = ctypes.c_size_t()
+    actual_max = ctypes.c_size_t()
+    actual_flags = wintypes.DWORD()
+    ok = kernel32.GetProcessWorkingSetSizeEx(
+        handle,
+        ctypes.byref(actual_min),
+        ctypes.byref(actual_max),
+        ctypes.byref(actual_flags),
+    )
+    if not ok:
+        error = ctypes.get_last_error()
+        raise OSError(error, "Could not verify the Windows process working-set ceiling")
+
+    if (
+        actual_min.value <= 0
+        or actual_min.value > actual_max.value
+        or actual_max.value != max_bytes
+        or not (actual_flags.value & hard_max_enable)
+        or (actual_flags.value & 0x00000008)
+    ):
+        raise RuntimeError(
+            "Windows did not retain the requested hard working-set maximum: "
+            f"minimum={actual_min.value}, maximum={actual_max.value}, "
+            f"flags=0x{actual_flags.value:08x}, requested_max={max_bytes}"
+        )
+
+    return {
+        "minimum_bytes": int(actual_min.value),
+        "maximum_bytes": int(actual_max.value),
+        "flags": int(actual_flags.value),
+    }
 
 
 def check_process_memory(process, cfg, stats=None):
@@ -960,7 +1017,7 @@ def run_all(archive: Path, summary: Path):
     archive.mkdir(parents=True, exist_ok=True)
     summary.mkdir(parents=True, exist_ok=True)
     identity = source_identity()
-    configure_process_working_set_limit(int(cfg["memory"]["rss_trim_target_bytes"]))
+    configure_process_working_set_limit(int(cfg["memory"]["max_process_rss_bytes"]))
     available = int(psutil.virtual_memory().available)
     free_disk = int(shutil.disk_usage(archive).free)
     if available < int(cfg["memory"]["min_available_ram_bytes"]):
@@ -1046,7 +1103,23 @@ def run_all(archive: Path, summary: Path):
 
 def test():
     cfg = read_json(CONFIG)
-    configure_process_working_set_limit(int(cfg["memory"]["rss_trim_target_bytes"]))
+    memory = cfg["memory"]
+    trim_target = int(memory["rss_trim_target_bytes"])
+    hard_limit = int(memory["max_process_rss_bytes"])
+    assert 0 < trim_target < hard_limit
+    working_set = configure_process_working_set_limit(hard_limit)
+    if os.name == "nt":
+        assert working_set is not None
+        assert working_set["maximum_bytes"] == hard_limit
+        assert working_set["minimum_bytes"] > 0
+        assert working_set["flags"] & 0x00000004
+        print(
+            "PASS Windows hard working-set limit: "
+            f"minimum={working_set['minimum_bytes']} "
+            f"maximum={working_set['maximum_bytes']} "
+            f"flags=0x{working_set['flags']:08x}",
+            flush=True,
+        )
     specs = cfg["graphs"]
     expected = {
         "adaptive": (3693, "row_scaled_int16"),

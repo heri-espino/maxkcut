@@ -159,7 +159,7 @@ def load_factor_arrays(folder, meta):
 def start_job(args):
     name, start, root, output, run_identity, factor_meta = args
     cfg = read(CONFIG)
-    eva.configure_process_working_set_limit(int(cfg["memory"]["rss_trim_target_bytes"]))
+    eva.configure_process_working_set_limit(int(cfg["memory"]["max_process_rss_bytes"]))
     process = psutil.Process(os.getpid())
     def memory_guard():
         return eva.check_process_memory(process, cfg)
@@ -291,7 +291,7 @@ def search(name, root, output, lo, hi):
     if {"graph": name, "start": lo, "end": hi} not in cfg["shards"]:
         raise ValueError("Requested rounding shard is not in the frozen protocol")
     cfg = read(CONFIG)
-    eva.configure_process_working_set_limit(int(cfg["memory"]["rss_trim_target_bytes"]))
+    eva.configure_process_working_set_limit(int(cfg["memory"]["max_process_rss_bytes"]))
     parent_process = psutil.Process(os.getpid())
     memory_guard = lambda: eva.check_process_memory(parent_process, cfg)
     folder, factor_meta = verify_factor(root, name, memory_guard=memory_guard)
