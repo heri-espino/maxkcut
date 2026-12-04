@@ -91,7 +91,14 @@ jobs:
             git diff --cached --quiet
             if ($LASTEXITCODE -ne 0) {
               git commit -m "Archive Experiment045 memory-calibrated EVA factor manifests"
+              # This run may have been queued while documentation commits advanced the branch.
+              # Rebase the compact result commit onto the current branch head before publishing.
+              git fetch origin experiment045-memory-calibrated-eva
+              if ($LASTEXITCODE -ne 0) { throw 'Could not fetch the latest Experiment045 branch.' }
+              git rebase FETCH_HEAD
+              if ($LASTEXITCODE -ne 0) { throw 'Could not rebase compact results onto the latest Experiment045 branch.' }
               git push origin HEAD:experiment045-memory-calibrated-eva
+              if ($LASTEXITCODE -ne 0) { throw 'Could not publish Experiment045 compact results.' }
             }
           } else {
             Write-Host 'No compact summary directory was produced; no files to publish.'
