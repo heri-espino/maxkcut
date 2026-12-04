@@ -1,0 +1,249 @@
+name: Experiment044 - SNAP five-graph rank comparison
+on:
+  push:
+    branches: [experiment044-rank-comparison]
+    paths: ['.github/workflows/experiment044-rank-comparison.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment044-rank-comparison
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/experiment044-rank-comparison'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+            tests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'numpy>=1.26,<3' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl 'psutil==7.2.2' 'h5py>=3.12,<4' matplotlib
+      - run: python scripts/experiment044_rank_comparison.py test
+      - run: python -m py_compile scripts/experiment044_report.py
+  prepare-vm:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 30
+    steps:
+      - name: Confirm named VM and inactive research checkout
+        shell: powershell
+        run: |
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw 'Wrong runner' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[234][0-9]' }
+          if ($active) { throw 'Another research process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+      - name: Repair missing Conda dependencies and validate MATLAB loaders and Windows kernels
+        shell: powershell
+        run: |
+          . ./scripts/experiment044_vm.ps1 -RepairDependencies
+          & $python -u scripts/experiment044_rank_comparison.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Windows numerical preflight failed; archive retained' }
+  factor:
+    needs: prepare-vm
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        graph: ["amazon","dblp","delaunay_n21","rgg_n_2_21","youtube"]
+        arm: ["rank25","rank1000","recommended"]
+    steps:
+      - name: Confirm named VM and inactive research checkout
+        shell: powershell
+        run: |
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw 'Wrong runner' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[234][0-9]' }
+          if ($active) { throw 'Another research process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+      - name: Resolve Conda, download and verify graph, freeze EVA factor
+        shell: powershell
+        run: |
+          . ./scripts/experiment044_vm.ps1
+          & $python -u scripts/experiment044_rank_comparison.py factor --graph '${{ matrix.graph }}' --arm '${{ matrix.arm }}' --archive $archive
+          if ($LASTEXITCODE -ne 0) { throw 'EVA stage failed; checkpoints retained' }
+  search:
+    needs: factor
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - {graph: amazon, arm: rank25, start: 0, end: 24}
+          - {graph: amazon, arm: rank25, start: 24, end: 48}
+          - {graph: amazon, arm: rank1000, start: 0, end: 24}
+          - {graph: amazon, arm: rank1000, start: 24, end: 48}
+          - {graph: amazon, arm: recommended, start: 0, end: 24}
+          - {graph: amazon, arm: recommended, start: 24, end: 48}
+          - {graph: dblp, arm: rank25, start: 0, end: 24}
+          - {graph: dblp, arm: rank25, start: 24, end: 48}
+          - {graph: dblp, arm: rank1000, start: 0, end: 24}
+          - {graph: dblp, arm: rank1000, start: 24, end: 48}
+          - {graph: dblp, arm: recommended, start: 0, end: 24}
+          - {graph: dblp, arm: recommended, start: 24, end: 48}
+          - {graph: delaunay_n21, arm: rank25, start: 0, end: 24}
+          - {graph: delaunay_n21, arm: rank25, start: 24, end: 48}
+          - {graph: delaunay_n21, arm: rank1000, start: 0, end: 8}
+          - {graph: delaunay_n21, arm: rank1000, start: 8, end: 16}
+          - {graph: delaunay_n21, arm: rank1000, start: 16, end: 24}
+          - {graph: delaunay_n21, arm: rank1000, start: 24, end: 32}
+          - {graph: delaunay_n21, arm: rank1000, start: 32, end: 40}
+          - {graph: delaunay_n21, arm: rank1000, start: 40, end: 48}
+          - {graph: delaunay_n21, arm: recommended, start: 0, end: 4}
+          - {graph: delaunay_n21, arm: recommended, start: 4, end: 8}
+          - {graph: delaunay_n21, arm: recommended, start: 8, end: 12}
+          - {graph: delaunay_n21, arm: recommended, start: 12, end: 16}
+          - {graph: delaunay_n21, arm: recommended, start: 16, end: 20}
+          - {graph: delaunay_n21, arm: recommended, start: 20, end: 24}
+          - {graph: delaunay_n21, arm: recommended, start: 24, end: 28}
+          - {graph: delaunay_n21, arm: recommended, start: 28, end: 32}
+          - {graph: delaunay_n21, arm: recommended, start: 32, end: 36}
+          - {graph: delaunay_n21, arm: recommended, start: 36, end: 40}
+          - {graph: delaunay_n21, arm: recommended, start: 40, end: 44}
+          - {graph: delaunay_n21, arm: recommended, start: 44, end: 48}
+          - {graph: rgg_n_2_21, arm: rank25, start: 0, end: 24}
+          - {graph: rgg_n_2_21, arm: rank25, start: 24, end: 48}
+          - {graph: rgg_n_2_21, arm: rank1000, start: 0, end: 8}
+          - {graph: rgg_n_2_21, arm: rank1000, start: 8, end: 16}
+          - {graph: rgg_n_2_21, arm: rank1000, start: 16, end: 24}
+          - {graph: rgg_n_2_21, arm: rank1000, start: 24, end: 32}
+          - {graph: rgg_n_2_21, arm: rank1000, start: 32, end: 40}
+          - {graph: rgg_n_2_21, arm: rank1000, start: 40, end: 48}
+          - {graph: rgg_n_2_21, arm: recommended, start: 0, end: 4}
+          - {graph: rgg_n_2_21, arm: recommended, start: 4, end: 8}
+          - {graph: rgg_n_2_21, arm: recommended, start: 8, end: 12}
+          - {graph: rgg_n_2_21, arm: recommended, start: 12, end: 16}
+          - {graph: rgg_n_2_21, arm: recommended, start: 16, end: 20}
+          - {graph: rgg_n_2_21, arm: recommended, start: 20, end: 24}
+          - {graph: rgg_n_2_21, arm: recommended, start: 24, end: 28}
+          - {graph: rgg_n_2_21, arm: recommended, start: 28, end: 32}
+          - {graph: rgg_n_2_21, arm: recommended, start: 32, end: 36}
+          - {graph: rgg_n_2_21, arm: recommended, start: 36, end: 40}
+          - {graph: rgg_n_2_21, arm: recommended, start: 40, end: 44}
+          - {graph: rgg_n_2_21, arm: recommended, start: 44, end: 48}
+          - {graph: youtube, arm: rank25, start: 0, end: 24}
+          - {graph: youtube, arm: rank25, start: 24, end: 48}
+          - {graph: youtube, arm: rank1000, start: 0, end: 8}
+          - {graph: youtube, arm: rank1000, start: 8, end: 16}
+          - {graph: youtube, arm: rank1000, start: 16, end: 24}
+          - {graph: youtube, arm: rank1000, start: 24, end: 32}
+          - {graph: youtube, arm: rank1000, start: 32, end: 40}
+          - {graph: youtube, arm: rank1000, start: 40, end: 48}
+          - {graph: youtube, arm: recommended, start: 0, end: 8}
+          - {graph: youtube, arm: recommended, start: 8, end: 16}
+          - {graph: youtube, arm: recommended, start: 16, end: 24}
+          - {graph: youtube, arm: recommended, start: 24, end: 32}
+          - {graph: youtube, arm: recommended, start: 32, end: 40}
+          - {graph: youtube, arm: recommended, start: 40, end: 48}
+    steps:
+      - name: Confirm named VM and inactive research checkout
+        shell: powershell
+        run: |
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw 'Wrong runner' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[234][0-9]' }
+          if ($active) { throw 'Another research process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+      - name: Run matched rounding shard
+        shell: powershell
+        run: |
+          . ./scripts/experiment044_vm.ps1
+          $out=Join-Path $env:RUNNER_TEMP "e044-$env:GITHUB_RUN_ID-${{ matrix.graph }}-${{ matrix.arm }}-${{ matrix.start }}"
+          Add-Content $env:GITHUB_ENV "E044_OUTPUT=$out"
+          & $python -u scripts/experiment044_rank_comparison.py search --graph '${{ matrix.graph }}' --arm '${{ matrix.arm }}' --lo ${{ matrix.start }} --hi ${{ matrix.end }} --archive $archive --output $out
+          if ($LASTEXITCODE -ne 0) { throw 'Rounding interrupted; durable trajectory progress retained' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e044-${{ matrix.graph }}-${{ matrix.arm }}-${{ matrix.start }}
+          path: ${{ env.E044_OUTPUT }}/
+          if-no-files-found: error
+          retention-days: 90
+  report:
+    needs: [prepare-vm, search]
+    if: ${{ !cancelled() && needs.prepare-vm.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+            notes/experiments
+            results/snap
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e044-*
+          path: ${{ runner.temp }}/e044-input
+        continue-on-error: true
+      - name: Generate and validate dashboards
+        run: |
+          python -m pip install 'numpy>=1.26,<3' scipy numba threadpoolctl psutil 'h5py>=3.12,<4' 'matplotlib==3.10.8' pymupdf
+          python scripts/experiment044_report.py --artifacts "$RUNNER_TEMP/e044-input" --output "$RUNNER_TEMP/e044-report"
+          python -c "import fitz,pathlib,os,json; root=pathlib.Path(os.environ['RUNNER_TEMP'])/'e044-report'; c=json.loads((root/'coverage.json').read_text()); files=list(root.glob('*.pdf')); assert len(files)==(6 if c['complete'] else 0); assert all(len(fitz.open(p))>=1 for p in files)"
+          cp notes/experiments/experiment044-rank-comparison.md "$RUNNER_TEMP/e044-report/README.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment044-rank-comparison-reports
+          path: ${{ runner.temp }}/e044-report/
+          if-no-files-found: error
+      - name: Publish compact outputs and archive manifest only
+        run: |
+          set -euo pipefail
+          target=results/snap/experiment044-rank-comparison
+          if python -c "import json,os,pathlib,sys; c=json.loads((pathlib.Path(os.environ['RUNNER_TEMP'])/'e044-report'/'coverage.json').read_text()); sys.exit(bool(c['missing']))"; then target="$target/full"; else target="$target/partial-$GITHUB_RUN_ID"; fi
+          mkdir -p "$target"
+          cp -a "$RUNNER_TEMP/e044-report/." "$target/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m 'Archive Experiment044 verified SNAP dashboards and compact results'
+          git push origin HEAD:experiment044-rank-comparison

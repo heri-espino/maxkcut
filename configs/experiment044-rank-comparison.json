@@ -1,0 +1,464 @@
+{
+  "graphs": [
+    {
+      "name": "amazon",
+      "group": "SNAP",
+      "matrix": "com-Amazon",
+      "n": 334863,
+      "m": 925872,
+      "reference": 685346,
+      "source": "https://sparse.tamu.edu/SNAP/com-Amazon",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/SNAP/com-Amazon.mat"
+    },
+    {
+      "name": "dblp",
+      "group": "SNAP",
+      "matrix": "com-DBLP",
+      "n": 317080,
+      "m": 1049866,
+      "reference": 683222,
+      "source": "https://sparse.tamu.edu/SNAP/com-DBLP",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/SNAP/com-DBLP.mat"
+    },
+    {
+      "name": "delaunay_n21",
+      "group": "DIMACS10",
+      "matrix": "delaunay_n21",
+      "n": 2097152,
+      "m": 6291408,
+      "reference": 4097266,
+      "source": "https://sparse.tamu.edu/DIMACS10/delaunay_n21",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/delaunay_n21.mat"
+    },
+    {
+      "name": "rgg_n_2_21",
+      "group": "DIMACS10",
+      "matrix": "rgg_n_2_21_s0",
+      "n": 2097152,
+      "m": 14487995,
+      "reference": 8862440,
+      "source": "https://sparse.tamu.edu/DIMACS10/rgg_n_2_21_s0",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/rgg_n_2_21_s0.mat"
+    },
+    {
+      "name": "youtube",
+      "group": "SNAP",
+      "matrix": "com-Youtube",
+      "n": 1134890,
+      "m": 2987624,
+      "reference": 2498206,
+      "source": "https://sparse.tamu.edu/SNAP/com-Youtube",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/SNAP/com-Youtube.mat"
+    }
+  ],
+  "arms": [
+    "rank25",
+    "rank1000",
+    "recommended"
+  ],
+  "starts": 48,
+  "workers": 24,
+  "minimum_iterations": 1000,
+  "minimum_seconds": 100,
+  "stagnation_patience": 100,
+  "reference_definition": "largest feasible discrete cut printed in Table 3 across methods and ranks; not certified global optima or independently established current best-known values",
+  "source": "Gonzalez-Torres et al. (2026), Results in Control and Optimization 24, 100759, Table 3; https://doi.org/10.1016/j.rico.2026.100759",
+  "shards": [
+    {
+      "graph": "amazon",
+      "arm": "rank25",
+      "start": 0,
+      "end": 24
+    },
+    {
+      "graph": "amazon",
+      "arm": "rank25",
+      "start": 24,
+      "end": 48
+    },
+    {
+      "graph": "amazon",
+      "arm": "rank1000",
+      "start": 0,
+      "end": 24
+    },
+    {
+      "graph": "amazon",
+      "arm": "rank1000",
+      "start": 24,
+      "end": 48
+    },
+    {
+      "graph": "amazon",
+      "arm": "recommended",
+      "start": 0,
+      "end": 24
+    },
+    {
+      "graph": "amazon",
+      "arm": "recommended",
+      "start": 24,
+      "end": 48
+    },
+    {
+      "graph": "dblp",
+      "arm": "rank25",
+      "start": 0,
+      "end": 24
+    },
+    {
+      "graph": "dblp",
+      "arm": "rank25",
+      "start": 24,
+      "end": 48
+    },
+    {
+      "graph": "dblp",
+      "arm": "rank1000",
+      "start": 0,
+      "end": 24
+    },
+    {
+      "graph": "dblp",
+      "arm": "rank1000",
+      "start": 24,
+      "end": 48
+    },
+    {
+      "graph": "dblp",
+      "arm": "recommended",
+      "start": 0,
+      "end": 24
+    },
+    {
+      "graph": "dblp",
+      "arm": "recommended",
+      "start": 24,
+      "end": 48
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "rank25",
+      "start": 0,
+      "end": 24
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "rank25",
+      "start": 24,
+      "end": 48
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "rank1000",
+      "start": 0,
+      "end": 8
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "rank1000",
+      "start": 8,
+      "end": 16
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "rank1000",
+      "start": 16,
+      "end": 24
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "rank1000",
+      "start": 24,
+      "end": 32
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "rank1000",
+      "start": 32,
+      "end": 40
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "rank1000",
+      "start": 40,
+      "end": 48
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 0,
+      "end": 4
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 4,
+      "end": 8
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 8,
+      "end": 12
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 12,
+      "end": 16
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 16,
+      "end": 20
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 20,
+      "end": 24
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 24,
+      "end": 28
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 28,
+      "end": 32
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 32,
+      "end": 36
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 36,
+      "end": 40
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 40,
+      "end": 44
+    },
+    {
+      "graph": "delaunay_n21",
+      "arm": "recommended",
+      "start": 44,
+      "end": 48
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "rank25",
+      "start": 0,
+      "end": 24
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "rank25",
+      "start": 24,
+      "end": 48
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "rank1000",
+      "start": 0,
+      "end": 8
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "rank1000",
+      "start": 8,
+      "end": 16
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "rank1000",
+      "start": 16,
+      "end": 24
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "rank1000",
+      "start": 24,
+      "end": 32
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "rank1000",
+      "start": 32,
+      "end": 40
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "rank1000",
+      "start": 40,
+      "end": 48
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 0,
+      "end": 4
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 4,
+      "end": 8
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 8,
+      "end": 12
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 12,
+      "end": 16
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 16,
+      "end": 20
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 20,
+      "end": 24
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 24,
+      "end": 28
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 28,
+      "end": 32
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 32,
+      "end": 36
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 36,
+      "end": 40
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 40,
+      "end": 44
+    },
+    {
+      "graph": "rgg_n_2_21",
+      "arm": "recommended",
+      "start": 44,
+      "end": 48
+    },
+    {
+      "graph": "youtube",
+      "arm": "rank25",
+      "start": 0,
+      "end": 24
+    },
+    {
+      "graph": "youtube",
+      "arm": "rank25",
+      "start": 24,
+      "end": 48
+    },
+    {
+      "graph": "youtube",
+      "arm": "rank1000",
+      "start": 0,
+      "end": 8
+    },
+    {
+      "graph": "youtube",
+      "arm": "rank1000",
+      "start": 8,
+      "end": 16
+    },
+    {
+      "graph": "youtube",
+      "arm": "rank1000",
+      "start": 16,
+      "end": 24
+    },
+    {
+      "graph": "youtube",
+      "arm": "rank1000",
+      "start": 24,
+      "end": 32
+    },
+    {
+      "graph": "youtube",
+      "arm": "rank1000",
+      "start": 32,
+      "end": 40
+    },
+    {
+      "graph": "youtube",
+      "arm": "rank1000",
+      "start": 40,
+      "end": 48
+    },
+    {
+      "graph": "youtube",
+      "arm": "recommended",
+      "start": 0,
+      "end": 8
+    },
+    {
+      "graph": "youtube",
+      "arm": "recommended",
+      "start": 8,
+      "end": 16
+    },
+    {
+      "graph": "youtube",
+      "arm": "recommended",
+      "start": 16,
+      "end": 24
+    },
+    {
+      "graph": "youtube",
+      "arm": "recommended",
+      "start": 24,
+      "end": 32
+    },
+    {
+      "graph": "youtube",
+      "arm": "recommended",
+      "start": 32,
+      "end": 40
+    },
+    {
+      "graph": "youtube",
+      "arm": "recommended",
+      "start": 40,
+      "end": 48
+    }
+  ]
+}
