@@ -386,7 +386,7 @@ def load_q16_checkpoint(path: Path, expected_identity, n: int, p: int):
 def solve_eva_int16(
     adjacency, *, rank, tolerance=1e-3, max_sweeps=10000, seed=2026,
     checkpoint_path=None, checkpoint_every=5, on_sweep=None,
-    time_target_seconds=1200, block_rows=1024,
+    time_target_seconds=1200, block_rows=1024, source_identity=None,
 ):
     a = eva64._prepared_graph(adjacency)
     a.sort_indices()
@@ -399,6 +399,7 @@ def solve_eva_int16(
     identity = eva64._identity(a, p, seed, tolerance)
     identity["algorithm"] = "eva-sequential-numba-row-scaled-int16-v1"
     identity["dtype"] = "int16+float32-row-scale/float64-accumulation"
+    identity["experiment_source_identity"] = source_identity
     rng = np.random.default_rng(seed)
     checkpoint = Path(checkpoint_path) if checkpoint_path is not None else None
     elapsed_prior = 0.0
@@ -628,17 +629,27 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
         if precision == "float64":
             eva64.vector_objective = e42.chunked_objective
             checkpoint = folder / "eva.npz"
-            vectors, state = eva64.solve_eva_numba(
-                adjacency,
-                rank=rank,
-                tolerance=float(cfg["eva"]["tolerance"]),
-                max_sweeps=int(cfg["eva"]["max_sweeps"]),
-                seed=int(cfg["eva"]["seed"]),
-                checkpoint_path=checkpoint,
-                checkpoint_every=int(cfg["eva"]["checkpoint_every"]),
-                on_sweep=on_sweep,
-                time_target_seconds=float(cfg["eva"]["time_target_seconds"]),
-            )
+            base_identity = eva64._identity
+            def e046_float64_identity(a, p, seed, tolerance):
+                value = base_identity(a, p, seed, tolerance)
+                value["experiment_source_identity"] = identity
+                value["algorithm"] = "eva-sequential-numba-e046-float64-v1"
+                return value
+            eva64._identity = e046_float64_identity
+            try:
+                vectors, state = eva64.solve_eva_numba(
+                    adjacency,
+                    rank=rank,
+                    tolerance=float(cfg["eva"]["tolerance"]),
+                    max_sweeps=int(cfg["eva"]["max_sweeps"]),
+                    seed=int(cfg["eva"]["seed"]),
+                    checkpoint_path=checkpoint,
+                    checkpoint_every=int(cfg["eva"]["checkpoint_every"]),
+                    on_sweep=on_sweep,
+                    time_target_seconds=float(cfg["eva"]["time_target_seconds"]),
+                )
+            finally:
+                eva64._identity = base_identity
             exact = float(e42.chunked_objective(adjacency, vectors))
             if not np.isclose(exact, float(state["objective"]), rtol=1e-8, atol=1e-5):
                 raise ArithmeticError(f"{name}: float64 objective audit failed")
@@ -668,6 +679,7 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
                 on_sweep=on_sweep,
                 time_target_seconds=float(cfg["eva"]["time_target_seconds"]),
                 block_rows=int(cfg["eva"]["block_rows"]),
+                source_identity=identity,
             )
             sweep_kernel, objective_kernel = _compiled_int16_kernels()
             exact = float(objective_kernel(adjacency.indptr, adjacency.indices, adjacency.data, q, scales))
