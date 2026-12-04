@@ -15,6 +15,26 @@ from maxkcut.eva_direct_rounding import _unit, _sweep_kernel
 from maxkcut.objective import cut_weight
 
 
+def project_rows(vectors, directions, scales=None, block_rows=1024, memory_guard=None):
+    """Project a memory-mapped factor in bounded blocks; never cast the full factor."""
+    directions = np.asarray(directions, dtype=np.float64)
+    one_direction = directions.ndim == 1
+    if one_direction:
+        directions = directions[:, None]
+    if directions.ndim != 2 or directions.shape[0] != vectors.shape[1]:
+        raise ValueError("Projection direction has an incompatible shape")
+    output = np.empty((vectors.shape[0], directions.shape[1]), dtype=np.float64)
+    for lo in range(0, vectors.shape[0], block_rows):
+        hi = min(lo + block_rows, vectors.shape[0])
+        block = np.asarray(vectors[lo:hi], dtype=np.float64)
+        if scales is not None:
+            block *= scales[lo:hi].astype(np.float64)[:, None]
+        output[lo:hi] = block @ directions
+        if memory_guard is not None:
+            memory_guard()
+    return output[:, 0] if one_direction else output
+
+
 def sums(vectors, labels, scales=None, block_rows=1024):
     """Float64 group sums; decode row-scaled int16 only in bounded row blocks."""
     out = np.zeros((2, vectors.shape[1]), dtype=np.float64)
@@ -71,8 +91,8 @@ def optimize_prepared_factor(prepared, vectors, normal, tangent):
     v = _unit(v - float(v @ r) * r)
     if v is None:
         raise ValueError("Tangent direction must be independent of normal")
-    a = np.asarray(y @ r, dtype=np.float64)
-    b = np.asarray(y @ v, dtype=np.float64)
+    a = project_rows(y, r)
+    b = project_rows(y, v)
     if not np.isfinite(a).all() or not np.isfinite(b).all():
         raise ValueError("Non-finite projected EVA factor")
     baseline_labels = (a > 0).astype(np.int8)
@@ -102,7 +122,7 @@ def optimize_prepared_factor(prepared, vectors, normal, tangent):
     candidate = _unit(np.cos(theta) * r + np.sin(theta) * v)
     if candidate is None:
         raise RuntimeError("Line sweep produced invalid rounded direction")
-    actual_labels = (y @ candidate > 0).astype(np.int8)
+    actual_labels = (project_rows(y, candidate) > 0).astype(np.int8)
     final_cut = float(cut_weight(graph_edges, actual_labels))
     numerically_valid = bool(
         np.array_equal(actual_labels, expected_partition)
@@ -185,7 +205,7 @@ def trace(
                 z = rng.standard_normal(vectors.shape[1])
             if method_index == 0:
                 rr = e33.unit(z)
-                xx = (vectors @ rr > 0).astype(np.uint8)
+                xx = (project_rows(vectors, rr) > 0).astype(np.uint8)
                 value = e33.score(edges, xx)
                 interval_count = 1
             elif method_index in (1, 3):
