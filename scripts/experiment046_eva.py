@@ -20,6 +20,7 @@ from pathlib import Path
 
 import numpy as np
 import psutil
+from scipy import sparse
 from threadpoolctl import threadpool_limits
 
 import experiment042_snap as e42
@@ -238,6 +239,23 @@ def encode_initial_rows(q, scales, rng, block_rows: int, qmax: int):
             raise FloatingPointError("Invalid initial int16 rows")
         q[lo:hi] = qblock
         scales[lo:hi] = (1.0 / norms).astype(np.float32)
+
+
+def independent_quantized_objective(adjacency, q, scales, edge_block=2048):
+    """Independent COO/vectorized objective audit for row-scaled int16 factors."""
+    upper = sparse.triu(adjacency, k=1, format="coo")
+    total = 0.0
+    for lo in range(0, len(upper.data), edge_block):
+        hi = min(lo + edge_block, len(upper.data))
+        i = upper.row[lo:hi]
+        j = upper.col[lo:hi]
+        w = upper.data[lo:hi]
+        left = q[i].astype(np.float64)
+        right = q[j].astype(np.float64)
+        dots = np.einsum("ij,ij->i", left, right)
+        dots *= scales[i].astype(np.float64) * scales[j].astype(np.float64)
+        total += float(0.5 * np.dot(w, 1.0 - dots))
+    return total
 
 
 def validate_quantized_rows(q, scales, tolerance=2e-6, block_rows=4096):
@@ -504,6 +522,9 @@ def verify_factor(folder: Path, spec, identity):
     rank = recommended_rank(spec["n"])
     if meta.get("identity") != identity or meta.get("rank") != rank:
         raise RuntimeError(f"{spec['name']}: factor identity/rank mismatch")
+    solver_identity = meta.get("solver_identity", {})
+    if solver_identity.get("source_identity") != identity:
+        raise RuntimeError(f"{spec['name']}: solver source identity mismatch")
     graph_meta = read_json(folder / "graph.json")
     if graph_meta != meta.get("graph"):
         raise RuntimeError(f"{spec['name']}: graph metadata mismatch")
@@ -689,7 +710,10 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
                 source_identity=identity,
             )
             sweep_kernel, objective_kernel = _compiled_int16_kernels()
-            exact = float(objective_kernel(adjacency.indptr, adjacency.indices, adjacency.data, q, scales))
+            kernel_value = float(objective_kernel(adjacency.indptr, adjacency.indices, adjacency.data, q, scales))
+            exact = independent_quantized_objective(adjacency, q, scales)
+            if not np.isclose(kernel_value, exact, rtol=1e-8, atol=2e-5):
+                raise ArithmeticError(f"{name}: independent int16 objective implementations disagree")
             if not np.isclose(exact, float(state["objective"]), rtol=1e-8, atol=2e-5):
                 raise ArithmeticError(f"{name}: int16 objective audit failed")
             unit_error = validate_quantized_rows(q, scales)
@@ -872,7 +896,9 @@ def test():
     exact = float(objective_kernel(a.indptr, a.indices, a.data, q, scales))
     decoded = q.astype(np.float64) * scales.astype(np.float64)[:, None]
     reference = float(eva64.vector_objective(a, decoded))
+    independent = independent_quantized_objective(a, q, scales)
     assert np.isclose(exact, reference, atol=1e-10, rtol=1e-10)
+    assert np.isclose(exact, independent, atol=1e-10, rtol=1e-10)
     assert exact >= float(state["objective"]) - 2e-5
     z = rng.standard_normal(4)
     assert np.array_equal(q @ z > 0, decoded @ z > 0)
