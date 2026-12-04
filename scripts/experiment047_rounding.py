@@ -1,0 +1,403 @@
+"""Experiment047: matched 48-start rounding on new recommended-rank EVA factors."""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import shutil
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from pathlib import Path
+
+import numpy as np
+import psutil
+from scipy import sparse
+from threadpoolctl import threadpool_limits
+
+import experiment033_raw_hyperplane_sweep as e33
+import experiment038_patience300 as e38
+import experiment047_eva as eva
+import experiment047_trace as trace_module
+import experiment043_snap as e43
+from experiment038_prepared_sweep import prepare
+
+CONFIG = Path("configs/experiment047-snap.json")
+METHODS = tuple(eva.read_json(CONFIG)["rounding"]["methods"])
+WORKERS_MAX = 24
+EXPECTED_RUNNER = "action-runner-maxkut"
+EXPECTED_COMPUTER = "PCAG103A-15"
+
+
+def read(path):
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def digest(path):
+    h = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for block in iter(lambda: stream.read(8 * 2**20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def write_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(value, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def graph_spec(name):
+    return next(spec for spec in read(CONFIG)["graphs"] if spec["name"] == name)
+
+
+def check_space(path):
+    free = shutil.disk_usage(path).free
+    reserve = int(read(CONFIG)["memory"]["disk_reserve_bytes"])
+    if free < reserve:
+        raise RuntimeError(
+            f"Less than the protected {reserve/2**30:.1f} GiB disk reserve remains; "
+            "rounding stopped without deleting checkpoints."
+        )
+
+
+def identity():
+    files = [
+        CONFIG,
+        Path("scripts/experiment047_rounding.py"),
+        Path("scripts/experiment047_trace.py"),
+        Path("scripts/experiment047_eva.py"),
+        Path("scripts/experiment043_snap.py"),
+        Path("scripts/experiment033_raw_hyperplane_sweep.py"),
+        Path("scripts/experiment036_inertia_guided.py"),
+        Path("scripts/experiment038_patience300.py"),
+        Path("scripts/experiment038_prepared_sweep.py"),
+        Path("src/maxkcut/eva_direct_rounding.py"),
+        Path("src/maxkcut/objective.py"),
+        Path("src/maxkcut/io.py"),
+    ]
+    return {
+        "protocol": "experiment047-recommended-rank-mixed-precision-rounding-v1",
+        "sources": {p.as_posix(): e33.source_sha(p) for p in files},
+        "factor_environment": eva.source_identity(),
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "machine": platform.node(),
+    }
+
+
+def factor_folder(root, name):
+    return Path(root) / name
+
+
+def verify_factor(root, name):
+    spec = graph_spec(name)
+    folder = factor_folder(root, name)
+    meta = eva.verify_factor(folder, spec, eva.source_identity())
+    if meta["graph"]["spec"] != spec:
+        raise ValueError(f"{name}: factor graph specification mismatch")
+    if digest(folder / "source.mat") != meta["graph"]["source_sha256"]:
+        raise ValueError(f"{name}: source MATLAB file SHA mismatch")
+    return folder, meta
+
+
+def independent_score(adjacency, labels):
+    return e43.independent_score(adjacency, labels)
+
+
+def audit_trace(data, adjacency, initial_cut, patience=100, min_attempts=1000, budget_seconds=100):
+    cuts, wall, cpu, intervals = (
+        data[key] for key in ("cut", "wall_ns", "cpu_ns", "intervals")
+    )
+    assert len(cuts) == len(wall) == len(cpu) == len(intervals)
+    assert cuts[0] == initial_cut and wall[0] == cpu[0] == 0
+    assert np.isfinite(cuts).all()
+    assert (np.diff(wall) >= 0).all() and (np.diff(cpu) >= 0).all()
+    assert (intervals >= 1).all()
+    assert (cuts >= 0).all() and (cuts <= adjacency.nnz // 2).all()
+    record_idx = data["record_idx"]
+    expected = np.flatnonzero(np.r_[True, np.diff(np.maximum.accumulate(cuts)) > e38.EPS])
+    np.testing.assert_array_equal(record_idx, expected)
+    assert len(record_idx) == len(data["record_labels"])
+    for index, packed in zip(record_idx, data["record_labels"]):
+        labels = np.unpackbits(packed)[:adjacency.shape[0]]
+        assert independent_score(adjacency, labels) == cuts[index]
+    reason = str(data["reason"])
+    if reason == "stagnation":
+        assert len(cuts) - 1 - record_idx[-1] >= patience
+    elif reason == "joint_horizon":
+        assert len(cuts) - 1 >= min_attempts
+        assert wall[-1] >= int(budget_seconds * 1e9)
+    elif reason == "certified_optimum":
+        assert cuts.max() == adjacency.nnz // 2
+    elif reason != "stable":
+        raise AssertionError(f"Unexpected stopping reason: {reason}")
+    assert int(data["actual_wall_ns"]) >= wall[-1]
+    assert int(data["actual_cpu_ns"]) >= cpu[-1]
+
+
+def rngs(name, start):
+    graph_index = [x["name"] for x in read(CONFIG)["graphs"]].index(name)
+    return (
+        np.random.default_rng(np.random.SeedSequence([2026, 46, graph_index, start, k]))
+        for k in (0, 1)
+    )
+
+
+def load_factor_arrays(folder, meta):
+    files = meta["factor_files"]
+    vectors = np.load(folder / files["vectors"], mmap_mode="r")
+    scales = (
+        np.load(folder / files["scales"], mmap_mode="r")
+        if files.get("scales") else None
+    )
+    return vectors, scales
+
+
+def start_job(args):
+    name, start, root, output, run_identity, factor_meta = args
+    folder = factor_folder(root, name)
+    destination = folder / "starts" / f"{start:02d}"
+    destination.mkdir(parents=True, exist_ok=True)
+    with threadpool_limits(limits=1):
+        adjacency = sparse.load_npz(folder / "graph.npz")
+        vectors, scales = load_factor_arrays(folder, factor_meta)
+        prepared = prepare(adjacency)
+        e33.warmup()
+        rows = []
+        cfg = read(CONFIG)
+        patience = int(cfg["rounding"]["stagnation_patience"])
+        min_attempts = int(cfg["rounding"]["min_attempts"])
+        budget_seconds = float(cfg["rounding"]["wall_budget_seconds"])
+        for method_index in np.roll(np.arange(len(METHODS)), -(start % len(METHODS))):
+            method_index = int(method_index)
+            method = METHODS[method_index]
+            km_rng, rng = rngs(name, start)
+            normal = -e33.unit(km_rng.standard_normal((2, vectors.shape[1]))[0])
+            initial_labels = (vectors @ normal > 0).astype(np.uint8)
+            initial_cut = e33.score(prepared[1], initial_labels)
+            result_path = destination / f"{method}.npz"
+            metadata_path = result_path.with_suffix(".json")
+            progress_path = result_path.with_suffix(".progress.npz")
+            key = {
+                "identity": run_identity,
+                "graph": name,
+                "start": start,
+                "method": method,
+                "factor_sha256": factor_meta["factor_sha256"],
+                "graph_sha256": factor_meta["graph"]["csr_file_sha256"],
+                "rank": factor_meta["rank"],
+                "storage": factor_meta["storage"],
+            }
+            if metadata_path.is_file():
+                saved = read(metadata_path)
+                if saved.get("key") != key or saved.get("sha256") != digest(result_path):
+                    raise ValueError(f"{name}/{start}/{method}: saved result identity mismatch")
+                with np.load(result_path, allow_pickle=False) as archive:
+                    data = {k: archive[k] for k in archive.files}
+                audit_trace(data, adjacency, initial_cut, patience, min_attempts, budget_seconds)
+            else:
+                check_space(folder)
+                # Compile the sweep kernel outside the measured trajectory.
+                warm_km, warm_rng = rngs(name, start)
+                warm_km.standard_normal((2, vectors.shape[1]))
+                trace_module.trace(
+                    adjacency, vectors, scales, normal, initial_labels, initial_cut,
+                    warm_km, warm_rng, method_index, prepared,
+                    certified=adjacency.nnz // 2, test_steps=1,
+                )
+                data = trace_module.trace(
+                    adjacency, vectors, scales, normal, initial_labels, initial_cut,
+                    km_rng, rng, method_index, prepared,
+                    certified=adjacency.nnz // 2,
+                    budget_ns=int(budget_seconds * 1e9),
+                    min_steps=min_attempts,
+                    patience=patience,
+                    progress=progress_path,
+                    key=key,
+                )
+                audit_trace(data, adjacency, initial_cut, patience, min_attempts, budget_seconds)
+                e38.write_npz(result_path, data)
+                write_json(metadata_path, {"key": key, "sha256": digest(result_path)})
+                progress_path.unlink(missing_ok=True)
+
+            cuts = data["cut"]
+            wall = data["wall_ns"]
+            cpu = data["cpu_ns"]
+            record_idx = data["record_idx"]
+            index_100s = max(0, min(len(cuts) - 1, int(np.searchsorted(
+                wall, int(budget_seconds * 1e9), side="right"
+            ) - 1)))
+            index_1000 = min(int(min_attempts), len(cuts) - 1)
+            compact_idx = np.unique(np.r_[0, min(1, len(cuts)-1), record_idx, len(cuts)-1])
+            compact_path = Path(output) / f"{name}-{start:02d}-{method}.npz"
+            compact_path.parent.mkdir(parents=True, exist_ok=True)
+            e38.write_npz(compact_path, dict(
+                cut=np.maximum.accumulate(cuts)[compact_idx],
+                attempt=compact_idx,
+                wall_ns=wall[compact_idx],
+                cpu_ns=cpu[compact_idx],
+            ))
+            row = {
+                "graph": name,
+                "arm": "recommended",
+                "start": start,
+                "method": method,
+                "n": int(adjacency.shape[0]),
+                "m": int(adjacency.nnz // 2),
+                "reference": (
+                    None if factor_meta["graph"]["spec"].get("reference") is None
+                    else int(factor_meta["graph"]["spec"]["reference"])
+                ),
+                "eva_rank": int(factor_meta["rank"]),
+                "storage": factor_meta["storage"],
+                "initial_cut": float(initial_cut),
+                "best_cut": float(np.max(cuts)),
+                "cut100s": float(np.maximum.accumulate(cuts)[index_100s]),
+                "cut1000": float(np.maximum.accumulate(cuts)[index_1000]),
+                "attempts": int(len(cuts) - 1),
+                "intervals": int(data["intervals"][1:].sum()),
+                "last_improvement": int(record_idx[-1]),
+                "wall_seconds": float(data["actual_wall_ns"]) / 1e9,
+                "cpu_seconds": float(data["actual_cpu_ns"]) / 1e9,
+                "reason": str(data["reason"]),
+                "path": compact_path.name,
+                "sha256": digest(compact_path),
+                "raw_path": result_path.relative_to(root).as_posix(),
+                "raw_sha256": digest(result_path),
+                "raw_metadata_sha256": digest(metadata_path),
+                "factor_sha256": factor_meta["factor_sha256"],
+            }
+            rows.append(row)
+            print(
+                name, start, method, row["attempts"], row["best_cut"],
+                row["reason"], flush=True,
+            )
+        return rows
+
+
+def search(name, root, output, lo, hi):
+    cfg = read(CONFIG)
+    if {"graph": name, "start": lo, "end": hi} not in cfg["shards"]:
+        raise ValueError("Requested rounding shard is not in the frozen protocol")
+    folder, factor_meta = verify_factor(root, name)
+    run_identity = identity()
+    spec = graph_spec(name)
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=True)
+    check_space(folder)
+
+    available = int(psutil.virtual_memory().available)
+    shared_factor = eva.factor_bytes(spec, factor_meta["storage"])
+    per_worker = (
+        256 * int(spec["n"])
+        + 160 * int(spec["m"])
+        + 1024 * 2**20
+    )
+    # The EVA memory policy reserves 20% of live available RAM. Rounding
+    # uses the same reserve and accounts for the shared memory-mapped factor.
+    worker_budget = int(0.80 * available) - shared_factor
+    if worker_budget < per_worker:
+        raise MemoryError(
+            f"{name}: not enough RAM for even one rounding worker; "
+            f"available={available/1e9:.2f} GB, shared factor={shared_factor/1e9:.2f} GB, "
+            f"worker estimate={per_worker/1e9:.2f} GB."
+        )
+    workers = min(
+        WORKERS_MAX,
+        hi - lo,
+        os.cpu_count() or 1,
+        max(1, worker_budget // per_worker),
+    )
+    print(
+        f"{name}: storage={factor_meta['storage']} rank={factor_meta['rank']} "
+        f"RAM-aware workers={workers}/{WORKERS_MAX}; available={available/1e9:.2f}GB",
+        flush=True,
+    )
+    rows = []
+    with ProcessPoolExecutor(max_workers=int(workers)) as pool:
+        tasks = [
+            pool.submit(start_job, (
+                name, start, root, output, run_identity, factor_meta
+            ))
+            for start in range(lo, hi)
+        ]
+        for task in as_completed(tasks):
+            rows.extend(task.result())
+    if len(rows) != (hi - lo) * len(METHODS):
+        raise AssertionError("Rounding shard produced incomplete method coverage")
+    write_json(output / "manifest.json", {
+        "identity": run_identity,
+        "graph": name,
+        "arm": "recommended",
+        "start": lo,
+        "end": hi,
+        "workers": int(workers),
+        "requested_workers": WORKERS_MAX,
+        "archive_root": str(Path(root).resolve()),
+        "factor": factor_meta,
+        "records": rows,
+    })
+
+
+def test():
+    from scipy import sparse
+
+    rng = np.random.default_rng(46)
+    dense = rng.normal(size=(17, 5))
+    dense /= np.linalg.norm(dense, axis=1)[:, None]
+    q = np.empty_like(dense, dtype=np.int16)
+    scales = np.empty(len(dense), dtype=np.float32)
+    for i in range(len(dense)):
+        q[i], scales[i] = eva.encode_vector(dense[i])
+    decoded = q.astype(np.float64) * scales.astype(np.float64)[:, None]
+    assert np.max(np.abs(np.linalg.norm(decoded, axis=1) - 1)) < 2e-6
+    normal = e33.unit(rng.standard_normal(5))
+    tangent_raw = rng.standard_normal(5)
+    tangent = e33.unit(tangent_raw - (tangent_raw @ normal) * normal)
+    angular_error = np.arccos(np.clip(np.sum(dense * decoded, axis=1), -1.0, 1.0))
+    assert float(angular_error.max()) < 1e-3
+    assert np.array_equal(q @ normal > 0, decoded @ normal > 0)
+
+    raw = np.triu(rng.integers(-3, 6, size=(17, 17)), 1)
+    graph = sparse.csr_matrix(raw + raw.T, dtype=np.float64)
+    prepared = prepare(graph)
+    e33.warmup()
+    for vectors, row_scales in ((dense, None), (q, scales)):
+        for method_index in (0, 1, 2, 3):
+            km_rng = np.random.default_rng(1)
+            method_rng = np.random.default_rng(2)
+            r = e33.unit(rng.standard_normal(5))
+            x = (vectors @ r > 0).astype(np.uint8)
+            cut = e33.score(prepared[1], x)
+            data = trace_module.trace(
+                graph, vectors, row_scales, r, x, cut,
+                km_rng, method_rng, method_index, prepared,
+                budget_ns=1, min_steps=4, patience=2, test_steps=4,
+            )
+            assert len(data["cut"]) >= 2
+            assert np.all(np.diff(np.maximum.accumulate(data["cut"])) >= -1e-8)
+    print("PASS Experiment047 float64/int16 projections, centroid decoding and four rounding kernels.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("stage", choices=("test", "round"))
+    parser.add_argument("--graph")
+    parser.add_argument("--archive", type=Path)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--lo", type=int, default=0)
+    parser.add_argument("--hi", type=int, default=48)
+    args = parser.parse_args()
+    if args.stage == "test":
+        test()
+    else:
+        if args.graph is None or args.archive is None or args.output is None:
+            parser.error("round requires --graph, --archive and --output")
+        if os.environ.get("RUNNER_NAME") != EXPECTED_RUNNER:
+            raise RuntimeError(f"Wrong runner: {os.environ.get('RUNNER_NAME')}")
+        if os.environ.get("COMPUTERNAME") != EXPECTED_COMPUTER:
+            raise RuntimeError(f"Wrong physical VM: {os.environ.get('COMPUTERNAME')}")
+        search(args.graph, args.archive, args.output, args.lo, args.hi)
