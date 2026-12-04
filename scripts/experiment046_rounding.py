@@ -350,7 +350,10 @@ def test():
     decoded = q.astype(np.float64) * scales.astype(np.float64)[:, None]
     assert np.max(np.abs(np.linalg.norm(decoded, axis=1) - 1)) < 2e-6
     normal = e33.unit(rng.standard_normal(5))
-    tangent = e33.unit(rng.standard_normal(5) - (rng.standard_normal(5) @ normal) * normal)
+    tangent_raw = rng.standard_normal(5)
+    tangent = e33.unit(tangent_raw - (tangent_raw @ normal) * normal)
+    angular_error = np.arccos(np.clip(np.sum(dense * decoded, axis=1), -1.0, 1.0))
+    assert float(angular_error.max()) < 1e-3
     assert np.array_equal(q @ normal > 0, decoded @ normal > 0)
 
     raw = np.triu(rng.integers(-3, 6, size=(17, 17)), 1)
