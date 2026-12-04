@@ -293,7 +293,9 @@ def search(name, root, output, lo, hi):
         + 160 * int(spec["m"])
         + 1024 * 2**20
     )
-    worker_budget = int(0.65 * available) - shared_factor
+    # The EVA memory policy reserves 20% of live available RAM. Rounding
+    # uses the same reserve and accounts for the shared memory-mapped factor.
+    worker_budget = int(0.80 * available) - shared_factor
     if worker_budget < per_worker:
         raise MemoryError(
             f"{name}: not enough RAM for even one rounding worker; "
