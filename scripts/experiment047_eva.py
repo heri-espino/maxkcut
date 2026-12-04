@@ -8,6 +8,7 @@ The five graphs already completed in Experiment043 are deliberately excluded.
 from __future__ import annotations
 
 import argparse
+import ctypes
 import gc
 import hashlib
 import json
@@ -105,14 +106,18 @@ def factor_bytes(spec, precision: str) -> int:
 
 
 def required_ram_bytes(spec, precision: str, cfg) -> int:
+    """Estimate resident RAM; the full recommended-rank factor is file-backed."""
     mem = cfg["memory"]
-    dense = factor_bytes(spec, precision)
-    return (
-        int(mem["factor_overhead_multiplier"] * dense)
-        + int(mem["per_vertex_overhead_bytes"]) * int(spec["n"])
+    mapped_cache = min(
+        factor_bytes(spec, precision),
+        int(mem["mapped_factor_working_set_bytes"]),
+    )
+    graph_workspace = (
+        int(mem["per_vertex_overhead_bytes"]) * int(spec["n"])
         + int(mem["per_edge_overhead_bytes"]) * int(spec["m"])
         + int(mem["fixed_ram_overhead_bytes"])
     )
+    return mapped_cache + graph_workspace
 
 
 def resource_plan(spec, available_ram: int, free_disk: int, cfg) -> dict:
@@ -131,7 +136,12 @@ def resource_plan(spec, available_ram: int, free_disk: int, cfg) -> dict:
         "rank_rule": cfg["rank_rule"],
         "storage": precision,
         "factor_bytes": factor_bytes(spec, precision),
+        "mapped_factor_working_set_budget_bytes": min(
+            factor_bytes(spec, precision),
+            int(cfg["memory"]["mapped_factor_working_set_bytes"]),
+        ),
         "estimated_ram_bytes": ram,
+        "memory_mode": "npy_memmap_with_blockwise_access",
         "available_ram_bytes": int(available_ram),
         "ram_budget_bytes": budget,
         "free_disk_bytes": int(free_disk),
@@ -141,17 +151,15 @@ def resource_plan(spec, available_ram: int, free_disk: int, cfg) -> dict:
 
 
 def required_disk_bytes(specs, current_spec, cfg, completed_names=()) -> int:
-    # Already completed factors are already reflected in free_disk. Reserve
-    # each future final factor plus two current-factor copies for the existing
-    # checkpoint and its atomic replacement temporary, plus graph/input headroom.
+    # The working factor is also the final factor. Checkpoint state is a small
+    # atomic JSON receipt, so no second full-size NPZ or replacement copy exists.
     completed = set(completed_names)
-    future = sum(
+    remaining = sum(
         factor_bytes(s, s["storage"])
         for s in specs
-        if s["name"] not in completed and s["name"] != current_spec["name"]
+        if s["name"] not in completed
     )
-    current = factor_bytes(current_spec, current_spec["storage"])
-    return int(future + 2 * current + int(cfg["memory"]["disk_reserve_bytes"]))
+    return int(remaining + int(cfg["memory"]["disk_reserve_bytes"]))
 
 
 def copy_verified_graph_from(source: Path, destination: Path, spec):
