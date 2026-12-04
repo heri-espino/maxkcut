@@ -57,6 +57,7 @@ def source_identity():
         Path("scripts/experiment045_eva.py"),
         Path("scripts/experiment042_snap.py"),
         Path("scripts/experiment042_eva.py"),
+        Path("scripts/experiment045_vm.ps1"),
         Path("src/maxkcut/eva.py"),
     ]
     missing = [str(p) for p in files if not p.is_file()]
