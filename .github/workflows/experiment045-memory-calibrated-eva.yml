@@ -1,0 +1,101 @@
+name: Experiment045 - memory-calibrated EVA rank
+
+on:
+  push:
+    branches: [experiment045-memory-calibrated-eva]
+    paths: ['.github/workflows/experiment045-memory-calibrated-eva.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: experiment045-memory-calibrated-eva
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/experiment045-memory-calibrated-eva'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install isolated validation dependencies
+        run: python -m pip install 'numpy>=1.26,<3' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl psutil 'h5py>=3.12,<4'
+      - name: Test memory planner, MATLAB loaders and EVA checkpoint
+        run: python -u scripts/experiment045_eva.py test
+      - name: Compile experiment sources
+        run: python -m py_compile scripts/experiment045_eva.py scripts/experiment042_snap.py scripts/experiment042_eva.py
+
+  factor:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 350
+    steps:
+      - name: Guard exact runner identity and inactive research processes
+        shell: powershell
+        run: |
+          if ($env:RUNNER_NAME -ne 'action-runner-maxkut') { throw "Wrong runner: $env:RUNNER_NAME" }
+          $active = Get-CimInstance Win32_Process | Where-Object {
+            ($_.Name -eq 'python.exe' -or $_.Name -eq 'pythonw.exe') -and
+            $_.CommandLine -match 'maxkcut|experiment0[2345]'
+          }
+          if ($active) {
+            $active | Format-List ProcessId,Name,CommandLine
+            throw 'Another MaxKCut research process is active on this runner.'
+          }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: true
+          sparse-checkout: |
+            src
+            scripts
+            configs
+      - name: Resolve the existing Conda environment and verify hardware
+        shell: powershell
+        run: |
+          . ./scripts/experiment045_vm.ps1
+          Write-Host 'No Conda packages were installed or upgraded.'
+      - name: Compute five sequential memory-calibrated EVA factors
+        id: factor
+        continue-on-error: true
+        shell: powershell
+        run: |
+          $summary = Join-Path (Get-Location).Path "results/snap/experiment045-memory-calibrated-eva/run-$env:GITHUB_RUN_ID"
+          & $python -u scripts/experiment045_eva.py run --archive $archive --summary $summary
+          if ($LASTEXITCODE -ne 0) { throw 'Experiment045 ended with incomplete factor coverage; compact diagnostics will still be published.' }
+      - name: Publish compact factor manifests and sweep diagnostics
+        if: always()
+        shell: powershell
+        run: |
+          $target = "results/snap/experiment045-memory-calibrated-eva/run-$env:GITHUB_RUN_ID"
+          if (Test-Path $target) {
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- $target
+            git diff --cached --quiet
+            if ($LASTEXITCODE -ne 0) {
+              git commit -m "Archive Experiment045 memory-calibrated EVA factor manifests"
+              git push origin HEAD:experiment045-memory-calibrated-eva
+            }
+          } else {
+            Write-Host 'No compact summary directory was produced; no files to publish.'
+          }
+          if ('${{ steps.factor.outcome }}' -ne 'success') {
+            throw 'EVA factorization did not complete for all five graphs; inspect the partial run summary.'
+          }
