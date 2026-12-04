@@ -1,0 +1,85 @@
+{
+  "protocol": "experiment045-snap-memory-calibrated-eva-v1",
+  "source_protocols": [
+    "Experiment042 sequential blocked Numba EVA implementation",
+    "Experiment043 graph metadata and MATLAB v5/v7.3 sparse loading"
+  ],
+  "graphs": [
+    {
+      "name": "amazon",
+      "group": "SNAP",
+      "matrix": "com-Amazon",
+      "n": 334863,
+      "m": 925872,
+      "reference": 685346,
+      "source": "https://sparse.tamu.edu/SNAP/com-Amazon",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/SNAP/com-Amazon.mat"
+    },
+    {
+      "name": "dblp",
+      "group": "SNAP",
+      "matrix": "com-DBLP",
+      "n": 317080,
+      "m": 1049866,
+      "reference": 683222,
+      "source": "https://sparse.tamu.edu/SNAP/com-DBLP",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/SNAP/com-DBLP.mat"
+    },
+    {
+      "name": "delaunay_n21",
+      "group": "DIMACS10",
+      "matrix": "delaunay_n21",
+      "n": 2097152,
+      "m": 6291408,
+      "reference": 4097266,
+      "source": "https://sparse.tamu.edu/DIMACS10/delaunay_n21",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/delaunay_n21.mat"
+    },
+    {
+      "name": "rgg_n_2_21",
+      "group": "DIMACS10",
+      "matrix": "rgg_n_2_21_s0",
+      "n": 2097152,
+      "m": 14487995,
+      "reference": 8862440,
+      "source": "https://sparse.tamu.edu/DIMACS10/rgg_n_2_21_s0",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/DIMACS10/rgg_n_2_21_s0.mat"
+    },
+    {
+      "name": "youtube",
+      "group": "SNAP",
+      "matrix": "com-Youtube",
+      "n": 1134890,
+      "m": 2987624,
+      "reference": 2498206,
+      "source": "https://sparse.tamu.edu/SNAP/com-Youtube",
+      "download": "https://suitesparse-collection-website.herokuapp.com/mat/SNAP/com-Youtube.mat"
+    }
+  ],
+  "eva": {
+    "seed": 2026,
+    "tolerance": 0.001,
+    "max_sweeps": 10000,
+    "time_target_seconds": 1200,
+    "checkpoint_every": 5,
+    "dtype": "float64",
+    "solver": "experiment042_eva.solve_eva_numba",
+    "threads": 1
+  },
+  "memory": {
+    "max_process_rss_bytes": 40000000000,
+    "available_ram_fraction": 0.8,
+    "min_available_ram_bytes": 8589934592,
+    "factor_overhead_multiplier": 1.15,
+    "per_vertex_overhead_bytes": 256,
+    "per_edge_overhead_bytes": 160,
+    "fixed_ram_overhead_bytes": 2147483648,
+    "disk_reserve_bytes": 21474836480,
+    "checkpoint_temporary_factor_multiplier": 1.0
+  },
+  "rank_selection": {
+    "rule": "maximum_common_integer_rank_feasible_for_all_five_graphs_under_ram_and_disk_budgets",
+    "no_silent_rank_reduction": true,
+    "freeze_rank_selection_for_resume": true
+  }
+}
