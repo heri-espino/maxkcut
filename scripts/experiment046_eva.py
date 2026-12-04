@@ -525,6 +525,9 @@ def verify_factor(folder: Path, spec, identity):
     solver_identity = meta.get("solver_identity", {})
     if solver_identity.get("source_identity") != identity:
         raise RuntimeError(f"{spec['name']}: solver source identity mismatch")
+    eva_identity = meta.get("eva", {}).get("identity", {})
+    if eva_identity.get("experiment_source_identity") != identity:
+        raise RuntimeError(f"{spec['name']}: checkpoint source identity mismatch")
     graph_meta = read_json(folder / "graph.json")
     if graph_meta != meta.get("graph"):
         raise RuntimeError(f"{spec['name']}: graph metadata mismatch")
@@ -754,6 +757,12 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
         "solver_identity": expected_solver,
     }
     write_json(meta_path, factor_meta)
+    # Release the in-memory factor before the independent memory-mapped audit.
+    if precision == "float64":
+        del vectors
+    else:
+        del q, scales
+    gc.collect()
     # Re-open through memory maps and independently re-check provenance and norms.
     verify_factor(folder, spec, identity)
     for source, target in (
