@@ -54,6 +54,7 @@ def sha256_file(path: Path) -> str:
 def source_identity():
     files = [
         CONFIG,
+        Path("environment-eva045.yml"),
         Path("scripts/experiment045_eva.py"),
         Path("scripts/experiment042_snap.py"),
         Path("scripts/experiment042_eva.py"),
@@ -64,6 +65,7 @@ def source_identity():
         raise FileNotFoundError(f"Missing source files for experiment identity: {missing}")
     import scipy
     import numba
+    import h5py
 
     return {
         "protocol": read_json(CONFIG)["protocol"],
@@ -72,6 +74,8 @@ def source_identity():
         "numpy": np.__version__,
         "scipy": scipy.__version__,
         "numba": numba.__version__,
+        "h5py": h5py.__version__,
+        "psutil": psutil.__version__,
         "machine": platform.node(),
         "runner_name": os.environ.get("RUNNER_NAME"),
     }
