@@ -1,5 +1,5 @@
 {
-  "protocol": "experiment047-remaining-ten-recommended-rank-row-scaled-int16-eva-and-rounding-v2",
+  "protocol": "experiment047-remaining-ten-recommended-rank-40gb-outofcore-v1",
   "graphs": [
     {
       "name": "adaptive",
@@ -125,13 +125,15 @@
     "dtype_quantized": "int16",
     "quantization_max": 32767,
     "accumulation": "float64",
-    "solver_threads": 1
+    "solver_threads": 1,
+    "sweep_block_rows": 32768
   },
   "memory": {
-    "max_process_rss_bytes": 80000000000,
+    "max_process_rss_bytes": 40000000000,
+    "rss_trim_target_bytes": 32000000000,
     "available_ram_fraction": 0.8,
     "min_available_ram_bytes": 8589934592,
-    "factor_overhead_multiplier": 1.15,
+    "mapped_factor_working_set_bytes": 24000000000,
     "per_vertex_overhead_bytes": 256,
     "per_edge_overhead_bytes": 160,
     "fixed_ram_overhead_bytes": 2147483648,
