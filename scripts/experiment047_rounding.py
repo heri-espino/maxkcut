@@ -170,6 +170,7 @@ def start_job(args):
         adjacency = sparse.load_npz(folder / "graph.npz")
         vectors, scales = load_factor_arrays(folder, factor_meta)
         prepared = prepare(adjacency)
+        memory_guard()
         e33.warmup()
         rows = []
         cfg = read(CONFIG)
@@ -212,6 +213,7 @@ def start_job(args):
                     adjacency, vectors, scales, normal, initial_labels, initial_cut,
                     warm_km, warm_rng, method_index, prepared,
                     certified=adjacency.nnz // 2, test_steps=1,
+                    memory_guard=memory_guard,
                 )
                 data = trace_module.trace(
                     adjacency, vectors, scales, normal, initial_labels, initial_cut,
@@ -222,6 +224,7 @@ def start_job(args):
                     patience=patience,
                     progress=progress_path,
                     key=key,
+                    memory_guard=memory_guard,
                 )
                 audit_trace(data, adjacency, initial_cut, patience, min_attempts, budget_seconds)
                 e38.write_npz(result_path, data)
