@@ -92,10 +92,10 @@ def factor_folder(root, name):
     return Path(root) / name
 
 
-def verify_factor(root, name):
+def verify_factor(root, name, memory_guard=None):
     spec = graph_spec(name)
     folder = factor_folder(root, name)
-    meta = eva.verify_factor(folder, spec, eva.source_identity())
+    meta = eva.verify_factor(folder, spec, eva.source_identity(), memory_guard=memory_guard)
     if meta["graph"]["spec"] != spec:
         raise ValueError(f"{name}: factor graph specification mismatch")
     if digest(folder / "source.mat") != meta["graph"]["source_sha256"]:
@@ -158,6 +158,11 @@ def load_factor_arrays(folder, meta):
 
 def start_job(args):
     name, start, root, output, run_identity, factor_meta = args
+    cfg = read(CONFIG)
+    eva.configure_process_working_set_limit(int(cfg["memory"]["rss_trim_target_bytes"]))
+    process = psutil.Process(os.getpid())
+    def memory_guard():
+        return eva.check_process_memory(process, cfg)
     folder = factor_folder(root, name)
     destination = folder / "starts" / f"{start:02d}"
     destination.mkdir(parents=True, exist_ok=True)
@@ -176,7 +181,7 @@ def start_job(args):
             method = METHODS[method_index]
             km_rng, rng = rngs(name, start)
             normal = -e33.unit(km_rng.standard_normal((2, vectors.shape[1]))[0])
-            initial_labels = (vectors @ normal > 0).astype(np.uint8)
+            initial_labels = (trace_module.project_rows(vectors, normal, memory_guard=memory_guard) > 0).astype(np.uint8)
             initial_cut = e33.score(prepared[1], initial_labels)
             result_path = destination / f"{method}.npz"
             metadata_path = result_path.with_suffix(".json")
@@ -282,7 +287,11 @@ def search(name, root, output, lo, hi):
     cfg = read(CONFIG)
     if {"graph": name, "start": lo, "end": hi} not in cfg["shards"]:
         raise ValueError("Requested rounding shard is not in the frozen protocol")
-    folder, factor_meta = verify_factor(root, name)
+    cfg = read(CONFIG)
+    eva.configure_process_working_set_limit(int(cfg["memory"]["rss_trim_target_bytes"]))
+    parent_process = psutil.Process(os.getpid())
+    memory_guard = lambda: eva.check_process_memory(parent_process, cfg)
+    folder, factor_meta = verify_factor(root, name, memory_guard=memory_guard)
     run_identity = identity()
     spec = graph_spec(name)
     output = Path(output)
@@ -291,18 +300,26 @@ def search(name, root, output, lo, hi):
 
     available = int(psutil.virtual_memory().available)
     shared_factor = eva.factor_bytes(spec, factor_meta["storage"])
+    shared_cache = min(
+        shared_factor,
+        int(cfg["memory"]["mapped_factor_working_set_bytes"]),
+    )
     per_worker = (
         256 * int(spec["n"])
         + 160 * int(spec["m"])
         + 1024 * 2**20
     )
-    # The EVA memory policy reserves 20% of live available RAM. Rounding
-    # uses the same reserve and accounts for the shared memory-mapped factor.
-    worker_budget = int(0.80 * available) - shared_factor
+    ram_budget = min(
+        int(cfg["memory"]["max_process_rss_bytes"]),
+        int(float(cfg["memory"]["available_ram_fraction"]) * available),
+    )
+    # The mapped factor's resident cache is shared by workers. Count it once;
+    # then budget each worker's graph/projection arrays separately.
+    worker_budget = ram_budget - shared_cache
     if worker_budget < per_worker:
         raise MemoryError(
-            f"{name}: not enough RAM for even one rounding worker; "
-            f"available={available/1e9:.2f} GB, shared factor={shared_factor/1e9:.2f} GB, "
+            f"{name}: not enough RAM for one out-of-core rounding worker; "
+            f"available={available/1e9:.2f} GB, mapped factor cache={shared_cache/1e9:.2f} GB, "
             f"worker estimate={per_worker/1e9:.2f} GB."
         )
     workers = min(
@@ -313,7 +330,8 @@ def search(name, root, output, lo, hi):
     )
     print(
         f"{name}: storage={factor_meta['storage']} rank={factor_meta['rank']} "
-        f"RAM-aware workers={workers}/{WORKERS_MAX}; available={available/1e9:.2f}GB",
+        f"RAM-aware workers={workers}/{WORKERS_MAX}; mapped-cache={shared_cache/1e9:.2f}GB; "
+        f"available={available/1e9:.2f}GB",
         flush=True,
     )
     rows = []
