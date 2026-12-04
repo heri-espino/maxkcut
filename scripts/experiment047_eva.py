@@ -301,7 +301,7 @@ def check_process_memory(process, cfg, stats=None):
 def flush_memmap(path: Path, array):
     if hasattr(array, "flush"):
         array.flush()
-    with Path(path).open("rb") as stream:
+    with Path(path).open("rb+") as stream:
         os.fsync(stream.fileno())
 
 
@@ -549,6 +549,7 @@ def solve_eva_int16(
 
     completed = 0
     state = None
+    q = scales = None
     if checkpoint.is_file():
         q, scales, state = load_q16_checkpoint(checkpoint, identity, n, p)
         if q is not None:
