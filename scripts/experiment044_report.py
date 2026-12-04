@@ -43,7 +43,7 @@ def load(root):
 def main(root,out):
     out.mkdir(parents=True,exist_ok=True);data,manifests,complete=load(root)
     names=[g["name"] for g in read(CONFIG)["graphs"]];all_arms=[(g,a) for g in names for a in ARMS]
-    (out/"coverage.json").write_text(json.dumps(dict(complete=complete,missing=[x for x in all_arms if x not in complete],completed_trajectories=len(data),expected_trajectories=2880),indent=2),encoding="utf8")
+    (out/"coverage.json").write_text(json.dumps(dict(complete=complete,missing=[x for x in all_arms if x not in complete],completed_trajectories=len(data),expected_trajectories=1920),indent=2),encoding="utf8")
     (out/"vm_manifest.json").write_text(json.dumps(manifests,indent=2),encoding="utf8")
     write(out/"per_start.csv",[r for r,d in data.values()])
     if not complete:return
@@ -73,7 +73,7 @@ def main(root,out):
                     available=[a for a in ARMS if (g,a) in complete]
                     if not available:continue
                     fig,axs=plt.subplots(2,2,figsize=(11.7,8.3),layout="constrained")
-                    fig.suptitle(f"{g} | {stat} | {len(available)}/3 rank arms; 48 starts per arm")
+                    fig.suptitle(f"{g} | {stat} | {len(available)}/2 rank arms; 48 starts per arm")
                     for k,ax,title in zip(METHODS,axs.flat,NAMES):
                         for a in available:
                             ref=data[g,a,k,0][0]["reference"]

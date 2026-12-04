@@ -1,4 +1,4 @@
-"""Experiment044: matched rounding comparison across three frozen EVA rank arms."""
+"""Experiment044: matched rounding comparison across two frozen EVA rank arms."""
 from __future__ import annotations
 import argparse,json,os,platform,shutil
 from pathlib import Path
@@ -8,7 +8,6 @@ import psutil
 from scipy import sparse
 from threadpoolctl import threadpool_limits
 import experiment041_snap as e41
-import experiment042_snap as e42
 import experiment043_snap as e43
 import experiment033_raw_hyperplane_sweep as e33
 import experiment038_patience300 as e38
@@ -17,34 +16,30 @@ from experiment044_trace import trace
 from experiment043_snap import read,digest,check_space,independent_score,rngs,recommended_rank
 METHODS=e43.METHODS
 CONFIG=Path("configs/experiment044-rank-comparison.json")
-ARMS=("rank25","rank1000","recommended")
+ARMS=("rank25","recommended")
 WORKERS=24
 
 def identity():
-    return dict(protocol="five-graphs-rank-comparison-v1",sources={str(p):e33.source_sha(p) for p in
+    return dict(protocol="five-graphs-rank-comparison-v2",sources={str(p):e33.source_sha(p) for p in
         (CONFIG,Path("scripts/experiment044_rank_comparison.py"),Path("scripts/experiment044_trace.py"))},
-        inherited=e43.identity(),fixed25=e41.identity(),fixed1000=e42.identity())
+        inherited=e43.identity(),fixed25=e41.identity())
 
 def expected_rank(name,arm):
     n=e43.graph_spec(name)["n"]
-    return {"rank25":25,"rank1000":1000,"recommended":recommended_rank(n)}[arm]
+    return {"rank25":25,"recommended":recommended_rank(n)}[arm]
 
-def factor_folder(root,name,arm,create=False):
+def factor_folder(root,name,arm):
     archives=root.parent.parent
     if arm=="rank25":folder=archives/"experiment041"/"snap-rounding-v1"/name;module=e41
     elif arm=="recommended":folder=archives/"experiment043"/"snap-recommended-rank-v1"/name;module=e43
-    else:
-        module=e42
-        old=archives/"experiment042"/"snap-rank1000-v1"/name
-        folder=old if (old/"factor.json").is_file() else root.parent/"rank1000-factors"/name
-        if create and not (folder/"factor.json").is_file():e42.factor(name,folder.parent)
+    else:raise ValueError("Only existing rank25 and recommended factors are allowed")
     meta=read(folder/"factor.json");saved=meta["identity"];current=module.identity()
     assert (module.factor_identity_compatible(saved,current,name) if arm=="rank25" else saved==current)
     assert meta["rank"]==expected_rank(name,arm) and meta["graph"]["spec"]==e43.graph_spec(name)
     return folder,meta
 
-def verify_factor(root,name,arm,create=False):
-    folder,meta=factor_folder(root,name,arm,create)
+def verify_factor(root,name,arm):
+    folder,meta=factor_folder(root,name,arm)
     assert read(folder/"graph.json")==meta["graph"]
     assert digest(folder/"graph.npz")==meta["graph"]["csr_file_sha256"]
     assert digest(folder/"source.mat")==meta["graph"]["source_sha256"]
@@ -56,7 +51,7 @@ def verify_factor(root,name,arm,create=False):
     return folder,meta
 
 def prepare_factor(root,name,arm):
-    folder,meta=verify_factor(root,name,arm,True)
+    folder,meta=verify_factor(root,name,arm)
     dest=root/arm/name;dest.mkdir(parents=True,exist_ok=True)
     e38.write_json(dest/"factor_verified.json",dict(folder=str(folder.resolve()),factor=meta))
     print("Verified factor",name,arm,meta["rank"],meta["factor_sha256"],flush=True)

@@ -8,7 +8,7 @@ permissions:
   contents: write
 concurrency:
   group: experiment044-rank-comparison
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   validate:
     if: github.ref == 'refs/heads/experiment044-rank-comparison'
@@ -69,7 +69,7 @@ jobs:
       max-parallel: 1
       matrix:
         graph: ["amazon","dblp","delaunay_n21","rgg_n_2_21","youtube"]
-        arm: ["rank25","rank1000","recommended"]
+        arm: ["rank25","recommended"]
     steps:
       - name: Confirm named VM and inactive research checkout
         shell: powershell
@@ -86,12 +86,12 @@ jobs:
             src
             scripts
             configs
-      - name: Resolve Conda, download and verify graph, freeze EVA factor
+      - name: Verify existing read-only EVA factor and graph
         shell: powershell
         run: |
           . ./scripts/experiment044_vm.ps1
           & $python -u scripts/experiment044_rank_comparison.py factor --graph '${{ matrix.graph }}' --arm '${{ matrix.arm }}' --archive $archive
-          if ($LASTEXITCODE -ne 0) { throw 'EVA stage failed; checkpoints retained' }
+          if ($LASTEXITCODE -ne 0) { throw 'Existing factor verification failed; no new EVA solve permitted' }
   search:
     needs: factor
     runs-on: [self-hosted, Windows, X64]
@@ -103,24 +103,14 @@ jobs:
         include:
           - {graph: amazon, arm: rank25, start: 0, end: 24}
           - {graph: amazon, arm: rank25, start: 24, end: 48}
-          - {graph: amazon, arm: rank1000, start: 0, end: 24}
-          - {graph: amazon, arm: rank1000, start: 24, end: 48}
           - {graph: amazon, arm: recommended, start: 0, end: 24}
           - {graph: amazon, arm: recommended, start: 24, end: 48}
           - {graph: dblp, arm: rank25, start: 0, end: 24}
           - {graph: dblp, arm: rank25, start: 24, end: 48}
-          - {graph: dblp, arm: rank1000, start: 0, end: 24}
-          - {graph: dblp, arm: rank1000, start: 24, end: 48}
           - {graph: dblp, arm: recommended, start: 0, end: 24}
           - {graph: dblp, arm: recommended, start: 24, end: 48}
           - {graph: delaunay_n21, arm: rank25, start: 0, end: 24}
           - {graph: delaunay_n21, arm: rank25, start: 24, end: 48}
-          - {graph: delaunay_n21, arm: rank1000, start: 0, end: 8}
-          - {graph: delaunay_n21, arm: rank1000, start: 8, end: 16}
-          - {graph: delaunay_n21, arm: rank1000, start: 16, end: 24}
-          - {graph: delaunay_n21, arm: rank1000, start: 24, end: 32}
-          - {graph: delaunay_n21, arm: rank1000, start: 32, end: 40}
-          - {graph: delaunay_n21, arm: rank1000, start: 40, end: 48}
           - {graph: delaunay_n21, arm: recommended, start: 0, end: 4}
           - {graph: delaunay_n21, arm: recommended, start: 4, end: 8}
           - {graph: delaunay_n21, arm: recommended, start: 8, end: 12}
@@ -135,12 +125,6 @@ jobs:
           - {graph: delaunay_n21, arm: recommended, start: 44, end: 48}
           - {graph: rgg_n_2_21, arm: rank25, start: 0, end: 24}
           - {graph: rgg_n_2_21, arm: rank25, start: 24, end: 48}
-          - {graph: rgg_n_2_21, arm: rank1000, start: 0, end: 8}
-          - {graph: rgg_n_2_21, arm: rank1000, start: 8, end: 16}
-          - {graph: rgg_n_2_21, arm: rank1000, start: 16, end: 24}
-          - {graph: rgg_n_2_21, arm: rank1000, start: 24, end: 32}
-          - {graph: rgg_n_2_21, arm: rank1000, start: 32, end: 40}
-          - {graph: rgg_n_2_21, arm: rank1000, start: 40, end: 48}
           - {graph: rgg_n_2_21, arm: recommended, start: 0, end: 4}
           - {graph: rgg_n_2_21, arm: recommended, start: 4, end: 8}
           - {graph: rgg_n_2_21, arm: recommended, start: 8, end: 12}
@@ -155,12 +139,6 @@ jobs:
           - {graph: rgg_n_2_21, arm: recommended, start: 44, end: 48}
           - {graph: youtube, arm: rank25, start: 0, end: 24}
           - {graph: youtube, arm: rank25, start: 24, end: 48}
-          - {graph: youtube, arm: rank1000, start: 0, end: 8}
-          - {graph: youtube, arm: rank1000, start: 8, end: 16}
-          - {graph: youtube, arm: rank1000, start: 16, end: 24}
-          - {graph: youtube, arm: rank1000, start: 24, end: 32}
-          - {graph: youtube, arm: rank1000, start: 32, end: 40}
-          - {graph: youtube, arm: rank1000, start: 40, end: 48}
           - {graph: youtube, arm: recommended, start: 0, end: 8}
           - {graph: youtube, arm: recommended, start: 8, end: 16}
           - {graph: youtube, arm: recommended, start: 16, end: 24}
