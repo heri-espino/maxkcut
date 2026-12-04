@@ -480,7 +480,7 @@ def write_q16_checkpoint(path: Path, q, scales, state, rng, in_progress=False):
     write_json(path, payload)
 
 
-def load_q16_checkpoint(path: Path, expected_identity, n: int, p: int):
+def load_q16_checkpoint(path: Path, expected_identity, n: int, p: int, memory_guard=None):
     state = read_json(path)
     if state.get("identity") != expected_identity:
         raise ValueError("Quantized EVA checkpoint identity mismatch")
@@ -496,7 +496,7 @@ def load_q16_checkpoint(path: Path, expected_identity, n: int, p: int):
         raise ValueError("Quantized EVA memmap shape/dtype mismatch")
     if scales.shape != (n,) or scales.dtype != np.float32:
         raise ValueError("Quantized EVA scale memmap shape/dtype mismatch")
-    validate_quantized_rows(q, scales)
+    validate_quantized_rows(q, scales, memory_guard=memory_guard)
     return q, scales, state
 
 
@@ -551,7 +551,7 @@ def solve_eva_int16(
     state = None
     q = scales = None
     if checkpoint.is_file():
-        q, scales, state = load_q16_checkpoint(checkpoint, identity, n, p)
+        q, scales, state = load_q16_checkpoint(checkpoint, identity, n, p, memory_guard)
         if q is not None:
             rng.bit_generator.state = state["rng_state"]
             completed = int(state["sweeps"])
@@ -661,7 +661,7 @@ def solve_eva_int16(
             break
     return q, scales, state
 
-def verify_factor(folder: Path, spec, identity):
+def verify_factor(folder: Path, spec, identity, memory_guard=None):
     meta_path = folder / "factor.json"
     meta = read_json(meta_path)
     rank = recommended_rank(spec["n"])
@@ -707,7 +707,7 @@ def verify_factor(folder: Path, spec, identity):
             raise RuntimeError(f"{spec['name']}: int16 factor shape/dtype mismatch")
         if scales.shape != (spec["n"],) or scales.dtype != np.float32:
             raise RuntimeError(f"{spec['name']}: scale shape/dtype mismatch")
-        max_error = validate_quantized_rows(q, scales)
+        max_error = validate_quantized_rows(q, scales, memory_guard=memory_guard)
         factor_sha = pair_sha256(qpath, spath)
         if factor_sha != meta["factor_sha256"]:
             raise RuntimeError(f"{spec['name']}: composite factor SHA mismatch")
@@ -766,17 +766,16 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
         "tolerance": float(cfg["eva"]["tolerance"]),
     }
     process = psutil.Process(os.getpid())
-    peak_rss = 0
-    minimum_available = available
+    memory_stats = {"peak_rss": 0, "minimum_available": available}
     samples = 0
     log_path = folder / "eva-sweeps.jsonl"
 
+    def memory_guard():
+        return check_process_memory(process, cfg, memory_stats)
+
     def on_sweep(state):
-        nonlocal peak_rss, minimum_available, samples
-        rss = int(process.memory_info().rss)
-        avail = int(psutil.virtual_memory().available)
-        peak_rss = max(peak_rss, rss)
-        minimum_available = min(minimum_available, avail)
+        nonlocal samples
+        rss, avail = memory_guard()
         samples += 1
         record = {
             **state,
@@ -785,13 +784,10 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
             "sample_unix": time.time(),
             "storage": precision,
             "rank": rank,
+            "memory_mode": "npy_memmap_with_blockwise_access",
         }
         with log_path.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(record, sort_keys=True) + "\n")
-        if rss > int(cfg["memory"]["max_process_rss_bytes"]):
-            raise MemoryError(f"{name}: process RSS exceeded the hard 40 GB limit")
-        if avail < int(cfg["memory"]["min_available_ram_bytes"]):
-            raise MemoryError(f"{name}: system available RAM fell below protected reserve")
         if int(state["sweeps"]) % int(cfg["eva"]["checkpoint_every"]) == 0:
             print(
                 f"{name}: rank={rank} storage={precision} sweep={state['sweeps']} "
@@ -843,7 +839,7 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
                     float(np.max(np.abs(np.linalg.norm(vectors[lo:lo+8192], axis=1)-1.0))),
                 )
         else:
-            checkpoint = folder / "eva-q16.npz"
+            checkpoint = folder / "eva-q16-state.json"
             q, scales, state = solve_eva_int16(
                 adjacency,
                 rank=rank,
@@ -855,20 +851,27 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
                 on_sweep=on_sweep,
                 time_target_seconds=float(cfg["eva"]["time_target_seconds"]),
                 block_rows=int(cfg["eva"]["block_rows"]),
+                sweep_block_rows=int(cfg["eva"]["sweep_block_rows"]),
                 source_identity=identity,
+                memory_guard=memory_guard,
             )
             sweep_kernel, objective_kernel = _compiled_int16_kernels()
-            kernel_value = float(objective_kernel(adjacency.indptr, adjacency.indices, adjacency.data, q, scales))
-            exact = independent_quantized_objective(adjacency, q, scales)
+            kernel_value = chunked_quantized_objective(
+                objective_kernel, adjacency, q, scales,
+                int(cfg["eva"]["sweep_block_rows"]), memory_guard,
+            )
+            exact = independent_quantized_objective(
+                adjacency, q, scales, memory_guard=memory_guard
+            )
             if not np.isclose(kernel_value, exact, rtol=1e-8, atol=2e-5):
                 raise ArithmeticError(f"{name}: independent int16 objective implementations disagree")
             if not np.isclose(exact, float(state["objective"]), rtol=1e-8, atol=2e-5):
                 raise ArithmeticError(f"{name}: int16 objective audit failed")
-            unit_error = validate_quantized_rows(q, scales)
+            unit_error = validate_quantized_rows(q, scales, memory_guard=memory_guard)
             qpath = folder / "factor_q16.npy"
             spath = folder / "factor_scale.npy"
-            save_npy_atomic(qpath, q)
-            save_npy_atomic(spath, scales)
+            flush_memmap(qpath, q)
+            flush_memmap(spath, scales)
             factor_file_sha = {
                 "vectors": sha256_file(qpath),
                 "scales": sha256_file(spath),
@@ -876,7 +879,7 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
             factor_sha = pair_sha256(qpath, spath)
             factor_files = {"vectors": qpath.name, "scales": spath.name}
 
-    state_clean = {k: v for k, v in state.items() if k != "rng_state"}
+    state_clean = {k: v for k, v in state.items() if k not in ("rng_state", "in_progress")}
     factor_meta = {
         "identity": identity,
         "graph": graph_meta,
@@ -891,8 +894,12 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
         "exact_objective_audit": exact,
         "max_unit_norm_error": unit_error,
         "estimated_required_ram_bytes": plan["estimated_ram_bytes"],
-        "peak_process_rss_bytes": max(peak_rss, int(process.memory_info().rss)),
-        "minimum_available_ram_bytes": min(minimum_available, int(psutil.virtual_memory().available)),
+        "factor_storage_bytes": factor_bytes(spec, precision),
+        "memory_mode": "npy_memmap_with_blockwise_access",
+        "process_rss_limit_bytes": int(cfg["memory"]["max_process_rss_bytes"]),
+        "mapped_factor_working_set_budget_bytes": int(cfg["memory"]["mapped_factor_working_set_bytes"]),
+        "peak_process_rss_bytes": max(memory_stats["peak_rss"], int(process.memory_info().rss)),
+        "minimum_available_ram_bytes": min(memory_stats["minimum_available"], int(psutil.virtual_memory().available)),
         "memory_samples": samples,
         "stop_reason": (
             "converged" if state["converged"]
@@ -909,7 +916,7 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
         del q, scales
     gc.collect()
     # Re-open through memory maps and independently re-check provenance and norms.
-    verify_factor(folder, spec, identity)
+    verify_factor(folder, spec, identity, memory_guard=memory_guard)
     for source, target in (
         (meta_path, summary / name / "factor.json"),
         (folder / "graph.json", summary / name / "graph.json"),
@@ -940,6 +947,7 @@ def run_all(archive: Path, summary: Path):
     archive.mkdir(parents=True, exist_ok=True)
     summary.mkdir(parents=True, exist_ok=True)
     identity = source_identity()
+    configure_process_working_set_limit(int(cfg["memory"]["rss_trim_target_bytes"]))
     available = int(psutil.virtual_memory().available)
     free_disk = int(shutil.disk_usage(archive).free)
     if available < int(cfg["memory"]["min_available_ram_bytes"]):
