@@ -1034,6 +1034,7 @@ def run_all(archive: Path, summary: Path):
 
 def test():
     cfg = read_json(CONFIG)
+    configure_process_working_set_limit(int(cfg["memory"]["rss_trim_target_bytes"]))
     specs = cfg["graphs"]
     expected = {
         "adaptive": (3693, "row_scaled_int16"),
@@ -1054,9 +1055,8 @@ def test():
     assert len(specs) == 10
     for spec in specs:
         assert (recommended_rank(spec["n"]), spec["storage"]) == expected[spec["name"]]
-    # The largest graph requires 75.43 GB estimated RAM. The 80 GB RSS
-    # ceiling plus 80% live-available-RAM policy therefore needs at least
-    # 94.3 GB currently available before any EVA factor is started.
+    # Full recommended ranks are feasible under the 40 GB RSS cap because
+    # the int16 factor is file-backed and accessed in bounded blocks.
     available = 47_000_000_000
     for spec in specs:
         plan = resource_plan(spec, available, 700_000_000_000, cfg)
