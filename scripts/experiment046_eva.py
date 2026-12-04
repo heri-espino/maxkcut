@@ -1,9 +1,9 @@
-"""Experiment046: recommended-rank EVA with graph-specific storage precision.
+"""Experiment046: recommended-rank EVA for the ten previously unsolved graphs.
 
-Small/medium factors remain float64. The two 2,097,152-vertex graphs use
-row-scaled int16 coordinates with float32 positive row scales. All EVA local
-fields, norms, objectives and acceptance decisions accumulate in float64.
-The solver remains sequential Gauss-Seidel; it is not a Jacobi or GPU method.
+All ten remaining graphs use row-scaled int16 coordinates and positive
+float32 row scales. EVA local fields, norms, objectives and acceptance
+decisions accumulate in float64. The solver remains sequential Gauss-Seidel.
+The five graphs already completed in Experiment043 are deliberately excluded.
 """
 from __future__ import annotations
 
@@ -804,21 +804,32 @@ def run_all(archive: Path, summary: Path):
         resource_plan(spec, available, free_disk, cfg)
         for spec in cfg["graphs"]
     ]
+    disk_need = required_disk_bytes(
+        cfg["graphs"],
+        max(cfg["graphs"], key=lambda s: factor_bytes(s, s["storage"])),
+        cfg,
+    )
     write_json(summary / "resource-plan.json", {
         "available_ram_bytes": available,
         "free_disk_bytes": free_disk,
         "plans": plan,
-        "disk_requirement_bytes": required_disk_bytes(cfg["graphs"], max(
-            cfg["graphs"], key=lambda s: factor_bytes(s, s["storage"])
-        ), cfg),
+        "disk_requirement_bytes": disk_need,
+        "excluded_already_solved_graphs": cfg.get("excluded_already_solved_graphs", []),
     })
     for row in plan:
         print("EVA plan", json.dumps(row, sort_keys=True), flush=True)
         if not row["ram_ok"]:
             raise MemoryError(
-                f"{row['graph']}: configured {row['storage']} at recommended rank "
-                f"{row['rank']} does not fit the live memory budget."
+                f"{row['graph']}: {row['storage']} at recommended rank {row['rank']} "
+                f"requires {row['estimated_ram_bytes']/1e9:.2f} GB; live budget is "
+                f"{row['ram_budget_bytes']/1e9:.2f} GB. No rank reduction or "
+                "precision fallback is permitted."
             )
+    if disk_need > free_disk:
+        raise OSError(
+            f"Experiment046 needs {disk_need/1e9:.2f} GB free for all ten factors, "
+            f"checkpoints and reserve; only {free_disk/1e9:.2f} GB is available."
+        )
     ordered = sorted(
         cfg["graphs"],
         key=lambda s: required_ram_bytes(s, s["storage"], cfg),
@@ -871,18 +882,35 @@ def test():
     cfg = read_json(CONFIG)
     specs = cfg["graphs"]
     expected = {
-        "amazon": (819, "float64"),
-        "dblp": (797, "float64"),
-        "delaunay_n21": (2049, "row_scaled_int16"),
-        "rgg_n_2_21": (2049, "row_scaled_int16"),
-        "youtube": (1507, "float64"),
+        "adaptive": (3693, "row_scaled_int16"),
+        "AS365": (2757, "row_scaled_int16"),
+        "great-britain": (3933, "row_scaled_int16"),
+        "hugetrace-00000": (3030, "row_scaled_int16"),
+        "hugetric-00000": (3414, "row_scaled_int16"),
+        "hugetric-00010": (3632, "row_scaled_int16"),
+        "liveJournal": (2828, "row_scaled_int16"),
+        "M6": (2647, "row_scaled_int16"),
+        "NLR": (2886, "row_scaled_int16"),
+        "rgg_n_2_22": (2897, "row_scaled_int16"),
     }
+    excluded = set(cfg["excluded_already_solved_graphs"])
+    assert excluded == {"amazon", "dblp", "delaunay_n21", "rgg_n_2_21", "youtube"}
+    assert {spec["name"] for spec in specs} == set(expected)
+    assert not ({spec["name"] for spec in specs} & excluded)
+    assert len(specs) == 10
     for spec in specs:
         assert (recommended_rank(spec["n"]), spec["storage"]) == expected[spec["name"]]
-    available = 47_000_000_000
+    # The largest graph requires 75.43 GB estimated RAM. The 80 GB RSS
+    # ceiling plus 80% live-available-RAM policy therefore needs at least
+    # 94.3 GB currently available before any EVA factor is started.
+    available = 100_000_000_000
     for spec in specs:
-        plan = resource_plan(spec, available, 1_000_000_000_000, cfg)
+        plan = resource_plan(spec, available, 700_000_000_000, cfg)
         assert plan["ram_ok"], plan
+    disk_need = required_disk_bytes(
+        specs, max(specs, key=lambda s: factor_bytes(s, s["storage"])), cfg
+    )
+    assert disk_need < 700_000_000_000, disk_need
 
     # Validate exact row-scaled encoding, objective identity and monotonic
     # coordinate ascent on a small signed graph.
