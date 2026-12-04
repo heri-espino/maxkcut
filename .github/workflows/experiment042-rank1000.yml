@@ -1,0 +1,158 @@
+name: Experiment042 - SNAP rank 1000, short rounding
+on:
+  push:
+    branches: [experiment042-rank1000]
+    paths: ['.github/workflows/experiment042-rank1000.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment041-snap-rounding
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/experiment042-rank1000'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+            tests
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'numpy>=1.26,<3' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl 'psutil==7.2.2' 'h5py>=3.12,<4' matplotlib
+      - run: python scripts/experiment042_snap.py test
+      - run: python -m py_compile scripts/experiment042_snap_report.py
+  prepare-vm:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64, pcag103a-13]
+    timeout-minutes: 30
+    steps:
+      - name: Confirm named VM and inactive research checkout
+        shell: powershell
+        run: |
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw 'Wrong runner' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[234][0-9]' }
+          if ($active) { throw 'Another research process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+      - name: Repair missing Conda dependencies and validate MATLAB loaders and Windows kernels
+        shell: powershell
+        run: |
+          . ./scripts/experiment042_vm.ps1 -RepairDependencies
+          & $python -u scripts/experiment042_snap.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Windows numerical preflight failed; archive retained' }
+          & $python -u scripts/experiment042_snap.py preflight --archive $archive
+          if ($LASTEXITCODE -ne 0) { throw 'Resource inventory failed' }
+  graph:
+    needs: prepare-vm
+    runs-on: [self-hosted, Windows, X64, pcag103a-13]
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        graph: ["adaptive","amazon","AS365","dblp","delaunay_n21","great-britain","hugetrace-00000","hugetric-00000","hugetric-00010","liveJournal","M6","NLR","rgg_n_2_21","rgg_n_2_22","youtube"]
+    steps:
+      - name: Confirm named VM and inactive research checkout
+        shell: powershell
+        run: |
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw 'Wrong runner' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[234][0-9]' }
+          if ($active) { throw 'Another research process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+      - name: Resolve Conda, download and verify graph, freeze EVA factor
+        shell: powershell
+        run: |
+          . ./scripts/experiment042_vm.ps1
+          & $python -u scripts/experiment042_snap.py factor --graph '${{ matrix.graph }}' --archive $archive
+          if ($LASTEXITCODE -ne 0) { throw 'EVA stage failed; checkpoints retained' }
+      - name: Run both rounding shards for this graph
+        shell: powershell
+        run: |
+          . ./scripts/experiment042_vm.ps1
+          $out=Join-Path $env:RUNNER_TEMP "e042-$env:GITHUB_RUN_ID-${{ matrix.graph }}"
+          Add-Content $env:GITHUB_ENV "E042_OUTPUT=$out"
+          foreach ($shard in @(0,1)) {
+            & $python -u scripts/experiment042_snap.py search --graph '${{ matrix.graph }}' --shard $shard --archive $archive --output (Join-Path $out "shard-$shard")
+            if ($LASTEXITCODE -ne 0) { throw 'Rounding failed; completed method checkpoints retained' }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e042-${{ matrix.graph }}
+          path: ${{ env.E042_OUTPUT }}/
+          if-no-files-found: error
+          retention-days: 90
+  report:
+    needs: graph
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+            notes/experiments
+            results/snap
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e042-*
+          path: ${{ runner.temp }}/e042-input
+      - name: Generate and validate dashboards
+        run: |
+          python -m pip install 'numpy>=1.26,<3' scipy numba threadpoolctl psutil 'h5py>=3.12,<4' 'matplotlib==3.10.8' pymupdf
+          python scripts/experiment042_snap_report.py --artifacts "$RUNNER_TEMP/e042-input" --output "$RUNNER_TEMP/e042-report"
+          python -c "import fitz,pathlib,os; files=list((pathlib.Path(os.environ['RUNNER_TEMP'])/'e042-report').glob('*.pdf')); assert len(files)==7; assert all(len(fitz.open(p))>=15 for p in files)"
+          cp notes/experiments/experiment042-rank1000.md "$RUNNER_TEMP/e042-report/README.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment042-rank1000-reports
+          path: ${{ runner.temp }}/e042-report/
+          if-no-files-found: error
+      - name: Publish compact outputs and archive manifest only
+        run: |
+          set -euo pipefail
+          target=results/snap/experiment042-rank1000/full
+          mkdir -p "$target"
+          cp -a "$RUNNER_TEMP/e042-report/." "$target/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m 'Archive Experiment042 verified SNAP dashboards and compact results'
+          git push origin HEAD:experiment042-rank1000
