@@ -72,7 +72,7 @@ def centers_blocked(vectors, labels, rng, scales=None):
     return np.asarray(out)
 
 
-def optimize_prepared_factor(prepared, vectors, normal, tangent):
+def optimize_prepared_factor(prepared, vectors, normal, tangent, memory_guard=None):
     """Exact semicircle sweep without expanding a quantized factor.
 
     For row-scaled int16, y_i = s_i q_i with s_i > 0. Both projections
@@ -91,8 +91,8 @@ def optimize_prepared_factor(prepared, vectors, normal, tangent):
     v = _unit(v - float(v @ r) * r)
     if v is None:
         raise ValueError("Tangent direction must be independent of normal")
-    a = project_rows(y, r)
-    b = project_rows(y, v)
+    a = project_rows(y, r, memory_guard=memory_guard)
+    b = project_rows(y, v, memory_guard=memory_guard)
     if not np.isfinite(a).all() or not np.isfinite(b).all():
         raise ValueError("Non-finite projected EVA factor")
     baseline_labels = (a > 0).astype(np.int8)
@@ -122,7 +122,7 @@ def optimize_prepared_factor(prepared, vectors, normal, tangent):
     candidate = _unit(np.cos(theta) * r + np.sin(theta) * v)
     if candidate is None:
         raise RuntimeError("Line sweep produced invalid rounded direction")
-    actual_labels = (project_rows(y, candidate) > 0).astype(np.int8)
+    actual_labels = (project_rows(y, candidate, memory_guard=memory_guard) > 0).astype(np.int8)
     final_cut = float(cut_weight(graph_edges, actual_labels))
     numerically_valid = bool(
         np.array_equal(actual_labels, expected_partition)
@@ -147,7 +147,7 @@ def optimize_prepared_factor(prepared, vectors, normal, tangent):
 
 def trace(
     graph, vectors, scales, r, x, c, km_rng, rng, method_index, prepared,
-    certified=None, budget_ns=100_000_000_000, test_steps=None,
+    certified=None, budget_ns=100_000_000_000, test_steps=None, memory_guard=None,
     min_steps=1000, patience=100, progress=None, key=None,
 ):
     """E044 stopping/checkpoint protocol, generalized to compact factors."""
@@ -205,7 +205,7 @@ def trace(
                 z = rng.standard_normal(vectors.shape[1])
             if method_index == 0:
                 rr = e33.unit(z)
-                xx = (project_rows(vectors, rr) > 0).astype(np.uint8)
+                xx = (project_rows(vectors, rr, memory_guard=memory_guard) > 0).astype(np.uint8)
                 value = e33.score(edges, xx)
                 interval_count = 1
             elif method_index in (1, 3):
@@ -221,7 +221,7 @@ def trace(
                         tangent = np.eye(len(r))[np.argmin(np.abs(r))]
                         tangent -= (tangent @ r) * r
                     tangent = e33.unit(tangent)
-                rr, xx, info = optimize_prepared_factor(prepared, vectors, r, tangent)
+                rr, xx, info = optimize_prepared_factor(prepared, vectors, r, tangent, memory_guard=memory_guard)
                 xx = xx.astype(np.uint8)
                 value = e33.score(edges, xx)
                 interval_count = info["distinct_events"] + 1
@@ -233,7 +233,7 @@ def trace(
                 failed = not hit
             else:
                 centers = centers_blocked(vectors, previous, km_rng, scales)
-                xx = np.argmax(project_rows(vectors, centers), axis=1).astype(np.uint8)
+                xx = np.argmax(project_rows(vectors, centers, memory_guard=memory_guard), axis=1).astype(np.uint8)
                 value = e33.score(edges, xx)
                 interval_count = 1
                 stable = np.array_equal(xx, previous)
