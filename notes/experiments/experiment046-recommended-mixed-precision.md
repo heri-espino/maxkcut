@@ -1,124 +1,148 @@
-# Experiment046 — recommended-rank mixed-precision EVA and rounding
+# Experiment046 — ten remaining recommended-rank graphs, mixed-precision EVA and rounding
 
-**Status (2026-12-04):** the first hosted validation failed on an overly strict float32-scale objective comparison. The objective kernel was corrected to multiply decoded coordinates before summation; hosted validation then passed on run [47383989005](https://github.com/heri-espino/maxkcut/actions/runs/47383989005). Its factor job is queued for action-runner-maxkut, which is still occupied by Experiment045. A later source/test revision is queued as run [47384800829](https://github.com/heri-espino/maxkcut/actions/runs/47384800829). No Experiment046 EVA factorization or rounding result is claimed yet.
+**Status (2026-12-04):** scope corrected after inspecting Experiment043's published coverage. Experiment043 completed all four rounding methods and 48 paired starts for Amazon, DBLP, Delaunay n21, RGG n2 21 and YouTube (960 trajectories). Experiment046 excludes those five and covers the other ten graphs only. No old factor or rounding result is recomputed. The updated workflow performs a full live RAM/disk preflight before starting any new EVA factor. No Experiment046 numerical result is claimed until that preflight and the new run complete.
 
-## Objective
+## 1. Scope and provenance
 
-Compute the recommended embedding dimension separately for each of the five SNAP/DIMACS10 graphs, using
+The source benchmark contains 15 SNAP/DIMACS10 instances. Experiment043's committed coverage file is:
+
+results/snap/experiment043-recommended-rank/partial-47277214527/coverage.json
+
+It identifies these five complete graphs, which are explicitly excluded:
+
+- Amazon
+- DBLP
+- Delaunay n21
+- RGG n2 21
+- YouTube
+
+Experiment046 includes exactly the ten missing graphs below. It uses the same graph specifications, edge counts, literature-reference provenance and recommended-rank rule as Experiment043:
 
 \[
 p_i=\left\lceil\sqrt{2(n_i+1)}\right\rceil.
 \]
 
-Then run the same four rounding methods and 48 paired starts on those new factors. This replaces an arbitrary common dimension with the graph-specific recommended dimension. EVA factors are computed once and retained on the same Windows VM that performs rounding, avoiding multi-gigabyte inter-runner transfers.
+No rank reduction is allowed.
 
-## Frozen graph/rank/precision plan
+## 2. Ten graphs and frozen factor representation
 
-| Graph | Vertices \(n\) | Recommended \(p\) | Storage |
-|---|---:|---:|---|
-| Amazon | 334,863 | 819 | float64 |
-| DBLP | 317,080 | 797 | float64 |
-| Delaunay n21 | 2,097,152 | 2,049 | row-scaled int16 |
-| RGG n2 21 | 2,097,152 | 2,049 | row-scaled int16 |
-| YouTube | 1,134,890 | 1,507 | float64 |
+All ten remaining graphs use row-scaled int16 coordinates with a positive float32 scale per vertex. At their recommended dimensions, the float64 factors exceed the 80 GB process-RSS ceiling. The int16 representation is therefore used for every graph in this remaining subset; no graph is silently skipped or assigned a lower rank.
 
-The precision split is explicit and recorded in configs/experiment046-snap.json. Amazon, DBLP and YouTube fit the conservative float64 working-memory model. Delaunay and RGG do not fit the same model at their recommended rank, so only those two use the compact representation. There is no silent rank reduction or automatic precision fallback.
+| Graph | Vertices \(n\) | Edges \(m\) | Recommended rank \(p\) | Factor size | Estimated working RAM |
+|---|---:|---:|---:|---:|---:|
+| adaptive | 6,815,744 | 13,624,320 | 3,693 | 50.37 GB | 64.00 GB |
+| AS365 | 3,799,275 | 11,368,076 | 2,757 | 20.96 GB | 29.05 GB |
+| great-britain | 7,733,822 | 8,156,517 | 3,933 | 60.87 GB | 75.43 GB |
+| hugetrace-00000 | 4,588,484 | 6,879,133 | 3,030 | 27.82 GB | 36.42 GB |
+| hugetric-00000 | 5,824,554 | 8,733,523 | 3,414 | 39.79 GB | 50.80 GB |
+| hugetric-00010 | 6,592,765 | 9,885,854 | 3,632 | 47.92 GB | 60.52 GB |
+| liveJournal | 3,997,962 | 34,681,189 | 2,828 | 22.63 GB | 34.74 GB |
+| M6 | 3,501,776 | 10,501,936 | 2,647 | 18.55 GB | 26.06 GB |
+| NLR | 4,163,763 | 12,487,976 | 2,886 | 24.05 GB | 32.87 GB |
+| rgg_n_2_22 | 4,194,304 | 30,359,198 | 2,897 | 24.32 GB | 36.05 GB |
 
-## Row-scaled int16 representation
+The factor-size calculation is
 
-For a unit vector \(y_i\in\mathbb R^p\), define
+\[
+B_i=2n_ip_i+4n_i
+\]
+
+bytes: int16 coordinates plus one float32 scale per vertex. The ten final factors require approximately 337.28 GB in aggregate.
+
+For each unit row \(y_i\in\mathbb R^{p_i}\), the stored representation is
 
 \[
 a_i=\max_j|y_{ij}|,\qquad
 q_{ij}=\operatorname{round}\left(32767\frac{y_{ij}}{a_i}\right),
 \qquad
-s_i=\frac{1}{\|q_i\|_2}.
+s_i=\frac{1}{\|q_i\|_2},
+\qquad
+\widehat y_i=s_iq_i.
 \]
 
-Store \(q_i\) as int16 and \(s_i\) as float32. Reconstruct the represented unit vector as
+The positive row scale preserves hyperplane signs and sweep event-angle ratios. EVA local fields, norms, dot products, objective values and acceptance decisions are accumulated in float64. Quantized coordinate proposals are accepted only when the realized decoded local objective does not decrease.
+
+## 3. RAM and disk feasibility
+
+The resource model retains the conservative E045 overhead terms:
 
 \[
-\widehat y_i=s_iq_i,\qquad \|\widehat y_i\|_2=1
-\]
-
-up to float32 scale rounding. The row scale is strictly positive.
-
-The representation costs \(2np+4n\) bytes, versus \(8np\) bytes for float64. At the two largest graph dimensions, each int16 factor is approximately 8.60 GB. The five final factors together are approximately 35.10 GB. The disk planner reserves all remaining final factors, two current-factor checkpoint copies for atomic replacement, and 20 GiB of graph/input headroom.
-
-## EVA numerical method
-
-- Solver: existing E042 sequential Numba coordinate-ascent method for float64 graphs; Experiment046 sequential Numba Gauss-Seidel kernel for row-scaled int16 graphs.
-- One process and one numerical thread on action-runner-maxkut / PCAG103A-15.
-- Seed 2026, angular tolerance \(10^{-3}\), at most 10,000 sweeps, 1,200-second soft target, checkpoints every five sweeps.
-- For int16 graphs, local fields, norms, dot products, objective values and acceptance decisions accumulate in float64. Each coordinate update is quantized, then accepted only if its realized decoded local objective does not decrease.
-- The quantized objective is independently audited with a separate chunked COO implementation. Unit-row norms, factor shapes, finiteness, source identity and SHA-256 hashes are verified.
-- Checkpoints include RNG state and exact solver/source identity. Resume refuses incompatible checkpoints.
-- The solver does not allocate an \(n\times p\) float64 reconstruction for int16 graphs.
-
-For row-scaled int16 factors, a positive row scale cancels from hyperplane signs and line-sweep event angles:
-
-\[
-\operatorname{sign}(\widehat y_i^\top r)
-=\operatorname{sign}(q_i^\top r),\qquad
-\frac{\widehat y_i^\top r}{\widehat y_i^\top v}
-=\frac{q_i^\top r}{q_i^\top v}.
-\]
-
-Therefore GW, hyperplane-sweep projections and K-MeansNM assignments can use the int16 matrix directly. Centroid sums cannot discard the row scale; they are decoded as \(\sum_i s_iq_i\) in bounded row blocks. No full float64 factor is materialized.
-
-## Resource model
-
-For storage size \(B_i\), the E045 conservative memory estimate is retained:
-
-\[
-M_{\mathrm{est}}(n_i,m_i,p_i)
+M_{\mathrm{est},i}
 =1.15B_i+256n_i+160m_i+2\cdot2^{30}.
 \]
 
-The live RAM budget is
+The hard process-RSS ceiling is 80 GB. The usable budget is
 
 \[
-M_{\mathrm{budget}}=\min(40\text{ GB},0.8A),
+M_{\mathrm{budget}}=\min(80\text{ GB},\,0.8A),
 \]
 
-where \(A\) is the VM's measured available physical RAM. The process has a hard 40 GB RSS ceiling and stops if available system RAM falls below 8 GiB. With the illustrative 47,000,000,000-byte available-RAM measurement, the expected estimated working sets are:
+where \(A\) is the live available physical RAM reported by the VM. Available RAM must also remain above the protected 8 GiB reserve.
 
-| Graph | Storage | Estimated working RAM |
-|---|---|---:|
-| Amazon | float64 | 4.90 GB |
-| DBLP | float64 | 4.72 GB |
-| Delaunay n21 | row-scaled int16 | 13.58 GB |
-| RGG n2 21 | row-scaled int16 | 14.90 GB |
-| YouTube | float64 | 18.65 GB |
+The largest estimate is Great Britain at 75.43 GB. Under the 80% availability rule, the VM must therefore report at least approximately 94.3 GB of available RAM before any factorization begins. The preflight evaluates all ten graphs together and fails closed if even one graph does not fit. It does not start a partial subset, lower a rank, or silently change representation.
 
-These are planning estimates, not observed peaks. The workflow records actual peak RSS, minimum available RAM, disk free space, sweep count and elapsed time. If the live budget is insufficient, the job fails closed rather than changing the rank or precision.
+The initial disk plan reserves all ten final factors, two copies of the largest current factor for checkpoint/atomic replacement, and 20 GiB of graph/input headroom: approximately 480.49 GB. The live free-space check is mandatory before EVA starts and is repeated before each graph.
 
-## Rounding protocol
+The earlier Experiment043 runner PCAG103A-13 reported about 57.3 GB available RAM; that capacity is insufficient for the largest remaining int16 factors under this policy. Experiment046 targets the dedicated action-runner-maxkut / PCAG103A-15 VM. Its actual available RAM and free disk must pass the live preflight; the runner label alone is not evidence of capacity. If the machine reports less than the required budget, the workflow stops before EVA and a higher-memory runner is required.
 
-The new factors feed four methods:
+## 4. EVA solver
+
+- Existing sequential Numba Gauss-Seidel coordinate-ascent method; no Jacobi/GPU substitution.
+- One numerical solver thread.
+- Seed 2026.
+- Angular tolerance \(10^{-3}\).
+- Maximum 10,000 sweeps.
+- 1,200-second soft target, checked at five-sweep checkpoint intervals.
+- Row-scaled int16 factors with float64 accumulation.
+- Independent quantized-objective audit, unit-row norm checks, graph/factor SHA-256 checks and strict checkpoint source identity.
+- Graphs are processed sequentially in descending estimated memory requirement. A failure is recorded with its checkpoint and does not delete previously completed factors.
+
+The solver does not allocate a full float64 \(n\times p\) reconstruction. The checkpoint and final factor files are retained in the VM's persistent archive, not committed as multi-gigabyte Git objects.
+
+## 5. Rounding protocol
+
+The ten new factors feed the same four methods:
 
 1. GW random hyperplane rounding.
 2. Hyperplane Sweep.
 3. K-MeansNM.
 4. Centroid-HS.
 
-Each graph receives 48 starts. For a given graph/start, all four methods share the same initial hyperplane. The search protocol retains the validated E044 settings: up to 1,000 attempts and 100 seconds, with earlier stopping on certified optimum, stable K-MeansNM assignments, or 100 consecutive non-record attempts. The workflow requests at most 24 workers; the script reduces this according to live RAM, the shared memory-mapped factor, graph size and per-worker memory estimates.
+Each graph receives 48 paired starts. Within each graph/start, all four methods use the same initial hyperplane. The frozen stopping protocol is:
 
-The full design contains \(5\times48\times4=960\) trajectories. The report records cuts at 1,000 attempts and 100 seconds, final best cuts, iteration counts, wall and CPU times, mean with graph-bootstrap 95% confidence intervals, and median with IQR. Each result is checked against the published reference cut where available.
+- at least 1,000 attempts and 100 seconds, unless an earlier stopping condition applies;
+- 100 consecutive non-record attempts for the sweep methods;
+- stable assignments for K-MeansNM;
+- early stop if the discrete cut reaches the certified edge-count upper bound.
 
-## VM and execution isolation
+The workflow requests at most 24 workers. The effective worker count is reduced using live RAM, the shared memory-mapped factor and a per-worker graph-memory estimate. One graph matrix job runs at a time on the single designated VM.
 
-- Runner: action-runner-maxkut, physical computer PCAG103A-15, custom label eva-memory-64gb.
-- Conda: use the VM's existing Miniconda installation; create a separate maxkcut-eva046 environment from environment-eva046.yml.
-- Every Windows step uses -NoProfile; no conda activate call is made, avoiding the stale analisis-textos profile activation issue.
-- Experiment046 uses a separate persistent archive:
-  %USERPROFILE%\maxkcut-archives\experiment046\snap-recommended-mixed-precision-v1.
-- EVA and rounding run on the same VM so the factors remain local and memory-mapped. Rounding matrix jobs are serialized on the single runner; each job may use up to 24 worker processes subject to its RAM guard.
-- Experiment045 remains an independent float64 memory-calibration run on the same runner. Experiment044 remains on PCAG103A-13; it is not modified by Experiment046.
+The complete design is
 
-## Reproduction and outputs
+\[
+10\text{ graphs}\times48\text{ starts}\times4\text{ methods}
+=1,920\text{ trajectories}.
+\]
 
-Hosted checks:
+Reports include final cuts, cuts at 1,000 attempts and 100 seconds, iteration/event counts, wall time, CPU time, mean with 95% paired-start bootstrap intervals, and median with IQR. Each trajectory and recorded incumbent partition is independently checked against the source graph.
+
+## 6. Literature reference caveat
+
+The Experiment043 source marks the adaptive Table 3 cut as unverified because the paper repeats YouTube dimensions for that row. Experiment046 must not treat the unverified_table3_cut field as a known best or use it as a denominator. For adaptive, reports show absolute cuts and normalize trajectories by the graph's edge count \(m\), explicitly labelled as percentage of edges cut. The other nine graphs retain their recorded Table 3 reference values, with the original caveat that these are literature-reported feasible cuts, not certified global optima.
+
+## 7. VM, Conda and archive isolation
+
+- Runner: action-runner-maxkut, physical computer PCAG103A-15.
+- Isolated Conda environment: maxkcut-eva046, created from environment-eva046.yml; other environments are not modified.
+- PowerShell is invoked with -NoProfile; the workflow does not call conda activate.
+- Persistent archive:
+  %USERPROFILE%\maxkcut-archives\experiment046\snap-remaining-ten-mixed-precision-v2.
+- The archive is separate from the earlier five-graph E046 prototype and from E045. Large factors and raw trajectories remain on the VM.
+- The workflow's concurrency group supersedes obsolete five-graph E046 runs. No merge is authorized.
+
+## 8. Reproduction
+
+Hosted and Windows preflight:
 
     python -u scripts/experiment046_eva.py test
     python -u scripts/experiment046_rounding.py test
@@ -128,14 +152,8 @@ Factor generation:
 
     python scripts/experiment046_eva.py factor --archive <persistent-archive> --summary <run-summary>
 
-One graph's rounding:
+Rounding for one graph:
 
-    python scripts/experiment046_rounding.py round --graph rgg_n_2_21 --lo 0 --hi 48 --archive <persistent-archive> --output <rounding-output>
+    python scripts/experiment046_rounding.py round --graph great-britain --lo 0 --hi 48 --archive <persistent-archive> --output <rounding-output>
 
-Large factors, checkpoints and full per-method trajectories remain in the runner's persistent archive. GitHub artifacts contain compact factor manifests, rounding summaries and report outputs; no multi-gigabyte factor is committed to Git.
-
-## Interpretation and next steps
-
-The 16-bit representation is a storage/quantization scheme, not a claim that EVA is solved exactly in integer arithmetic. The represented vectors are reconstructed with positive row scales; local computations use float64 and the accepted coordinate updates are checked against the realized quantized vectors. The experiment tests whether this mixed representation preserves sufficient continuous objective quality and rounding performance at the recommended rank.
-
-Next: complete the live VM preflight; record the actual resource plan; compute and verify all five factors; run the 960 paired trajectories; generate the confidence-interval/IQR dashboards and numerical appendix. No cut-quality conclusion is made before those checks finish.
+Final coverage requires exactly ten complete graphs and 1,920 audited trajectories. Compact summaries, manifests, CSVs and PDFs are uploaded as GitHub Actions artifacts and published to the Experiment046 branch only after full validation. No result is described as complete before the coverage audit passes.
