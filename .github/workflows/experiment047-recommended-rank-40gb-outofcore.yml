@@ -1,0 +1,217 @@
+name: Experiment047 - recommended-rank mixed-precision EVA and rounding
+
+on:
+  push:
+    branches: [experiment047-recommended-mixed-precision]
+    paths:
+      - '.github/workflows/experiment047-recommended-mixed-precision.yml'
+      - 'environment-eva047.yml'
+      - 'configs/experiment047-snap.json'
+      - 'scripts/experiment047_*.py'
+      - 'scripts/experiment047_vm.ps1'
+      - 'scripts/experiment042_snap.py'
+      - 'scripts/experiment042_eva.py'
+      - 'scripts/experiment043_snap.py'
+      - 'scripts/experiment043_snap_report.py'
+      - 'scripts/experiment033_raw_hyperplane_sweep.py'
+      - 'scripts/experiment036_inertia_guided.py'
+      - 'scripts/experiment038_patience300.py'
+      - 'scripts/experiment038_prepared_sweep.py'
+      - 'src/maxkcut/eva.py'
+      - 'src/maxkcut/eva_direct_rounding.py'
+      - 'src/maxkcut/objective.py'
+      - 'src/maxkcut/io.py'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: experiment047-recommended-mixed-precision
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/experiment047-recommended-mixed-precision'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+            environment-eva047.yml
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install isolated validation dependencies
+        run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' 'threadpoolctl>=3.4' 'psutil==7.2.2' 'h5py>=3.12,<4' matplotlib
+      - name: Test recommended ranks, mixed-precision EVA and rounding
+        run: |
+          python -u scripts/experiment047_eva.py test
+          python -u scripts/experiment047_rounding.py test
+      - name: Compile all experiment sources
+        run: |
+          python -m py_compile scripts/experiment047_eva.py scripts/experiment047_trace.py scripts/experiment047_rounding.py scripts/experiment047_report.py scripts/experiment042_snap.py scripts/experiment042_eva.py
+
+  factor:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 350
+    steps:
+      - name: Guard exact runner, physical VM and inactive research processes
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          if ($env:RUNNER_NAME -ne 'action-runner-maxkut') { throw "Wrong runner: $env:RUNNER_NAME" }
+          if ($env:COMPUTERNAME -ne 'PCAG103A-15') { throw "Wrong physical VM: $env:COMPUTERNAME" }
+          $active = Get-CimInstance Win32_Process | Where-Object {
+            ($_.Name -eq 'python.exe' -or $_.Name -eq 'pythonw.exe') -and
+            $_.CommandLine -match 'maxkcut|experiment0[23456]'
+          }
+          if ($active) {
+            $active | Format-List ProcessId,Name,CommandLine
+            throw 'Another MaxKCut numerical process is active on action-runner-maxkut.'
+          }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: true
+          sparse-checkout: |
+            src
+            scripts
+            configs
+            environment-eva047.yml
+      - name: Provision isolated Conda environment and run Windows numerical preflight
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          . ./scripts/experiment047_vm.ps1
+          & $python -u scripts/experiment047_eva.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Windows EVA preflight failed; no factors were started.' }
+          & $python -u scripts/experiment047_rounding.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Windows rounding preflight failed; no factors were started.' }
+      - name: Compute all ten remaining recommended-rank EVA factors
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          . ./scripts/experiment047_vm.ps1
+          $summary = Join-Path (Get-Location).Path "results/snap/experiment047-remaining-ten/run-$env:GITHUB_RUN_ID/factors"
+          & $python -u scripts/experiment047_eva.py factor --archive $archive --summary $summary
+          if ($LASTEXITCODE -ne 0) { throw 'Experiment047 EVA factor stage failed or is incomplete.' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e047-remaining-factor-manifests
+          path: results/snap/experiment047-remaining-ten/run-${{ github.run_id }}/factors/
+          if-no-files-found: warn
+          retention-days: 90
+
+  rounding:
+    needs: factor
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        graph: [adaptive, AS365, great-britain, hugetrace-00000, hugetric-00000, hugetric-00010, liveJournal, M6, NLR, rgg_n_2_22]
+    steps:
+      - name: Guard exact runner, physical VM and inactive research processes
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          if ($env:RUNNER_NAME -ne 'action-runner-maxkut') { throw "Wrong runner: $env:RUNNER_NAME" }
+          if ($env:COMPUTERNAME -ne 'PCAG103A-15') { throw "Wrong physical VM: $env:COMPUTERNAME" }
+          $active = Get-CimInstance Win32_Process | Where-Object {
+            ($_.Name -eq 'python.exe' -or $_.Name -eq 'pythonw.exe') -and
+            $_.CommandLine -match 'maxkcut|experiment0[23456]'
+          }
+          if ($active) {
+            $active | Format-List ProcessId,Name,CommandLine
+            throw 'Another MaxCut numerical process is active on action-runner-maxkut.'
+          }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            configs
+            environment-eva047.yml
+      - name: Run all 48 paired starts for the selected graph
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          . ./scripts/experiment047_vm.ps1
+          $out = Join-Path $env:RUNNER_TEMP "e047-remaining-$env:GITHUB_RUN_ID-${{ matrix.graph }}"
+          Add-Content $env:GITHUB_ENV "E047_ROUND_OUTPUT=$out"
+          & $python -u scripts/experiment047_rounding.py round --graph '${{ matrix.graph }}' --lo 0 --hi 48 --archive $archive --output $out
+          if ($LASTEXITCODE -ne 0) { throw 'Experiment047 rounding shard failed; durable per-method prefixes remain available for retry.' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e047-remaining-round-${{ matrix.graph }}
+          path: ${{ env.E047_ROUND_OUTPUT }}/
+          if-no-files-found: warn
+          retention-days: 90
+
+  report:
+    needs: [factor, rounding]
+    if: ${{ !cancelled() && needs.factor.result == 'success' && needs.rounding.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: true
+          sparse-checkout: |
+            src
+            scripts
+            configs
+            notes/experiments
+            results/snap
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          name: e047-remaining-factor-manifests
+          path: ${{ runner.temp }}/e047-input/factors
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e047-remaining-round-*
+          path: ${{ runner.temp }}/e047-input/rounds
+      - name: Generate and validate numerical reports
+        run: |
+          python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' threadpoolctl 'psutil==7.2.2' 'h5py>=3.12,<4' matplotlib
+          python scripts/experiment047_report.py --artifacts "$RUNNER_TEMP/e047-input/rounds" --factor-manifests "$RUNNER_TEMP/e047-input/factors" --output "$RUNNER_TEMP/e047-report"
+          python -c "import json, pathlib, os; p=pathlib.Path(os.environ['RUNNER_TEMP'])/'e047-report'/'coverage.json'; c=json.loads(p.read_text()); assert c['complete'] and c['completed_trajectories']==1920, c"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment047-remaining-ten-reports
+          path: ${{ runner.temp }}/e047-report/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish compact numerical reports to the experiment branch
+        run: |
+          set -euo pipefail
+          target="results/snap/experiment047-remaining-ten/run-${GITHUB_RUN_ID}"
+          mkdir -p "$target"
+          cp -a "$RUNNER_TEMP/e047-report/." "$target/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive Experiment047 remaining-ten EVA rounding reports"
+          git fetch origin experiment047-recommended-mixed-precision
+          git rebase FETCH_HEAD
+          git push origin HEAD:experiment047-recommended-mixed-precision
