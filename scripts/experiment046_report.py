@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 
 from experiment046_rounding import METHODS, digest, graph_spec, read
+from experiment046_eva import recommended_rank
 from experiment043_snap_report import weights, eval_path
 
 METHOD_LABELS = {
@@ -44,7 +45,7 @@ def load_rounding_artifacts(root):
         assert manifest["arm"] == "recommended"
         assert {"graph": graph, "start": manifest["start"], "end": manifest["end"]} in cfg["shards"]
         factor = manifest["factor"]
-        assert factor["rank"] == graph_spec(graph)["n"] and factor["rank"] == int(factor["rank"])
+        assert factor["rank"] == recommended_rank(graph_spec(graph)["n"])
         assert factor["storage"] == graph_spec(graph)["storage"]
         expected = {
             (start, method)
@@ -216,9 +217,9 @@ def main(artifacts: Path, factor_manifests: Path, output: Path):
                     plt.close(fig)
 
     with zipfile.ZipFile(output / "compact_paths.zip", "w", zipfile.ZIP_DEFLATED) as archive:
-        for path in sorted(Path(artifacts).glob("*")):
+        for path in sorted(Path(artifacts).rglob("*")):
             if path.is_file() and path.suffix in (".npz", ".json"):
-                archive.write(path, path.name)
+                archive.write(path, path.relative_to(artifacts).as_posix())
     print(
         f"Experiment046: {len(data)}/{expected_trajectories} trajectories; "
         f"complete graphs={complete}",
