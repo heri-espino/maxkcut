@@ -252,8 +252,9 @@ def independent_quantized_objective(adjacency, q, scales, edge_block=2048):
         w = upper.data[lo:hi]
         left = q[i].astype(np.float64)
         right = q[j].astype(np.float64)
+        left *= scales[i].astype(np.float64)[:, None]
+        right *= scales[j].astype(np.float64)[:, None]
         dots = np.einsum("ij,ij->i", left, right)
-        dots *= scales[i].astype(np.float64) * scales[j].astype(np.float64)
         total += float(0.5 * np.dot(w, 1.0 - dots))
     return total
 
@@ -360,9 +361,9 @@ def _compiled_int16_kernels():
                     j = indices[edge]
                     if j > i:
                         dot = 0.0
+                        sj = float(scales[j])
                         for t in range(p):
-                            dot += float(q[i, t]) * float(q[j, t])
-                        dot *= si * float(scales[j])
+                            dot += (si * float(q[i, t])) * (sj * float(q[j, t]))
                         total += 0.5 * weights[edge] * (1.0 - dot)
             return total
 
