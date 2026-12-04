@@ -45,10 +45,11 @@ jobs:
         with:
           lfs: false
           sparse-checkout: |
-            src
-            scripts
-            configs
-            environment-eva047.yml
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -85,10 +86,11 @@ jobs:
           lfs: false
           persist-credentials: true
           sparse-checkout: |
-            src
-            scripts
-            configs
-            environment-eva047.yml
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
       - name: Provision isolated Conda environment and run Windows numerical preflight
         shell: powershell -NoProfile -command ". '{0}'"
         run: |
@@ -140,10 +142,11 @@ jobs:
           lfs: false
           persist-credentials: false
           sparse-checkout: |
-            src
-            scripts
-            configs
-            environment-eva047.yml
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
       - name: Run all 48 paired starts for the selected graph
         shell: powershell -NoProfile -command ". '{0}'"
         run: |
@@ -175,11 +178,12 @@ jobs:
           lfs: false
           persist-credentials: true
           sparse-checkout: |
-            src
-            scripts
-            configs
-            notes/experiments
-            results/snap
+            /src/
+            /scripts/
+            /configs/
+            /notes/experiments/
+            /results/snap/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
