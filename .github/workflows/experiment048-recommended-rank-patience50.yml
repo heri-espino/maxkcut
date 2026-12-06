@@ -1,0 +1,343 @@
+name: Experiment048 - recommended EVA rank, patience 50
+on:
+  push:
+    branches: [experiment048-recommended-rank-patience50]
+    paths: ['.github/workflows/experiment048-recommended-rank-patience50.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment048-recommended-rank-patience50
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/experiment048-recommended-rank-patience50'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' threadpoolctl 'psutil==7.2.2' 'h5py>=3.12,<4' matplotlib
+      - run: python -u scripts/experiment048_rounding.py test
+      - run: python -m py_compile scripts/experiment048_rounding.py scripts/experiment048_trace.py scripts/experiment048_report.py
+  round_float64:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64]
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - {graph: amazon, start: 0, end: 8}
+          - {graph: amazon, start: 8, end: 16}
+          - {graph: amazon, start: 16, end: 24}
+          - {graph: amazon, start: 24, end: 32}
+          - {graph: amazon, start: 32, end: 40}
+          - {graph: amazon, start: 40, end: 48}
+          - {graph: dblp, start: 0, end: 8}
+          - {graph: dblp, start: 8, end: 16}
+          - {graph: dblp, start: 16, end: 24}
+          - {graph: dblp, start: 24, end: 32}
+          - {graph: dblp, start: 32, end: 40}
+          - {graph: dblp, start: 40, end: 48}
+          - {graph: delaunay_n21, start: 0, end: 4}
+          - {graph: delaunay_n21, start: 4, end: 8}
+          - {graph: delaunay_n21, start: 8, end: 12}
+          - {graph: delaunay_n21, start: 12, end: 16}
+          - {graph: delaunay_n21, start: 16, end: 20}
+          - {graph: delaunay_n21, start: 20, end: 24}
+          - {graph: delaunay_n21, start: 24, end: 28}
+          - {graph: delaunay_n21, start: 28, end: 32}
+          - {graph: delaunay_n21, start: 32, end: 36}
+          - {graph: delaunay_n21, start: 36, end: 40}
+          - {graph: delaunay_n21, start: 40, end: 44}
+          - {graph: delaunay_n21, start: 44, end: 48}
+          - {graph: rgg_n_2_21, start: 0, end: 4}
+          - {graph: rgg_n_2_21, start: 4, end: 8}
+          - {graph: rgg_n_2_21, start: 8, end: 12}
+          - {graph: rgg_n_2_21, start: 12, end: 16}
+          - {graph: rgg_n_2_21, start: 16, end: 20}
+          - {graph: rgg_n_2_21, start: 20, end: 24}
+          - {graph: rgg_n_2_21, start: 24, end: 28}
+          - {graph: rgg_n_2_21, start: 28, end: 32}
+          - {graph: rgg_n_2_21, start: 32, end: 36}
+          - {graph: rgg_n_2_21, start: 36, end: 40}
+          - {graph: rgg_n_2_21, start: 40, end: 44}
+          - {graph: rgg_n_2_21, start: 44, end: 48}
+          - {graph: youtube, start: 0, end: 8}
+          - {graph: youtube, start: 8, end: 16}
+          - {graph: youtube, start: 16, end: 24}
+          - {graph: youtube, start: 24, end: 32}
+          - {graph: youtube, start: 32, end: 40}
+          - {graph: youtube, start: 40, end: 48}
+    steps:
+      - name: Guard exact physical runner and existing research processes
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw "Wrong runner: $env:RUNNER_NAME" }
+          if ($env:GITHUB_WORKSPACE -eq (Join-Path $env:USERPROFILE 'maxkcut')) { throw 'Refusing active checkout' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[234][0-9]' }
+          if ($active) { throw 'Another numerical research process is active; do not interrupt it' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
+      - name: Run verified recommended-rank rounding shard
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          . ./scripts/experiment043_vm.ps1
+          $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment048\recommended-rank-p50-v1'
+          New-Item -ItemType Directory -Force -Path $archive | Out-Null
+          $out=Join-Path $env:RUNNER_TEMP "e048-$env:GITHUB_RUN_ID-${{ matrix.graph }}-${{ matrix.start }}"
+          Add-Content $env:GITHUB_ENV "E048_OUTPUT=$out"
+          & $python -u scripts/experiment048_rounding.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Windows numerical preflight failed' }
+          & $python -u scripts/experiment048_rounding.py round --graph '${{ matrix.graph }}' --archive $archive --output $out --lo ${{ matrix.start }} --hi ${{ matrix.end }}
+          if ($LASTEXITCODE -ne 0) { throw 'Missing prerequisite or rounding interruption; checkpoints retained' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e048-${{ matrix.graph }}-${{ matrix.start }}
+          path: ${{ env.E048_OUTPUT }}/
+          if-no-files-found: error
+          retention-days: 90
+  round_outofcore:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - {graph: adaptive, start: 0, end: 4}
+          - {graph: adaptive, start: 4, end: 8}
+          - {graph: adaptive, start: 8, end: 12}
+          - {graph: adaptive, start: 12, end: 16}
+          - {graph: adaptive, start: 16, end: 20}
+          - {graph: adaptive, start: 20, end: 24}
+          - {graph: adaptive, start: 24, end: 28}
+          - {graph: adaptive, start: 28, end: 32}
+          - {graph: adaptive, start: 32, end: 36}
+          - {graph: adaptive, start: 36, end: 40}
+          - {graph: adaptive, start: 40, end: 44}
+          - {graph: adaptive, start: 44, end: 48}
+          - {graph: AS365, start: 0, end: 4}
+          - {graph: AS365, start: 4, end: 8}
+          - {graph: AS365, start: 8, end: 12}
+          - {graph: AS365, start: 12, end: 16}
+          - {graph: AS365, start: 16, end: 20}
+          - {graph: AS365, start: 20, end: 24}
+          - {graph: AS365, start: 24, end: 28}
+          - {graph: AS365, start: 28, end: 32}
+          - {graph: AS365, start: 32, end: 36}
+          - {graph: AS365, start: 36, end: 40}
+          - {graph: AS365, start: 40, end: 44}
+          - {graph: AS365, start: 44, end: 48}
+          - {graph: great-britain, start: 0, end: 4}
+          - {graph: great-britain, start: 4, end: 8}
+          - {graph: great-britain, start: 8, end: 12}
+          - {graph: great-britain, start: 12, end: 16}
+          - {graph: great-britain, start: 16, end: 20}
+          - {graph: great-britain, start: 20, end: 24}
+          - {graph: great-britain, start: 24, end: 28}
+          - {graph: great-britain, start: 28, end: 32}
+          - {graph: great-britain, start: 32, end: 36}
+          - {graph: great-britain, start: 36, end: 40}
+          - {graph: great-britain, start: 40, end: 44}
+          - {graph: great-britain, start: 44, end: 48}
+          - {graph: hugetrace-00000, start: 0, end: 4}
+          - {graph: hugetrace-00000, start: 4, end: 8}
+          - {graph: hugetrace-00000, start: 8, end: 12}
+          - {graph: hugetrace-00000, start: 12, end: 16}
+          - {graph: hugetrace-00000, start: 16, end: 20}
+          - {graph: hugetrace-00000, start: 20, end: 24}
+          - {graph: hugetrace-00000, start: 24, end: 28}
+          - {graph: hugetrace-00000, start: 28, end: 32}
+          - {graph: hugetrace-00000, start: 32, end: 36}
+          - {graph: hugetrace-00000, start: 36, end: 40}
+          - {graph: hugetrace-00000, start: 40, end: 44}
+          - {graph: hugetrace-00000, start: 44, end: 48}
+          - {graph: hugetric-00000, start: 0, end: 4}
+          - {graph: hugetric-00000, start: 4, end: 8}
+          - {graph: hugetric-00000, start: 8, end: 12}
+          - {graph: hugetric-00000, start: 12, end: 16}
+          - {graph: hugetric-00000, start: 16, end: 20}
+          - {graph: hugetric-00000, start: 20, end: 24}
+          - {graph: hugetric-00000, start: 24, end: 28}
+          - {graph: hugetric-00000, start: 28, end: 32}
+          - {graph: hugetric-00000, start: 32, end: 36}
+          - {graph: hugetric-00000, start: 36, end: 40}
+          - {graph: hugetric-00000, start: 40, end: 44}
+          - {graph: hugetric-00000, start: 44, end: 48}
+          - {graph: hugetric-00010, start: 0, end: 4}
+          - {graph: hugetric-00010, start: 4, end: 8}
+          - {graph: hugetric-00010, start: 8, end: 12}
+          - {graph: hugetric-00010, start: 12, end: 16}
+          - {graph: hugetric-00010, start: 16, end: 20}
+          - {graph: hugetric-00010, start: 20, end: 24}
+          - {graph: hugetric-00010, start: 24, end: 28}
+          - {graph: hugetric-00010, start: 28, end: 32}
+          - {graph: hugetric-00010, start: 32, end: 36}
+          - {graph: hugetric-00010, start: 36, end: 40}
+          - {graph: hugetric-00010, start: 40, end: 44}
+          - {graph: hugetric-00010, start: 44, end: 48}
+          - {graph: liveJournal, start: 0, end: 4}
+          - {graph: liveJournal, start: 4, end: 8}
+          - {graph: liveJournal, start: 8, end: 12}
+          - {graph: liveJournal, start: 12, end: 16}
+          - {graph: liveJournal, start: 16, end: 20}
+          - {graph: liveJournal, start: 20, end: 24}
+          - {graph: liveJournal, start: 24, end: 28}
+          - {graph: liveJournal, start: 28, end: 32}
+          - {graph: liveJournal, start: 32, end: 36}
+          - {graph: liveJournal, start: 36, end: 40}
+          - {graph: liveJournal, start: 40, end: 44}
+          - {graph: liveJournal, start: 44, end: 48}
+          - {graph: M6, start: 0, end: 4}
+          - {graph: M6, start: 4, end: 8}
+          - {graph: M6, start: 8, end: 12}
+          - {graph: M6, start: 12, end: 16}
+          - {graph: M6, start: 16, end: 20}
+          - {graph: M6, start: 20, end: 24}
+          - {graph: M6, start: 24, end: 28}
+          - {graph: M6, start: 28, end: 32}
+          - {graph: M6, start: 32, end: 36}
+          - {graph: M6, start: 36, end: 40}
+          - {graph: M6, start: 40, end: 44}
+          - {graph: M6, start: 44, end: 48}
+          - {graph: NLR, start: 0, end: 4}
+          - {graph: NLR, start: 4, end: 8}
+          - {graph: NLR, start: 8, end: 12}
+          - {graph: NLR, start: 12, end: 16}
+          - {graph: NLR, start: 16, end: 20}
+          - {graph: NLR, start: 20, end: 24}
+          - {graph: NLR, start: 24, end: 28}
+          - {graph: NLR, start: 28, end: 32}
+          - {graph: NLR, start: 32, end: 36}
+          - {graph: NLR, start: 36, end: 40}
+          - {graph: NLR, start: 40, end: 44}
+          - {graph: NLR, start: 44, end: 48}
+          - {graph: rgg_n_2_22, start: 0, end: 4}
+          - {graph: rgg_n_2_22, start: 4, end: 8}
+          - {graph: rgg_n_2_22, start: 8, end: 12}
+          - {graph: rgg_n_2_22, start: 12, end: 16}
+          - {graph: rgg_n_2_22, start: 16, end: 20}
+          - {graph: rgg_n_2_22, start: 20, end: 24}
+          - {graph: rgg_n_2_22, start: 24, end: 28}
+          - {graph: rgg_n_2_22, start: 28, end: 32}
+          - {graph: rgg_n_2_22, start: 32, end: 36}
+          - {graph: rgg_n_2_22, start: 36, end: 40}
+          - {graph: rgg_n_2_22, start: 40, end: 44}
+          - {graph: rgg_n_2_22, start: 44, end: 48}
+    steps:
+      - name: Guard exact physical runner and existing research processes
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          if ($env:RUNNER_NAME -ne 'action-runner-maxkut') { throw "Wrong runner: $env:RUNNER_NAME" }
+          if ($env:COMPUTERNAME -ne 'PCAG103A-15') { throw 'Wrong physical machine' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[234][0-9]' }
+          if ($active) { throw 'Another numerical research process is active; do not interrupt it' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
+      - name: Run verified recommended-rank rounding shard
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          . ./scripts/experiment047_vm.ps1
+          $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment048\recommended-rank-p50-v1'
+          New-Item -ItemType Directory -Force -Path $archive | Out-Null
+          $out=Join-Path $env:RUNNER_TEMP "e048-$env:GITHUB_RUN_ID-${{ matrix.graph }}-${{ matrix.start }}"
+          Add-Content $env:GITHUB_ENV "E048_OUTPUT=$out"
+          & $python -u scripts/experiment048_rounding.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Windows numerical preflight failed' }
+          & $python -u scripts/experiment048_rounding.py round --graph '${{ matrix.graph }}' --archive $archive --output $out --lo ${{ matrix.start }} --hi ${{ matrix.end }}
+          if ($LASTEXITCODE -ne 0) { throw 'Missing prerequisite or rounding interruption; checkpoints retained' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e048-${{ matrix.graph }}-${{ matrix.start }}
+          path: ${{ env.E048_OUTPUT }}/
+          if-no-files-found: error
+          retention-days: 90
+  report:
+    needs: [validate, round_float64, round_outofcore]
+    if: ${{ !cancelled() && needs.validate.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /notes/experiments/
+            /results/snap/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e048-*
+          path: ${{ runner.temp }}/e048-input
+        continue-on-error: true
+      - name: Generate audited partial-aware dashboards
+        run: |
+          python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' threadpoolctl psutil h5py matplotlib pymupdf
+          python scripts/experiment048_report.py --artifacts "$RUNNER_TEMP/e048-input" --output "$RUNNER_TEMP/e048-report"
+          python -c "import json,pathlib,os,fitz; p=pathlib.Path(os.environ['RUNNER_TEMP'])/'e048-report'; c=json.loads((p/'coverage.json').read_text()); files=list(p.glob('*.pdf')); assert len(files)==(7 if c['complete'] else 0); assert all(len(fitz.open(f))>=len(c['complete']) for f in files)"
+          cp notes/experiments/experiment048-recommended-rank-patience50.md "$RUNNER_TEMP/e048-report/README.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment048-recommended-rank-patience50-reports
+          path: ${{ runner.temp }}/e048-report/
+          if-no-files-found: error
+      - name: Publish compact outputs and coverage
+        run: |
+          set -euo pipefail
+          target="results/snap/experiment048-recommended-rank-patience50/run-$GITHUB_RUN_ID"
+          mkdir -p "$target"
+          cp -a "$RUNNER_TEMP/e048-report/." "$target/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m 'Archive Experiment048 audited dashboards and coverage'
+          git fetch origin experiment048-recommended-rank-patience50
+          git rebase FETCH_HEAD
+          git push origin HEAD:experiment048-recommended-rank-patience50
