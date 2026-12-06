@@ -16,6 +16,8 @@ import math
 import os
 import platform
 import shutil
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -94,6 +96,39 @@ def source_identity():
         "machine": platform.node(),
         "runner_name": os.environ.get("RUNNER_NAME"),
     }
+
+
+LEGACY_SOURCE = Path("scripts/experiment047_eva_82ef589.py.txt")
+EVA_SOURCE_KEY = "scripts/experiment047_eva.py"
+
+
+def compatible_source_identity(recorded, expected):
+    """Allow only the exact pre-repair EVA source, not arbitrary stale factors.
+
+    The preserved Git blob is from run 47450244994 (82ef589). The repair
+    changes process orchestration and Windows memory management, not the
+    numerical kernel, rank, seed or configuration. All other identity fields
+    must match exactly. Original factor receipts are never rewritten.
+    """
+    if recorded == expected:
+        return True
+    if not isinstance(recorded, dict) or not isinstance(expected, dict):
+        return False
+    if not LEGACY_SOURCE.is_file():
+        return False
+    old = LEGACY_SOURCE.read_bytes().replace(b"\r\n", b"\n")
+    allowed = {hashlib.sha256(old).hexdigest(),
+               hashlib.sha256(old.replace(b"\n", b"\r\n")).hexdigest()}
+    previous_sources = recorded.get("sources", {})
+    if previous_sources.get(EVA_SOURCE_KEY) not in allowed:
+        return False
+    current_sources = expected.get("sources", {})
+    if EVA_SOURCE_KEY not in current_sources:
+        return False
+    normalized = {**recorded, "sources": {
+        **previous_sources, EVA_SOURCE_KEY: current_sources[EVA_SOURCE_KEY]
+    }}
+    return normalized == expected
 
 
 def factor_bytes(spec, precision: str) -> int:
@@ -255,8 +290,8 @@ def trim_process_working_set():
         # Linux CI has no large mapped factors; this is only a best-effort
         # allocator trim for local smoke tests.
         try:
-            import ctypes.util
-            libc = ctypes.CDLL(ctypes.util.find_library("c") or None)
+            from ctypes.util import find_library
+            libc = ctypes.CDLL(find_library("c") or None)
             if hasattr(libc, "malloc_trim"):
                 libc.malloc_trim(0)
         except Exception:
@@ -550,8 +585,18 @@ def write_q16_checkpoint(path: Path, q, scales, state, rng, in_progress=False):
 
 def load_q16_checkpoint(path: Path, expected_identity, n: int, p: int, memory_guard=None):
     state = read_json(path)
-    if state.get("identity") != expected_identity:
-        raise ValueError("Quantized EVA checkpoint identity mismatch")
+    recorded = state.get("identity")
+    if recorded != expected_identity:
+        if not isinstance(recorded, dict):
+            raise ValueError("Quantized EVA checkpoint identity mismatch")
+        old_source = recorded.get("experiment_source_identity")
+        new_source = expected_identity.get("experiment_source_identity")
+        normalized = {**recorded, "experiment_source_identity": new_source}
+        if normalized != expected_identity or not compatible_source_identity(old_source, new_source):
+            raise ValueError("Quantized EVA checkpoint identity mismatch")
+        # In-progress state still restarts from the frozen seed below.
+        # For a valid committed checkpoint, the caller records old provenance.
+        state["identity"] = expected_identity
     if state.get("in_progress"):
         return None, None, state
     qpath = path.parent / state.get("q_file", "")
@@ -733,8 +778,13 @@ def verify_factor(folder: Path, spec, identity, memory_guard=None):
     meta_path = folder / "factor.json"
     meta = read_json(meta_path)
     rank = recommended_rank(spec["n"])
-    if meta.get("identity") != identity or meta.get("rank") != rank:
+    recorded_identity = meta.get("identity")
+    if not compatible_source_identity(recorded_identity, identity) or meta.get("rank") != rank:
         raise RuntimeError(f"{spec['name']}: factor identity/rank mismatch")
+    if meta.get("storage") != spec["storage"]:
+        raise RuntimeError(f"{spec['name']}: factor storage mismatch")
+    # Internal receipts must agree with the original, unmodified identity.
+    identity = recorded_identity
     solver_identity = meta.get("solver_identity", {})
     if solver_identity.get("source_identity") != identity:
         raise RuntimeError(f"{spec['name']}: solver source identity mismatch")
@@ -742,8 +792,10 @@ def verify_factor(folder: Path, spec, identity, memory_guard=None):
     if eva_identity.get("experiment_source_identity") != identity:
         raise RuntimeError(f"{spec['name']}: checkpoint source identity mismatch")
     graph_meta = read_json(folder / "graph.json")
-    if graph_meta != meta.get("graph"):
+    if graph_meta != meta.get("graph") or graph_meta.get("spec") != spec:
         raise RuntimeError(f"{spec['name']}: graph metadata mismatch")
+    if sha256_file(folder / "source.mat") != graph_meta["source_sha256"]:
+        raise RuntimeError(f"{spec['name']}: source MATLAB SHA mismatch")
     if sha256_file(folder / "graph.npz") != graph_meta["csr_file_sha256"]:
         raise RuntimeError(f"{spec['name']}: graph CSR SHA mismatch")
     files = meta["factor_files"]
@@ -806,6 +858,7 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
         meta = verify_factor(folder, spec, identity, memory_guard=memory_guard)
         copy_small_file(meta_path, summary / name / "factor.json")
         copy_small_file(folder / "graph.json", summary / name / "graph.json")
+        copy_small_file(folder / "eva-sweeps.jsonl", summary / name / "eva-sweeps.jsonl")
         print(f"{name}: verified completed {precision} factor; skipping", flush=True)
         return {
             "graph": name, "rank": rank, "storage": precision, "status": "verified_existing",
@@ -867,6 +920,10 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
             )
             e42.check_space(folder)
 
+    prior_checkpoint_source = None
+    old_checkpoint = folder / "eva-q16-state.json"
+    if old_checkpoint.is_file():
+        prior_checkpoint_source = read_json(old_checkpoint).get("identity", {}).get("experiment_source_identity")
     with threadpool_limits(limits=1):
         if precision == "float64":
             eva64.vector_objective = e42.chunked_objective
@@ -977,6 +1034,7 @@ def factor_one(spec, archive: Path, identity: dict, cfg, summary: Path):
             else "sweep_limit"
         ),
         "solver_identity": expected_solver,
+        "prior_checkpoint_source_identity": prior_checkpoint_source,
     }
     write_json(meta_path, factor_meta)
     # Release the in-memory factor before the independent memory-mapped audit.
@@ -1006,6 +1064,37 @@ def copy_small_file(source: Path, destination: Path):
     if source.is_file():
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
+
+
+def wait_for_graph_memory(spec, archive, cfg, timeout=180):
+    if (archive / spec["name"] / "factor.json").is_file():
+        return  # Existing factors are verified blockwise, not re-solved.
+    deadline = time.monotonic() + timeout
+    while True:
+        available = int(psutil.virtual_memory().available)
+        plan = resource_plan(spec, available, shutil.disk_usage(archive).free, cfg)
+        if plan["ram_ok"] and available >= cfg["memory"]["min_available_ram_bytes"]:
+            return
+        if time.monotonic() >= deadline:
+            raise MemoryError(f"{spec['name']}: RAM still below unchanged planning budget after recovery polling: {plan}")
+        print(f"{spec['name']}: waiting for available RAM after prior graph process exit: {available/1e9:.2f} GB", flush=True)
+        time.sleep(5)
+
+
+def run_one_child(name, archive, summary):
+    if os.environ.get("RUNNER_NAME") != EXPECTED_RUNNER or os.environ.get("COMPUTERNAME") != EXPECTED_COMPUTER:
+        raise RuntimeError("Wrong runner or physical VM")
+    cfg = read_json(CONFIG)
+    spec = next(s for s in cfg["graphs"] if s["name"] == name)
+    receipt = summary / name / "factor-result.json"
+    try:
+        configure_process_working_set_limit(int(cfg["memory"]["max_process_rss_bytes"]))
+        result = factor_one(spec, archive, source_identity(), cfg, summary)
+        write_json(receipt, result)
+    except Exception as exc:
+        write_json(receipt, {"graph": name, "status": "failed",
+                             "exception": type(exc).__name__, "message": str(exc)})
+        raise
 
 
 def run_all(archive: Path, summary: Path):
@@ -1041,13 +1130,8 @@ def run_all(archive: Path, summary: Path):
     })
     for row in plan:
         print("EVA plan", json.dumps(row, sort_keys=True), flush=True)
-        if not row["ram_ok"]:
-            raise MemoryError(
-                f"{row['graph']}: {row['storage']} at recommended rank {row['rank']} "
-                f"requires {row['estimated_ram_bytes']/1e9:.2f} GB; live budget is "
-                f"{row['ram_budget_bytes']/1e9:.2f} GB. No rank reduction or "
-                "precision fallback is permitted."
-            )
+    # Recheck live RAM in each fresh graph process, rather than rejecting
+    # the whole batch based on a transient initial memory snapshot.
     if disk_need > free_disk:
         raise OSError(
             f"Experiment047 needs {disk_need/1e9:.2f} GB free for all ten factors, "
@@ -1066,7 +1150,24 @@ def run_all(archive: Path, summary: Path):
     })
     for spec in ordered:
         try:
-            result = factor_one(spec, archive, identity, cfg, summary)
+            # A separate process releases all memory maps, native allocations
+            # and traceback references even if a graph fails mid-initialization.
+            name = spec["name"]
+            receipt = summary / name / "factor-result.json"
+            receipt.unlink(missing_ok=True)
+            wait_for_graph_memory(spec, archive, cfg)
+            completed = subprocess.run([
+                sys.executable, "-u", str(Path(__file__).resolve()), "factor-one",
+                "--graph", name, "--archive", str(archive), "--summary", str(summary),
+            ], check=False)
+            if completed.returncode != 0:
+                if receipt.is_file():
+                    error = read_json(receipt)
+                    raise RuntimeError(f"{error.get('exception')}: {error.get('message')}")
+                raise RuntimeError(f"Graph subprocess exited {completed.returncode} without a receipt")
+            result = read_json(receipt)
+            if result.get("graph") != name or result.get("status") not in ("computed", "verified_existing"):
+                raise RuntimeError(f"{name}: invalid subprocess result receipt")
             results.append(result)
         except Exception as exc:
             failures.append({
@@ -1108,6 +1209,18 @@ def test():
     hard_limit = int(memory["max_process_rss_bytes"])
     assert 0 < trim_target < hard_limit
     working_set = configure_process_working_set_limit(hard_limit)
+    # Regression: explicitly execute the previously untested trim path.
+    trim_process_working_set()
+    current_identity = source_identity()
+    legacy = LEGACY_SOURCE.read_bytes().replace(b"\r\n", b"\n")
+    for data in (legacy, legacy.replace(b"\n", b"\r\n")):
+        prior = {**current_identity, "sources": {
+            **current_identity["sources"], EVA_SOURCE_KEY: hashlib.sha256(data).hexdigest()
+        }}
+        assert compatible_source_identity(prior, current_identity)
+        assert not compatible_source_identity({**prior, "numpy": "wrong"}, current_identity)
+        bad = {**prior, "sources": {**prior["sources"], EVA_SOURCE_KEY: "0"*64}}
+        assert not compatible_source_identity(bad, current_identity)
     if os.name == "nt":
         assert working_set is not None
         assert working_set["maximum_bytes"] == hard_limit
@@ -1205,7 +1318,8 @@ def test():
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=("test", "factor"))
+    parser.add_argument("stage", choices=("test", "factor", "factor-one"))
+    parser.add_argument("--graph")
     parser.add_argument("--archive", type=Path)
     parser.add_argument("--summary", type=Path)
     args = parser.parse_args()
@@ -1214,4 +1328,9 @@ if __name__ == "__main__":
     else:
         if args.archive is None or args.summary is None:
             parser.error("factor requires --archive and --summary")
-        run_all(args.archive, args.summary)
+        if args.stage == "factor-one":
+            if not args.graph:
+                parser.error("factor-one requires --graph")
+            run_one_child(args.graph, args.archive, args.summary)
+        else:
+            run_all(args.archive, args.summary)
