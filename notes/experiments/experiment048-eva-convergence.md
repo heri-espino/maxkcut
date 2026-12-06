@@ -1,0 +1,12 @@
+# Experiment048 — recommended-rank EVA convergence, SDP only
+
+## Objective
+Isolate embedding quality and solver convergence from GW, HS, Centroid-HS and KMeansNM. Those algorithms are explicitly deferred. E047 logs show the 20-minute limit, not a 20-sweep cap; its last five sweeps improved RGG n2 22 by 0.0561%, LiveJournal by 0.1137%, M6 by 0.0236%.
+
+## Frozen protocol
+Ten E047 SNAP/DIMACS10 graphs; same rank ceil(sqrt(2(n+1))), seed 2026, row-scaled int16 factors and float64 accumulation, original sequential EVA kernel, angular tolerance 0.001 radians, max 10000 sweeps. Five cumulative solver hours (18000 s including any baseline solve), checked at original five-sweep checkpoints; may overshoot by checkpoint/audit time. Separate E048 archive on PCAG103A-15, runner action-runner-maxkut, same isolated maxkcut-eva047 Conda. One graph job at a time, 420 minute job timeout including preparation and audits. Original 40 GB hard RSS and 8 GiB reserve preserved.
+
+Completed E047 factors are verified against exact original source identity and hashes, copied (never hard-linked) into E048, and resumed from the committed RNG/sweep receipt. New provenance and initial hash are logged. Graphs without complete audited E047 factors start from seed; any interrupted E047 factor is left untouched. Original graph files may be shared only as immutable verified files. Hourly E048 snapshots are additional full factor copies, disk-gated; they enable recovery of interrupted in-place sweeps from the latest committed snapshot, or from the E047 baseline if none exists. No guarantee of hard five-hour stop or global SDP optimality. Angular stationarity can be obstructed by quantization or zero local fields. Save every sweep's objective, elapsed time, angle and memory. Publish per-graph factor manifests, baseline trace, summary CSV and coverage; large arrays remain in VM archive with checksums. No claim of improved cut until a separate rounding study.
+
+## Reproduction
+Workflow .github/workflows/experiment048-eva-convergence.yml. Hosted and Windows synthetic warm-continuation/immutable-source/snapshot tests; existing E047 regression tests on hosted validation. Reuse same VM guard; shared concurrency group deliberately supersedes E047's running 20-minute factor + rounding workflow to prevent overlap. A currently interrupted E047 sweep may be incomplete; previously finalized factors are never overwritten. New E048 branch, no merge. Rerun failed graph jobs only; inspect coverage and stop reasons first. No numerical E048 results claimed before completion.

@@ -1,0 +1,135 @@
+name: Experiment048 - five-hour EVA convergence (SDP only)
+on:
+  push:
+    branches: [experiment048-eva-convergence]
+    paths:
+      - '.github/workflows/experiment048-eva-convergence.yml'
+      - 'scripts/experiment048_eva.py'
+      - 'configs/experiment048-eva-convergence.json'
+  workflow_dispatch:
+permissions:
+  contents: write
+# Supersede E047 recovery to prevent rounding and competing VM work.
+concurrency:
+  group: experiment047-recommended-rank-40gb-outofcore
+  cancel-in-progress: true
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/experiment048-eva-convergence'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src:scripts
+      NUMBA_NUM_THREADS: '1'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' 'threadpoolctl>=3.4' 'psutil==7.2.2' 'h5py>=3.12,<4'
+      - run: |
+          python -u scripts/experiment047_eva.py test
+          python -u scripts/experiment048_eva.py test
+          python -m py_compile scripts/experiment048_eva.py
+  factor:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 420
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        graph: [rgg_n_2_22, liveJournal, M6, adaptive, great-britain, hugetric-00010, hugetric-00000, hugetrace-00000, NLR, AS365]
+    steps:
+      - name: Verify dedicated Windows runner and absence of competing processes
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          if ($env:RUNNER_NAME -ne 'action-runner-maxkut' -or $env:COMPUTERNAME -ne 'PCAG103A-15') { throw 'Wrong runner or VM' }
+          $active = Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'python.exe' -or $_.Name -eq 'pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345678]' }
+          if ($active) { $active | Format-List ProcessId,Name,CommandLine; throw 'Other MaxKCut numerical process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
+      - name: Reuse isolated Conda environment and preflight
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          . ./scripts/experiment047_vm.ps1
+          & $python -u scripts/experiment048_eva.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Windows E048 preflight failed' }
+      - name: Optimize SDP to five cumulative hours or angular convergence
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          . ./scripts/experiment047_vm.ps1
+          $source = $archive
+          $target = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment048\snap-recommended-rank-five-hour-v1'
+          $summary = Join-Path $env:RUNNER_TEMP "e048-$env:GITHUB_RUN_ID-${{ matrix.graph }}"
+          New-Item -ItemType Directory -Force -Path $summary | Out-Null
+          Add-Content $env:GITHUB_ENV "E048_SUMMARY=$summary"
+          & $python -u scripts/experiment048_eva.py factor --graph '${{ matrix.graph }}' --archive $target --summary $summary --source $source
+          if ($LASTEXITCODE -ne 0) { throw 'E048 SDP solve failed; recover from committed state or snapshot' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e048-factor-${{ matrix.graph }}
+          path: ${{ env.E048_SUMMARY }}/
+          if-no-files-found: warn
+          retention-days: 90
+  archive:
+    needs: factor
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /results/snap/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e048-factor-*
+          path: ${{ runner.temp }}/e048
+      - name: Publish auditable SDP manifests and sweep trajectories
+        run: |
+          set -euo pipefail
+          target="results/snap/experiment048-eva-convergence/run-${GITHUB_RUN_ID}"
+          mkdir -p "$target"
+          cp -a "$RUNNER_TEMP/e048/." "$target/"
+          python - "$target" <<'PY'
+          import csv,json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1])
+          rows=[]
+          for f in sorted(p.rglob('factor.json')):
+              m=json.loads(f.read_text())
+              b=f.with_name('baseline.json')
+              baseline=json.loads(b.read_text()) if b.is_file() else {}
+              old=baseline.get('objective')
+              new=m['eva']['objective']
+              rows.append(dict(graph=f.parent.name,rank=m['rank'],sweeps=m['eva']['sweeps'],elapsed_seconds=m['eva']['elapsed_seconds'],objective=new,baseline_objective=old,relative_gain=(new-old)/old if old else None,max_angle=m['eva']['max_angle'],stop_reason=m['stop_reason'],factor_sha256=m['factor_sha256']))
+          fields=['graph','rank','sweeps','elapsed_seconds','objective','baseline_objective','relative_gain','max_angle','stop_reason','factor_sha256']
+          with (p/'summary.csv').open('w',newline='') as stream:
+              w=csv.DictWriter(stream,fieldnames=fields);w.writeheader();w.writerows(rows)
+          (p/'coverage.json').write_text(json.dumps({'completed':len(rows),'expected':10,'complete':len(rows)==10},indent=2)+'\n')
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive Experiment048 SDP convergence manifests"
+          git push origin HEAD:experiment048-eva-convergence
