@@ -27,6 +27,14 @@ jobs:
             /configs/
             /environment-eva049.yml
           sparse-checkout-cone-mode: false
+      - name: Parse provisioning script before sending to VM
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/bootstrap_pcbi102_21.ps1'), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) { $errors | Format-List; throw 'PowerShell syntax validation failed' }
+          Write-Host 'PowerShell parser passed'
       - name: Stage minimal source bundle
         run: |
           set -euo pipefail
