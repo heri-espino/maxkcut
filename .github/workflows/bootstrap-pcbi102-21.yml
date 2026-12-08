@@ -1,0 +1,85 @@
+name: Bootstrap PCBI102-21 - existing Conda and hardware validation
+on:
+  push:
+    branches: [infra/pcbi102-21-bootstrap]
+    paths:
+      - '.github/workflows/bootstrap-pcbi102-21.yml'
+      - 'scripts/bootstrap_pcbi102_21.ps1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pcbi102-21-bootstrap
+  cancel-in-progress: false
+jobs:
+  source:
+    if: github.ref == 'refs/heads/infra/pcbi102-21-bootstrap'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva049.yml
+          sparse-checkout-cone-mode: false
+      - name: Parse provisioning script before sending to VM
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile((Join-Path $PWD 'scripts/bootstrap_pcbi102_21.ps1'), [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) { $errors | Format-List; throw 'PowerShell syntax validation failed' }
+          Write-Host 'PowerShell parser passed'
+      - name: Stage minimal source bundle
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD > bootstrap-source-commit.txt
+          test "$(cat bootstrap-source-commit.txt)" = "$GITHUB_SHA"
+          test -f scripts/bootstrap_pcbi102_21.ps1
+          test -f scripts/experiment049_eva.py
+          test -f scripts/experiment044_rank_comparison.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcbi102-21-source-${{ github.run_id }}
+          path: |
+            src/
+            scripts/
+            configs/
+            environment-eva049.yml
+            bootstrap-source-commit.txt
+          if-no-files-found: error
+          retention-days: 7
+  bootstrap:
+    needs: source
+    runs-on: [self-hosted, Windows, X64, pcbi102-21]
+    timeout-minutes: 120
+    steps:
+      - name: Guard exact target
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          if ($env:RUNNER_NAME -ine 'PCBI102-21' -or $env:COMPUTERNAME -ine 'PCBI102-21') { throw 'Wrong physical runner' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[23456789]' }
+          if ($active) { throw 'Another numerical process is active' }
+          $source = Join-Path $env:RUNNER_TEMP "pcbi102-21-source-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          Add-Content $env:GITHUB_ENV "MAXKCUT_SOURCE=$source"
+      - uses: actions/download-artifact@v4
+        with:
+          name: pcbi102-21-source-${{ github.run_id }}
+          path: ${{ env.MAXKCUT_SOURCE }}
+      - name: Provision existing Conda and validate numerical backends
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $script = Join-Path $env:MAXKCUT_SOURCE 'scripts\bootstrap_pcbi102_21.ps1'
+          & $script -SourceCommit $env:GITHUB_SHA
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.MAXKCUT_BOOTSTRAP_RECEIPT != '' }}
+        with:
+          name: pcbi102-21-bootstrap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.MAXKCUT_BOOTSTRAP_RECEIPT }}/
+          retention-days: 90
+          if-no-files-found: warn
