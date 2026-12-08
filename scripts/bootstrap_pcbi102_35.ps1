@@ -12,6 +12,7 @@ $conda = Join-Path $root 'Scripts\conda.exe'
 $archive = Join-Path $env:USERPROFILE 'maxkcut-archives'
 $receipt = Join-Path $runtime 'bootstrap-receipts'
 New-Item -ItemType Directory -Force -Path $runtime,$archive,$receipt | Out-Null
+if ($env:GITHUB_ENV) { Add-Content $env:GITHUB_ENV "MAXKCUT_BOOTSTRAP_RECEIPT=$receipt" }
 $cpu = Get-CimInstance Win32_Processor
 $machine = Get-CimInstance Win32_ComputerSystem
 $disks = Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3'
