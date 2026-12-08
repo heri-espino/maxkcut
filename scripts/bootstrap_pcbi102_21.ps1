@@ -5,6 +5,9 @@ if ($env:RUNNER_NAME -and $env:RUNNER_NAME -ine 'PCBI102-21') { throw 'Wrong run
 if ($SourceCommit -notmatch '^[0-9a-f]{40}
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $repo
+if (Test-Path (Join-Path $repo 'bootstrap-source-commit.txt')) {
+    if ((Get-Content (Join-Path $repo 'bootstrap-source-commit.txt') -Raw).Trim() -ne $SourceCommit) { throw 'Source bundle commit mismatch' }
+}
 $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[23456789]' }
 if ($active) { throw 'Research process active; provisioning deferred to avoid interference' }
 $runtime = Join-Path $env:LOCALAPPDATA 'maxkcut-runtime'
@@ -56,7 +59,7 @@ function Run-Env {
     & $conda run --no-capture-output --prefix $Prefix @Arguments
     if ($LASTEXITCODE -ne 0) { throw "Validation failed: $($Arguments -join ' ')" }
 }
-Run-Env -Prefix $prefix -Arguments @('python','-c','import sys,numpy,scipy,numba,psutil,h5py,cvxpy,threadpoolctl,matplotlib,pandas,sklearn; print(sys.version); print(numpy.__version__,scipy.__version__,numba.__version__); print("RAM",psutil.virtual_memory()); print("CVXPY",cvxpy.installed_solvers())')
+Run-Env -Prefix $prefix -Arguments @('python','-c','import sys,numpy,scipy,numba,psutil,h5py,cvxpy,threadpoolctl,matplotlib,pandas,sklearn; print(sys.version); print(numpy.__version__,scipy.__version__,numba.__version__); print(psutil.virtual_memory()); print(cvxpy.installed_solvers())')
 Run-Env -Prefix $prefix -Arguments @('python','-u','scripts/experiment044_rank_comparison.py','test')
 Run-Env -Prefix $prefix -Arguments @('python','-u','scripts/experiment049_eva.py','test','--backend','cpu')
 & $conda list --explicit --prefix $prefix | Set-Content -Encoding ASCII (Join-Path $receipt 'cpu-explicit.txt')
