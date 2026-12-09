@@ -64,6 +64,8 @@ Let \(X=YY^\top\) be a factorization of a feasible matrix, where \(Y\in\RR^{n\ti
 \]
 The analysis below treats \(Y\) as fixed. It does not require that the factor be obtained by a particular SDP solver or factorization procedure. When \(X\) is an optimal SDP solution, we say that \(Y\) is an optimal factor.
 
+For the nontrivial sweep and tangent-search analysis, we assume \(d\geq2\), so that \(r^\perp\) contains unit tangent directions. The rank-one case \(d=1\) has no nontrivial tangent search and is outside the iterative method considered here.
+
 \begin{definition}[Hyperplane rounding map]
 For \(t\in\RR\), define
 \[
@@ -355,6 +357,10 @@ which is isomorphic to \(\SSph^{d-2}\).
 The projection \(P_rz\), viewed as a random vector in the \((d-1)\)-dimensional subspace \(r^\perp\), is a centered Gaussian with identity covariance on that subspace. Its distribution is invariant under every orthogonal transformation that fixes \(r\). Consequently, its direction is rotationally invariant on the unit sphere of \(r^\perp\), and hence uniform.
 \end{proof}
 
+\begin{remark}[Policy independence]
+The exactness, complexity, and monotonicity statements do not depend on how the tangent direction is selected. A deterministic, adaptive, or learned policy can be composed with the same exact sweep. Uniform sampling is used only for the probability calculations below.
+\end{remark}
+
 \subsection{Monotone iteration}
 
 Let \(\operatorname{Sweep}(r,u)\) denote the best value returned by Algorithm~\ref{alg:arc-sweep}. The repeated method starts from a normal \(r_0\), proposes a random tangent direction at the current normal, performs an exact arc sweep, and accepts only a strict improvement.
@@ -581,7 +587,15 @@ for every realization of \(r_0\). Then
   \left(\OPT(G)-\Wneg\right),
   \label{eq:signed-gw-bound}
 \end{equation}
-where \(\alpha_{\mathrm{GW}}\approx0.87856\) is the Goemans--Williamson constant.
+where
+\[
+  \alpha_{\mathrm{GW}}
+  =
+  \min_{0<\phi\leq\pi}
+  \frac{2\phi}{\pi(1-\cos\phi)}
+  \approx0.87856
+\]
+is the Goemans--Williamson constant.
 \end{theorem}
 
 \begin{proof}
