@@ -1,4 +1,32 @@
+\section{Embedding dimension and the SDP rank}
+Let \(\mathcal E_n=\{X\in\mathbb S^n:X\succeq0,\ \operatorname{diag}(X)=\mathbf 1\}\) denote the Max-Cut elliptope. It is compact, and its defining affine map has \(n\) independent constraints. The Barvinok--Pataki rank bound \citep{barvinok1995,pataki1998} therefore guarantees that at least one optimal extreme-point solution \(X^\star\) has rank \(r\) satisfying
+\begin{equation}
+  \frac{r(r+1)}{2}\leq n,
+  \qquad
+  r\leq r_{\mathrm{BP}}
+  :=\left\lfloor\frac{\sqrt{8n+1}-1}{2}\right\rfloor.
+  \label{eq:bp-rank}
+\end{equation}
+Consequently, a factor \(X=YY^\top\) with \(Y\in\mathbb R^{n\times p}\) and \(p\geq r_{\mathrm{BP}}\) is expressive enough to represent at least one optimal SDP solution. This is an existence statement about the convex SDP; it does not say that every feasible or optimal matrix has this rank.
+
+For the prescribed-rank EVA experiments, we use the conservative dimension
+\begin{equation}
+  \boxed{p=\left\lceil\sqrt{2(n+1)}\right\rceil.}
+  \label{eq:recommended-rank}
+\end{equation}
+This is the recommended factor width used by EVA \citep{eva2026}. This convenient integer choice is slightly larger than the tight Barvinok--Pataki rank ceiling. It also satisfies the Burer--Monteiro dimension condition
+\begin{equation}
+  \frac{p(p+1)}{2}>n,
+  \label{eq:bm-rank-condition}
+\end{equation}
+because \(p^2\geq2(n+1)\), and hence \(p(p+1)/2\geq n+1+p/2>n\). The factor width \(d\) used below is set to this \(p\) in these experiments. The 71 archived G-set factors reused by the Experiment038 rounding study were generated under this automatic-rank rule; Experiment038 itself performs no new EVA solve.
+
+The distinction between the two rank results is important. The Barvinok--Pataki bound concerns the existence of a low-rank optimal extreme point. The Burer--Monteiro theory concerns critical points of the non-convex factorization \(X=YY^\top\). In particular, Boumal, Voroninski and Bandeira \citep{boumal2020} show that, under their regularity assumption, if \(p(p+1)/2>\operatorname{rank}(\mathcal A)\), then for almost every cost matrix every point satisfying the first- and second-order necessary optimality conditions of the factorized problem is globally optimal for the SDP. For Max-Cut, \(\mathcal A(X)=\operatorname{diag}(X)\), so \(\operatorname{rank}(\mathcal A)=n\). The regularity condition holds: for a feasible \(Y\), the matrices \(e_i e_i^\top Y\) have disjoint row supports and are nonzero because \(\|y_i\|_2=1\).
+
+This is a generic-cost result, not a guarantee for every graph instance. Indeed, O'Carroll, Srinivas and Vijayaraghavan \citep{ocarroll2022} construct Max-Cut instances with spurious local minima even above the Barvinok--Pataki rank threshold. Moreover, a finite EVA run need not have reached a second-order critical point merely because its objective has stabilized. We therefore use \eqref{eq:recommended-rank} as a theory-motivated factor width for the low-rank SDP factorization, not as a certificate that a particular computed factor is globally optimal. The achieved EVA objective and convergence diagnostics remain numerical evidence and must be reported as such.
+
 \section{Fixed-embedding rounding}
+
 Let \(G=(V,E,w)\) be an undirected graph with \(n=|V|\), \(m=|E|\), no self-loops and real (possibly negative) edge weights. A spin vector \(x\in\{-1,1\}^n\) defines a cut of weight
 \begin{equation}
 \cut(x)=\frac12\sum_{\{i,j\}\in E}w_{ij}(1-x_ix_j).
@@ -15,6 +43,9 @@ We use a fixed, numerically computed factor obtained with EVA \citep{eva2026}; n
 x_i(r)=2\mathbf 1\{y_i^\top r>0\}-1,\qquad F(r)=\cut(x(r)).
 \]
 GW draws an isotropic Gaussian \(z\sim N(0,I_d)\), sets \(r=z/\|z\|_2\), and evaluates one cut. Our objective is instead to search for better normals while retaining the original factor and the best observed cut. Monotone retention of a GW start does not by itself establish a new worst-case approximation ratio; in particular, an approximate low-rank factor need not be an optimal SDP solution.
+
+\paragraph{Geometric intuition.}
+The rows \(y_i\) are points on the unit sphere, and the normal \(r\) defines the hyperplane \(H(r)=\{z:z^\top r=0\}\) through the origin. The sign of \(y_i^\top r\) records on which side of this hyperplane vertex \(i\) lies. Rotating the normal rotates the hyperplane and changes a vertex's label only when the hyperplane passes through its embedded point, that is, when \(y_i^\top r(\theta)=0\). Along one great semicircle, each vertex contributes at most one such crossing. The cut as a function of angle is therefore a step function with at most \(n\) events and at most \(n+1\) open intervals. Hyperplane Sweep is an exact one-dimensional search over all partitions encountered on that geodesic, rather than a grid search over angles or a global optimization over the entire sphere.
 
 \section{Event-driven great-semicircle search}
 For a unit tangent \(u\) satisfying \(r^\top u=0\), rotate the normal along the open semicircle
@@ -113,10 +144,90 @@ CHS & \(O(nd+m+n\log n)\)\\
 \end{table}
 The centroid computations in CHS add \(O(nd)\) work, already present in the sweep bound. An HS/CHS attempt explores up to \(n+1\) intervals while a GW or Lloyd attempt scores one new partition; equal iteration counts therefore do not represent equal computational budgets.
 
+\section{Parallel multi-direction Hyperplane Sweep}
+A single HS attempt explores one great semicircle through the current normal. We obtain a parallel variant by exploring \(B\) independently sampled tangent directions from the same incumbent and accepting only the best result. We call this method \emph{Parallel Hyperplane Sweep} (PHS-\(B\)); Experiment052 uses \(B=32\).
+
+At incumbent \(r_t\), draw independent \(z_1,\ldots,z_B\sim N(0,I_d)\) and project them onto its tangent space:
+\begin{equation}
+  u_j=\frac{P_{r_t}z_j}{\|P_{r_t}z_j\|_2},
+  \qquad P_{r_t}=I_d-r_tr_t^\top,
+  \qquad j=1,\ldots,B.
+  \label{eq:phs-tangents}
+\end{equation}
+Conditionally on \(r_t\), each \(u_j\) is isotropic on the unit sphere in \(r_t^\perp\). For every \(j\), independently run Algorithm~\ref{alg:sweep} on
+\[
+  r_{t,j}(\theta)=r_t\cos\theta+u_j\sin\theta,
+  \qquad -\pi/2<\theta<\pi/2,
+\]
+and let \((\theta_j^\star,x_j^\star)\) denote the best reconstructed, independently rescored candidate on that arc. The next incumbent is
+\begin{equation}
+  j^\star\in\arg\max_{1\leq j\leq B}
+       \cut(x_j^\star),\qquad
+  r_{t+1}=
+  \begin{cases}
+    r_{t,j^\star}(\theta_{j^\star}^\star),
+       & \cut(x_{j^\star}^\star)>\cut(x(r_t))+\tau,\\
+    r_t,&\text{otherwise},
+  \end{cases}
+  \label{eq:phs-update}
+\end{equation}
+where \(\tau\) is the strict-improvement tolerance. The incumbent itself is always retained as a candidate. All \(B\) sweeps use the same frozen \(r_t\): no candidate is allowed to update the incumbent seen by another candidate. This synchronous batch is the defining difference from \(B\) sequential HS attempts, in which every accepted sweep changes the starting normal for the next attempt.
+
+\begin{algorithm}[htbp]
+\caption{Parallel Hyperplane Sweep with batch size \(B\)}
+\label{alg:phs}
+\begin{algorithmic}[1]
+\Require Fixed factor \(Y\), graph \(G\), incumbent normal \(r_t\), batch size \(B\)
+\State Compute the shared projection \(a=Yr_t\)
+\State Draw \(B\) independent Gaussian vectors and form tangents using \eqref{eq:phs-tangents}
+\For{\(j=1,\ldots,B\) \textbf{in parallel}}
+  \State Compute \(b_j=Yu_j\)
+  \State Run the exact event sweep on \((a,b_j)\)
+  \State Reconstruct and independently rescore the best cut on arc \(j\)
+\EndFor
+\State Select the candidate with largest original signed cut; break ties by proposal order
+\State Accept it only if it strictly improves the incumbent; otherwise retain \(r_t\)
+\State \Return \(r_{t+1}\) and its cut
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Why the batch is useful.}
+The tangent space has dimension \(d-1\), and each sampled tangent selects a different two-dimensional plane \(\operatorname{span}\{r_t,u_j\}\). PHS-\(B\) therefore probes \(B\) geodesic directions around the same incumbent, performing an exact line search on each one before making a single update. The method trades the adaptivity of sequential HS for concurrency: a promising direction among the batch can be found without waiting for the previous direction to finish and update the state. The incumbent cut is nondecreasing by construction, but the method has no guarantee of finding the globally best normal or of converging to a global Max-Cut solution.
+
+\paragraph{Parallel implementation.}
+The \(B\) candidate sweeps are conditionally independent given \(Y\) and \(r_t\). They share read-only access to the factor and sparse graph, while each worker owns its projected direction, event ordering, spin vector, gain array and candidate score. The implementation computes the projections in bounded row blocks and batches the \(Y[u_1,\ldots,u_B]\) multiplication; it then evaluates the independent event scans and candidate audits with Numba's parallel \texttt{prange} loops. A final reduction selects the best validated cut. There are no concurrent writes to the incumbent and no synchronization inside an event scan.
+
+For memory-limited instances, a batch may be evaluated in subbatches of width \(q\leq B\). Crucially, the incumbent is frozen across all subbatches and is updated only after all \(B\) proposals have been evaluated. Subbatching therefore changes peak memory and scheduling, not the mathematical PHS-\(B\) update. The additional working storage is \(O(qn+qd)\), beyond the stored graph and factor. The current implementation uses CPU parallelism and batched BLAS projections; it does not use CUDA or GPU kernels. For Experiment052, the workflow caps Numba at the smaller of 32 and the runner's available logical processors; the memory controller may select a subbatch width (q<32). At a coarser level, independent graph/start trajectories can be distributed across machines, separately from the within-trajectory parallelism over tangent directions.
+
+\paragraph{Work and parallel time.}
+Let \(B\) be the number of directions and \(q\) the active subbatch width. The shared projection \(Yr_t\) costs \(O(nd)\). For each direction, projection, candidate reconstruction and independent label verification cost \(O(nd)\); sorting its at most \(n\) events costs \(O(n\log n)\); and the exact gain scan and cut audit cost \(O(n+m)\). Thus the total work in one PHS-\(B\) batch is
+\begin{equation}
+  W_{\mathrm{PHS}}(B)
+  =O\!\left(nd+B(nd+n\log n+m)\right)
+  =O\!\left(B(nd+n\log n+m)\right).
+  \label{eq:phs-work}
+\end{equation}
+With \(P\) workers and ideal load balance, the independent arc scans take
+\(O(\lceil B/P\rceil(n\log n+m))\) time, while the batched dense projections contribute \(O(ndB/P)\) work. An idealized parallel-time bound is therefore
+\[
+  T_P=O\!\left(nd+\frac{ndB}{P}
+       +\left\lceil\frac{B}{P}\right\rceil(n\log n+m)\right),
+\]
+before accounting for memory bandwidth, BLAS efficiency, scheduling and reduction overhead. This is a work/span model, not a claim of a \(B\)-fold wall-clock speedup. The memory-adaptive implementation may use \(q<P\) concurrent directions and process the remaining proposals in later subbatches.
+
+With the prescribed \(p=\lceil\sqrt{2(n+1)}\rceil=\Theta(\sqrt n)\), the factor has \(O(n^{3/2})\) entries and the batch-work bound specializes to
+\[
+  W_{\mathrm{PHS}}(B)
+  =O\!\left(B(n^{3/2}+n\log n+m)\right).
+\]
+For sparse graphs with \(m=O(n)\), the projection term is asymptotically dominant; for dense graphs with \(m=\Theta(n^2)\), edge processing dominates. The additional subbatch storage remains \(O(qn+q\sqrt n)\). These are rounding costs conditional on the factor being available; they exclude the EVA/SDP factor-construction time.
+
+A PHS-\(B\) round evaluates \(B\) individual directions, not one direction. Accordingly, iteration counts alone are not a fair measure of search effort: reports should include completed batches, total directions, event intervals, wall-clock time and CPU time, as well as every candidate cut. The Experiment052 protocol uses this accounting and compares PHS32 with single-direction HS, CHS, GW and KMeansNM on matched starts. Its results are kept separate from the four-method Experiment038 timing table; no PHS32 numerical superiority is inferred from that earlier study.
+
 \section{Relation to other hyperplane-search methods}
 The closest classical precedent is the deterministic angular rounding routine \emph{Procedure-CUT} in the rank-two CirCut heuristic of \citet{burer2002}, Section~4, p.~510. Its ordered circular vectors allow all semicircular partitions to be examined. In our case, the coordinates \((a_i,b_i)\) are the projection of a frozen \(d\)-dimensional factor onto an adaptively selected two-dimensional subspace; normalizing nonzero projected rows does not change their signs. The fixed-plane sweep is consequently closely related to rank-two angular rounding. The distinction is repeated random or centroid-guided changes of the search plane without reoptimizing the vector relaxation. We do not claim originality of ordered angular enumeration itself.
 
-The threshold sweep of \citet{lang2004} translates a separator along a fixed direction for a balanced graph-cut objective, rather than rotating a homogeneous normal for signed Max-Cut. Outward rotations \citep{zwick1999} modify the embedding prior to rounding. The neural-policy approach of \citet{maliakal2025} adapts the distribution of rounding normals using reinforcement learning; HS and CHS instead use exact open-interval line searches without learning a policy. Clustering-based rounding \citep{rodriguez2020} supplies the KMeansNM comparator and motivates the centroid direction, but CHS uses the cut objective to choose the angle.
+The threshold sweep of \citet{lang2004} translates a separator along a fixed direction for a balanced graph-cut objective, rather than rotating a homogeneous normal for signed Max-Cut. Outward rotations \citep{zwick1999} modify the embedding prior to rounding. The neural-policy approach of \citet{maliakal2025} adapts the distribution of rounding normals using reinforcement learning; HS and CHS instead use exact open-interval line searches without learning a policy. Clustering-based rounding \citep{rodriguez2020} supplies the KMeansNM comparator and motivates the centroid direction, but CHS uses the cut objective to choose the angle. The broader fitness-landscape perspective on Max-Cut and clustering-based search is developed in the dissertation of \citet{rodriguez2021}. For Max-\(k\)-Cut, \citet{felzenszwalb2022} study a distinct fixed-point rounding method based on iterated linear optimization over the \(k\)-way elliptope. These approaches share the motivation of improving SDP rounding beyond one random hyperplane, but they do not perform the same fixed-factor, one-dimensional geodesic event search considered here. PHS-\(B\) changes the scheduling of repeated tangent searches, not the classical angular enumeration itself.
 
 The repository also contains earlier antipodal-sum, inertia-guided and hybrid sweeps (Experiment036). The antipodal direction uses the difference of unnormalized sums; the inertia variant chooses an interval using spherical inertia instead of the maximal cut; the hybrid cycles centroid, antipodal and random proposals. Only HS and CHS are included in the four-arm timing benchmark described below. The literature comparisons are methodological, not head-to-head numerical comparisons against CirCut, threshold sweeping or learned policies.
 
@@ -139,4 +250,8 @@ where \(B_{gsh}(t)\) is the best cut among completed attempts by elapsed time \(
 CHS has the largest observed mean terminal quality. Its paired graph-mean difference from HS is \(0.128\) percentage points (95\% percentile graph-bootstrap interval \(0.084\)--\(0.176\)); the graphwise mean is higher on 61 graphs, equal on 3, and lower on 7. These are descriptive benchmark comparisons, not an improved approximation guarantee. KMeansNM terminates much sooner at stable assignments; its lower terminal runtime is not evidence of cheaper first attempts than GW or of superior quality at every time budget. Compare time-aligned quality curves for equal elapsed budgets. G48 and G49 are connected unit-weight bipartite graphs with certified cut 6,000; 26 and 16 of their 30 respective shared starts are already optimal. The current protocol nonetheless retains the original patience rule; early certified-optimum termination and exclusion sensitivity are separate analyses, not results reported here.
 
 \section*{Implementation and reproducibility}
-The frozen source and data are in the public \href{https://github.com/heri-espino/maxkcut/tree/64c6bc6d0f7c488558a215e4176645d20a45fbd6}{maxkcut repository (commit 64c6bc6)}. The mathematical sweep kernel is in \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/src/maxkcut/eva_direct_rounding.py}{\texttt{eva\_direct\_rounding.py}}; its prepared-graph variant is in \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/scripts/experiment038_prepared_sweep.py}{\texttt{experiment038\_prepared\_sweep.py}}. The four-arm controlled replay is \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/scripts/experiment038_fair_replay.py}{\texttt{experiment038\_fair\_replay.py}}. The \href{https://github.com/heri-espino/maxkcut/tree/64c6bc6d0f7c488558a215e4176645d20a45fbd6/results/gset/experiment038-patience300/full/refined/runtime}{runtime folder} contains the elapsed and CPU median/mean dashboards and raw timing summaries; the \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/results/gset/experiment038-patience300/full/refined/four_method_summary.csv}{four-method summary} contains the quality and attempt statistics. The \href{https://github.com/heri-espino/maxkcut/actions/runs/46566364302}{completed controlled-replay workflow} provides the execution audit.
+The frozen source and data are in the public \href{https://github.com/heri-espino/maxkcut/tree/64c6bc6d0f7c488558a215e4176645d20a45fbd6}{maxkcut repository}, at commit 64c6bc6. The \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/src/maxkcut/eva_direct_rounding.py}{sweep kernel}, \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/scripts/experiment038_prepared_sweep.py}{prepared-graph implementation} and \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/scripts/experiment038_fair_replay.py}{four-arm controlled replay} are available as separate source files in that snapshot. The completed \href{https://github.com/heri-espino/maxkcut/actions/runs/46566364302}{controlled-replay workflow} provides the execution audit.
+
+The \href{https://github.com/heri-espino/maxkcut/tree/64c6bc6d0f7c488558a215e4176645d20a45fbd6/results/gset/experiment038-patience300/full/refined/runtime}{runtime archive} contains the elapsed- and CPU-time median/mean dashboards and raw timing summaries. The \href{https://github.com/heri-espino/maxkcut/blob/64c6bc6d0f7c488558a215e4176645d20a45fbd6/results/gset/experiment038-patience300/full/refined/four_method_summary.csv}{four-method summary} contains the quality and attempt statistics.
+
+The parallel extension is maintained separately in the \href{https://github.com/heri-espino/maxkcut/tree/5ba3eb8a8c793adcf8a33305c2a2be1ea142a913}{Experiment052 source snapshot}. Its main routine is \url{scripts/experiment052_rounding.py}; blocked projection code is in \url{scripts/experiment052_projection.py}. The \href{https://github.com/heri-espino/maxkcut/blob/5ba3eb8a8c793adcf8a33305c2a2be1ea142a913/notes/experiments/experiment052-parallel-hyperplane-sweep.md}{separate Experiment052 protocol} documents the paired study and execution details. Experiment052 is an extension study and is not included in the frozen Experiment038 four-method result table.
