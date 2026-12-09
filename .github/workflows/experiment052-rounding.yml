@@ -14,7 +14,7 @@ permissions:
   contents: write
 concurrency:
   group: experiment052-rounding-${{ inputs.scope || 'pcag' }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   source:
     runs-on: ubuntu-latest
@@ -166,6 +166,7 @@ jobs:
           $env:MKL_NUM_THREADS = '1'
           $env:OMP_NUM_THREADS = '1'
           . ./scripts/experiment043_vm.ps1
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-v1'
           $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
           & $python -u scripts/experiment052_rounding.py test
           if ($LASTEXITCODE -ne 0) { throw 'Numerical preflight failed' }
