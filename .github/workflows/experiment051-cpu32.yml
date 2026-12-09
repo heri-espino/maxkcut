@@ -1,0 +1,189 @@
+name: Experiment051 - unified 32-thread full-rank EVA continuation
+on:
+  push:
+    branches: [experiment051-cpu32]
+    paths: ['.github/workflows/experiment051-cpu32.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment051-cpu32
+  cancel-in-progress: true
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src:scripts
+      NUMBA_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+            /environment-eva049.yml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' 'threadpoolctl>=3.4' 'psutil==7.2.2' 'h5py>=3.12,<4'
+      - name: Correctness and snapshot recovery
+        run: |
+          python -m py_compile scripts/experiment051_cpu32.py
+          python -u scripts/experiment051_cpu32.py test --backend cpu
+          find src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
+          git rev-parse HEAD > source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e051-source-${{ github.run_id }}
+          path: |
+            src/
+            scripts/
+            configs/
+            environment-eva047.yml
+            environment-eva049.yml
+            source-commit.txt
+          if-no-files-found: error
+          retention-days: 90
+  pcag13:
+    needs: source
+    runs-on: [self-hosted, Windows, X64, pcag103a-13]
+    timeout-minutes: 480
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        graph: [amazon, dblp, delaunay_n21, rgg_n_2_21, youtube]
+    steps:
+      - name: Guard exact machine and isolate workspace
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_NAME -ine 'PCAG103A-13' -or $env:COMPUTERNAME -ine 'PCAG103A-13') { throw 'Wrong runner or physical machine' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345]' }
+          if ($active) { throw 'Other numerical process is active' }
+          $src = Join-Path $env:RUNNER_TEMP "e051-source-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}"
+          $out = Join-Path $env:RUNNER_TEMP "e051-result-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E051_SOURCE=$src"
+          Add-Content $env:GITHUB_ENV "E051_SUMMARY=$out"
+      - uses: actions/download-artifact@v4
+        with:
+          name: e051-source-${{ github.run_id }}
+          path: ${{ env.E051_SOURCE }}
+      - name: Continue original Float64 factor at prescribed rank
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:E051_SOURCE
+          if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
+          . ./scripts/experiment043_vm.ps1
+          $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
+          & $python -u scripts/experiment051_cpu32.py test --backend cpu
+          if ($LASTEXITCODE -ne 0) { throw 'CPU correctness validation failed' }
+          $target = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment051\legacy-factor-convergence-v1'
+          & $python -u scripts/experiment051_cpu32.py factor --graph '${{ matrix.graph }}' --archive $target --summary $env:E051_SUMMARY --backend cpu
+          if ($LASTEXITCODE -ne 0) { throw 'SDP continuation interrupted; retain snapshots' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E051_SUMMARY != '' }}
+        with:
+          name: e051-result-${{ matrix.graph }}-${{ github.run_attempt }}
+          path: ${{ env.E051_SUMMARY }}
+          if-no-files-found: warn
+          retention-days: 90
+  pcag15:
+    needs: source
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 480
+    steps:
+      - name: Guard exact machine and isolate workspace
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_NAME -ine 'action-runner-maxkut' -or $env:COMPUTERNAME -ine 'PCAG103A-15') { throw 'Wrong runner or physical machine' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345]' }
+          if ($active) { throw 'Other numerical process is active' }
+          $src = Join-Path $env:RUNNER_TEMP "e051-source-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-rgg"
+          $out = Join-Path $env:RUNNER_TEMP "e051-result-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-rgg"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E051_SOURCE=$src"
+          Add-Content $env:GITHUB_ENV "E051_SUMMARY=$out"
+      - uses: actions/download-artifact@v4
+        with:
+          name: e051-source-${{ github.run_id }}
+          path: ${{ env.E051_SOURCE }}
+      - name: Continue existing RGG n2 22 with hybrid EVA
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:E051_SOURCE
+          if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
+          $conda = @("$env:LOCALAPPDATA\miniconda3\Scripts\conda.exe","$env:USERPROFILE\miniconda3\Scripts\conda.exe","C:\ProgramData\miniconda3\Scripts\conda.exe","C:\Miniconda3\Scripts\conda.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $conda) { throw 'Original Conda installation not found' }
+          $prefix = Join-Path (Split-Path (Split-Path $conda)) 'envs\maxkcut-eva049'
+          if (-not (Test-Path "$prefix\python.exe")) { throw 'Original GPU environment unavailable; do not reinstall or silently change backend' }
+          $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
+          $env:CUDA_PATH = Join-Path $prefix 'Library'
+          $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
+          $env:OPENBLAS_NUM_THREADS = '1'
+          $env:MKL_NUM_THREADS = '1'
+          $env:OMP_NUM_THREADS = '1'
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment051_cpu32.py test --backend hybrid
+          if ($LASTEXITCODE -ne 0) { throw 'Actual GPU correctness validation failed' }
+          $target = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment051\legacy-factor-convergence-v1'
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment051_cpu32.py factor --graph rgg_n_2_22 --archive $target --summary $env:E051_SUMMARY --backend hybrid
+          if ($LASTEXITCODE -ne 0) { throw 'RGG continuation interrupted; retain snapshots' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E051_SUMMARY != '' }}
+        with:
+          name: e051-result-rgg_n_2_22-${{ github.run_attempt }}
+          path: ${{ env.E051_SUMMARY }}
+          if-no-files-found: warn
+          retention-days: 90
+  report:
+    needs: [pcag13, pcag15]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment051-cpu32
+          lfs: false
+          sparse-checkout: |
+            /results/snap/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: e051-result-*
+          path: ${{ runner.temp }}/e051
+      - name: Publish convergence receipts
+        run: |
+          set -euo pipefail
+          target="results/snap/experiment051-cpu32/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$target"
+          if [ -d "$RUNNER_TEMP/e051" ]; then cp -a "$RUNNER_TEMP/e051/." "$target/"; fi
+          python - "$target" <<'PY'
+          import csv,json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1]);records={}
+          expected=['amazon','dblp','delaunay_n21','rgg_n_2_21','youtube','rgg_n_2_22']
+          for f in sorted(p.rglob('factor.json')):
+              m=json.loads(f.read_text());s=m['state']
+              records[m['graph']]=dict(graph=m['graph'],rank=m['rank'],status=m['status'],backend=m['backend'],objective=m['objective'],baseline_objective=m['baseline']['objective'],sweeps=s['sweeps'],new_sweeps=s['new_sweeps'],elapsed_seconds=s['elapsed_seconds'],cpu_threads=m['cpu_threads'],stop_reason=m['stop_reason'],converged=m['converged'],factor_sha256=m['factor_sha256'])
+          rows=[records.get(g,dict(graph=g,status='missing')) for g in expected]
+          with (p/'summary.csv').open('w',newline='') as f:
+              w=csv.DictWriter(f,fieldnames=['graph','rank','status','backend','objective','baseline_objective','sweeps','new_sweeps','elapsed_seconds','cpu_threads','stop_reason','converged','factor_sha256']);w.writeheader();w.writerows(rows)
+          (p/'coverage.json').write_text(json.dumps(dict(expected=6,completed=len(records),converged=sum(r.get('converged') is True for r in rows),missing=[g for g in expected if g not in records]),indent=2)+'\n')
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive E051 convergence receipts"
+          git push origin HEAD:experiment051-cpu32
