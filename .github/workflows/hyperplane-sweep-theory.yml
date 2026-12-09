@@ -6,11 +6,11 @@ on:
     paths:
       - "papers/hyperplane-sweep-theory/**"
       - ".github/workflows/hyperplane-sweep-theory.yml"
-  pull_request:
-    paths:
-      - "papers/hyperplane-sweep-theory/**"
-      - ".github/workflows/hyperplane-sweep-theory.yml"
   workflow_dispatch:
+
+concurrency:
+  group: hyperplane-sweep-theory-${{ github.ref_name }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -59,6 +59,12 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin "$GITHUB_REF"
+          REMOTE_SHA=$(git rev-parse FETCH_HEAD)
+          if [ "$REMOTE_SHA" != "$GITHUB_SHA" ]; then
+            echo "Source branch advanced during compilation; skipping stale PDF publication."
+            exit 0
+          fi
           git add papers/hyperplane-sweep-theory/main.pdf
           if git diff --cached --quiet; then exit 0; fi
           git commit -m "Build formal hyperplane-sweep manuscript PDF [pdf-build]"
