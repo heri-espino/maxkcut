@@ -327,6 +327,27 @@ def test():
             audit(z,a,best)
             z2=run_path(a,y,None,r,x,best,method,[52,1],key,path,settings,test_rounds=3)
             np.testing.assert_array_equal(z["best"],z2["best"])
+    # A triangle has maximum cut 2 < the trivial edge bound 3. Starting
+    # at that cut prevents strict improvement without triggering certification.
+    triangle=sparse.csr_matrix(np.ones((3,3))-np.eye(3))
+    ty=np.array([[1.,0.],[-1.,0.],[0.,1.]])
+    tr=unit(np.array([1.,1.]));tx=(ty@tr>0).astype(np.uint8)
+    tb=score(triangle.indptr,triangle.indices,triangle.data,tx)
+    assert tb==2 and triangle.nnz//2==3
+    patience_settings=cfg()
+    assert patience_settings["patience_directions"]==10
+    with tempfile.TemporaryDirectory() as temp:
+        for method in ("gw","random-sweep","centroid-sweep","parallel-sweep32"):
+            path=Path(temp)/(method+".npz")
+            key={"graph":"patience-test","start":0,"method":method}
+            z=run_path(triangle,ty,None,tr,tx,tb,method,[52,10],key,path,patience_settings)
+            audit(z,triangle,tb)
+            expected=32 if method=="parallel-sweep32" else 10
+            assert str(z["reason"])=="patience"
+            assert int(z["directions"][-1])==expected
+            assert len(z["cut"])-1==(1 if method=="parallel-sweep32" else 10)
+            np.testing.assert_array_equal(z["best"],np.full(len(z["best"]),tb))
+    print("PASS patience 10: serial methods stop after ten failures; HS32 after one failed batch",flush=True)
     print("PASS exact 32-arc signed/quantized equivalence, bounded subbatches, five methods, checkpoint replay",flush=True)
 
 if __name__=="__main__":

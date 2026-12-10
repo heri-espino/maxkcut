@@ -1,4 +1,4 @@
-name: Experiment052 - five rounding methods and parallel HS32
+name: Experiment052 - five rounding methods and parallel HS32 (patience 10)
 on:
   push:
     branches: [experiment052-parallel-hyperplane-sweep]
@@ -160,13 +160,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Set-Location $env:E052_SOURCE
           if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-v1'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-v2'
           $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
           $env:OPENBLAS_NUM_THREADS = '1'
           $env:MKL_NUM_THREADS = '1'
           $env:OMP_NUM_THREADS = '1'
           . ./scripts/experiment043_vm.ps1
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-v1'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-v2'
           $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
           & $python -u scripts/experiment052_rounding.py test
           if ($LASTEXITCODE -ne 0) { throw 'Numerical preflight failed' }
@@ -284,13 +284,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Set-Location $env:E052_SOURCE
           if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-v1'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-v2'
           $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
           $env:OPENBLAS_NUM_THREADS = '1'
           $env:MKL_NUM_THREADS = '1'
           $env:OMP_NUM_THREADS = '1'
           . ./scripts/experiment047_vm.ps1
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-v1'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-v2'
           $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
           & $python -u scripts/experiment052_rounding.py test
           if ($LASTEXITCODE -ne 0) { throw 'Numerical preflight failed' }
@@ -432,7 +432,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Set-Location $env:E052_SOURCE
           if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-v1'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-v2'
           $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
           $env:OPENBLAS_NUM_THREADS = '1'
           $env:MKL_NUM_THREADS = '1'
