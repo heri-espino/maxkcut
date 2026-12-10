@@ -1,0 +1,16 @@
+name: Retire Experiment051 original 24-thread queue
+on:
+  push:
+    branches: [experiment051-legacy-factor-convergence]
+    paths: ['.github/workflows/experiment051-legacy-factor-convergence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: experiment051-legacy-factor-convergence
+  cancel-in-progress: true
+jobs:
+  retired:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Superseded per user by unified 32-thread E051 workflow. Preserve all completed factors and committed local snapshots. No numerical work."
