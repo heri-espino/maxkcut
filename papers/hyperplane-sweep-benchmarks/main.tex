@@ -1,0 +1,75 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{stix2}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage[a4paper,left=30mm,right=30mm,top=29mm,bottom=29mm,headheight=14pt,headsep=7mm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\hypersetup{pdftitle={Event-Driven Hyperplane Sweeps for Max-Cut},pdfauthor={Anonymous submission},colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black}
+\urlstyle{same}
+\makeatletter
+\providecommand*{\theHALG@line}{}
+\renewcommand*{\theHALG@line}{\thealgorithm.\arabic{ALG@line}}
+\makeatother
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textsc{Event-Driven Hyperplane Sweeps}}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\renewcommand{\footrulewidth}{0pt}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{0.2em}
+\setlength{\emergencystretch}{2em}
+\allowdisplaybreaks
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\SDPval}{SDP}
+\DeclareMathOperator{\Proj}{Proj}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\SSph}{\mathbb{S}}
+\newcommand{\cut}{\mathcal{C}}
+\newcommand{\Hfam}{\mathcal{H}_Y}
+\newcommand{\sgnplus}{\operatorname{sgn}_{+}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\inner}[2]{\left\langle #1,#2\right\rangle}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\OPT}{\operatorname{OPT}}
+\newcommand{\Wneg}{W_{-}}
+\newcommand{\ind}{\mathbf{1}}
+\title{\bfseries Event-Driven Hyperplane Sweeps for Max-Cut:\\
+Exact Arc Search, Monotone Rounding, and Parallel Directional Exploration}
+\author{Anonymous submission}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+Semidefinite relaxations of Max-Cut produce unit-vector embeddings whose rounding quality depends on the selected separating hyperplane. We develop an event-driven search over great semicircles in the space of rounding normals, holding an embedding obtained with Efficient Vector Ascent (EVA) fixed. The cut is constant between crossing events, allowing exact optimization over the open intervals of a selected arc in \(O(nd+m+n\log n)\) arithmetic operations. We establish monotone retention, finite strict ascent and directional optimality within the hyperplane-realizable family; analyze centroid-guided and synchronous parallel variants; and clarify the inherited Goemans--Williamson guarantee for signed weights. On all 71 G-set graphs, using 30 paired starts per graph, mean terminal reference-normalized quality was 93.877\% for repeated random rounding, 95.386\% for Hyperplane Sweep, 93.824\% for KMeansNM, and 95.514\% for Centroid Hyperplane Sweep. The centroid-guided method exceeds the random sweep by 0.128 percentage points (paired 95\% graph-bootstrap interval 0.084--0.176). Elapsed search comparisons separate rounding from factor construction. No improved worst-case approximation guarantee is claimed. Larger SNAP and DIMACS10 benchmarks and empirical evaluation of the parallel variant remain ongoing.
+\end{abstract}
+\noindent\textbf{Keywords:} Max-Cut; semidefinite programming; hyperplane rounding; event-driven algorithms; spherical geometry; signed graphs; parallel search.
+\input{theory}
+\begingroup
+\small
+\setlength{\bibsep}{0pt}
+\bibliographystyle{plainnat}
+\bibliography{references}
+\endgroup
+\end{document}
