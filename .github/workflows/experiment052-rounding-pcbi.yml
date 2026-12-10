@@ -1,0 +1,255 @@
+# PCBI-only launcher: mirrors the validated PCBI scope of experiment052-rounding.yml.
+# Keep solver, config and checkpoint identity shared; no PCAG jobs in this run.
+name: Experiment052 v3 - PCBI102-21 rounding only
+on:
+  push:
+    branches: [experiment052-parallel-hyperplane-sweep]
+    paths: ['.github/workflows/experiment052-rounding-pcbi.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment052-rounding-pcbi
+  cancel-in-progress: false
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src:scripts
+      NUMBA_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' 'threadpoolctl>=3.4' 'psutil==7.2.2' 'h5py>=3.12,<4'
+      - name: Numerical correctness gate
+        run: |
+          python -m py_compile scripts/experiment052_rounding.py scripts/experiment052_report.py
+          python -u scripts/experiment052_rounding.py test
+          find src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
+          git rev-parse HEAD > source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e052-source-${{ github.run_id }}
+          path: |
+            src/
+            scripts/
+            configs/
+            environment-eva047.yml
+            source-commit.txt
+          if-no-files-found: error
+          retention-days: 90
+  pcbi21:
+    needs: source
+    runs-on: [self-hosted, Windows, X64, pcbi102-21]
+    timeout-minutes: 480
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - {graph: AS365, lo: 0, hi: 2}
+          - {graph: AS365, lo: 2, hi: 4}
+          - {graph: AS365, lo: 4, hi: 6}
+          - {graph: AS365, lo: 6, hi: 8}
+          - {graph: AS365, lo: 8, hi: 10}
+          - {graph: AS365, lo: 10, hi: 12}
+          - {graph: AS365, lo: 12, hi: 14}
+          - {graph: AS365, lo: 14, hi: 16}
+          - {graph: AS365, lo: 16, hi: 18}
+          - {graph: AS365, lo: 18, hi: 20}
+          - {graph: AS365, lo: 20, hi: 22}
+          - {graph: AS365, lo: 22, hi: 24}
+          - {graph: AS365, lo: 24, hi: 26}
+          - {graph: AS365, lo: 26, hi: 28}
+          - {graph: AS365, lo: 28, hi: 30}
+          - {graph: AS365, lo: 30, hi: 32}
+          - {graph: AS365, lo: 32, hi: 34}
+          - {graph: AS365, lo: 34, hi: 36}
+          - {graph: AS365, lo: 36, hi: 38}
+          - {graph: AS365, lo: 38, hi: 40}
+          - {graph: AS365, lo: 40, hi: 42}
+          - {graph: AS365, lo: 42, hi: 44}
+          - {graph: AS365, lo: 44, hi: 46}
+          - {graph: AS365, lo: 46, hi: 48}
+          - {graph: hugetrace-00000, lo: 0, hi: 2}
+          - {graph: hugetrace-00000, lo: 2, hi: 4}
+          - {graph: hugetrace-00000, lo: 4, hi: 6}
+          - {graph: hugetrace-00000, lo: 6, hi: 8}
+          - {graph: hugetrace-00000, lo: 8, hi: 10}
+          - {graph: hugetrace-00000, lo: 10, hi: 12}
+          - {graph: hugetrace-00000, lo: 12, hi: 14}
+          - {graph: hugetrace-00000, lo: 14, hi: 16}
+          - {graph: hugetrace-00000, lo: 16, hi: 18}
+          - {graph: hugetrace-00000, lo: 18, hi: 20}
+          - {graph: hugetrace-00000, lo: 20, hi: 22}
+          - {graph: hugetrace-00000, lo: 22, hi: 24}
+          - {graph: hugetrace-00000, lo: 24, hi: 26}
+          - {graph: hugetrace-00000, lo: 26, hi: 28}
+          - {graph: hugetrace-00000, lo: 28, hi: 30}
+          - {graph: hugetrace-00000, lo: 30, hi: 32}
+          - {graph: hugetrace-00000, lo: 32, hi: 34}
+          - {graph: hugetrace-00000, lo: 34, hi: 36}
+          - {graph: hugetrace-00000, lo: 36, hi: 38}
+          - {graph: hugetrace-00000, lo: 38, hi: 40}
+          - {graph: hugetrace-00000, lo: 40, hi: 42}
+          - {graph: hugetrace-00000, lo: 42, hi: 44}
+          - {graph: hugetrace-00000, lo: 44, hi: 46}
+          - {graph: hugetrace-00000, lo: 46, hi: 48}
+          - {graph: hugetric-00000, lo: 0, hi: 2}
+          - {graph: hugetric-00000, lo: 2, hi: 4}
+          - {graph: hugetric-00000, lo: 4, hi: 6}
+          - {graph: hugetric-00000, lo: 6, hi: 8}
+          - {graph: hugetric-00000, lo: 8, hi: 10}
+          - {graph: hugetric-00000, lo: 10, hi: 12}
+          - {graph: hugetric-00000, lo: 12, hi: 14}
+          - {graph: hugetric-00000, lo: 14, hi: 16}
+          - {graph: hugetric-00000, lo: 16, hi: 18}
+          - {graph: hugetric-00000, lo: 18, hi: 20}
+          - {graph: hugetric-00000, lo: 20, hi: 22}
+          - {graph: hugetric-00000, lo: 22, hi: 24}
+          - {graph: hugetric-00000, lo: 24, hi: 26}
+          - {graph: hugetric-00000, lo: 26, hi: 28}
+          - {graph: hugetric-00000, lo: 28, hi: 30}
+          - {graph: hugetric-00000, lo: 30, hi: 32}
+          - {graph: hugetric-00000, lo: 32, hi: 34}
+          - {graph: hugetric-00000, lo: 34, hi: 36}
+          - {graph: hugetric-00000, lo: 36, hi: 38}
+          - {graph: hugetric-00000, lo: 38, hi: 40}
+          - {graph: hugetric-00000, lo: 40, hi: 42}
+          - {graph: hugetric-00000, lo: 42, hi: 44}
+          - {graph: hugetric-00000, lo: 44, hi: 46}
+          - {graph: hugetric-00000, lo: 46, hi: 48}
+          - {graph: NLR, lo: 0, hi: 2}
+          - {graph: NLR, lo: 2, hi: 4}
+          - {graph: NLR, lo: 4, hi: 6}
+          - {graph: NLR, lo: 6, hi: 8}
+          - {graph: NLR, lo: 8, hi: 10}
+          - {graph: NLR, lo: 10, hi: 12}
+          - {graph: NLR, lo: 12, hi: 14}
+          - {graph: NLR, lo: 14, hi: 16}
+          - {graph: NLR, lo: 16, hi: 18}
+          - {graph: NLR, lo: 18, hi: 20}
+          - {graph: NLR, lo: 20, hi: 22}
+          - {graph: NLR, lo: 22, hi: 24}
+          - {graph: NLR, lo: 24, hi: 26}
+          - {graph: NLR, lo: 26, hi: 28}
+          - {graph: NLR, lo: 28, hi: 30}
+          - {graph: NLR, lo: 30, hi: 32}
+          - {graph: NLR, lo: 32, hi: 34}
+          - {graph: NLR, lo: 34, hi: 36}
+          - {graph: NLR, lo: 36, hi: 38}
+          - {graph: NLR, lo: 38, hi: 40}
+          - {graph: NLR, lo: 40, hi: 42}
+          - {graph: NLR, lo: 42, hi: 44}
+          - {graph: NLR, lo: 44, hi: 46}
+          - {graph: NLR, lo: 46, hi: 48}
+    steps:
+      - name: Exact runner and isolated paths
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_NAME -ine 'PCBI102-21' -or $env:COMPUTERNAME -ine 'PCBI102-21') { throw 'Wrong physical runner' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345]' }
+          if ($active) { throw 'Other research process active' }
+          $src = Join-Path $env:RUNNER_TEMP "e052-src-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}-${{ matrix.lo }}"
+          $out = Join-Path $env:RUNNER_TEMP "e052-out-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}-${{ matrix.lo }}"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E052_SOURCE=$src"
+          Add-Content $env:GITHUB_ENV "E052_OUTPUT=$out"
+      - uses: actions/download-artifact@v4
+        with:
+          name: e052-source-${{ github.run_id }}
+          path: ${{ env.E052_SOURCE }}
+      - name: Run five matched rounding methods from verified full-rank factor
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:E052_SOURCE
+          if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-batch10-v3'
+          $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
+          $env:OPENBLAS_NUM_THREADS = '1'
+          $env:MKL_NUM_THREADS = '1'
+          $env:OMP_NUM_THREADS = '1'
+          $conda = Join-Path $env:USERPROFILE 'miniforge3\Scripts\conda.exe'
+          $prefix = Join-Path $env:LOCALAPPDATA 'maxkcut-runtime\envs\maxkcut'
+          if (-not (Test-Path $conda) -or -not (Test-Path "$prefix\python.exe")) { throw 'Validated Conda environment missing' }
+          $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment052_rounding.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Numerical preflight failed' }
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment052_rounding.py round --graph '${{ matrix.graph }}' --lo ${{ matrix.lo }} --hi ${{ matrix.hi }} --archive $archive --output $env:E052_OUTPUT
+          if ($LASTEXITCODE -ne 0) { throw 'Rounding interrupted; durable checkpoints retained' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E052_OUTPUT != '' }}
+        with:
+          name: e052-result-${{ matrix.graph }}-${{ matrix.lo }}-attempt-${{ github.run_attempt }}
+          path: ${{ env.E052_OUTPUT }}/
+          if-no-files-found: warn
+          retention-days: 90
+  report:
+    needs: [source, pcbi21]
+    if: ${{ always() && !cancelled() && needs.source.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment052-parallel-hyperplane-sweep
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /results/snap/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' threadpoolctl psutil h5py matplotlib
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: e052-result-*
+          path: ${{ runner.temp }}/e052
+      - name: Validate and publish partial-aware results
+        env:
+          SCOPE: pcbi
+        run: |
+          set -euo pipefail
+          target="results/snap/experiment052-parallel-hyperplane-sweep/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$RUNNER_TEMP/e052" "$target"
+          python -u scripts/experiment052_report.py --artifacts "$RUNNER_TEMP/e052" --output "$target" --scope "$SCOPE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive Experiment052 rounding results and coverage"
+          # PCAG and PCBI publish distinct run folders on the same branch.
+          # Rebase on concurrent report-only commits; do not force-push.
+          for attempt in 1 2 3; do
+            if git push origin HEAD:experiment052-parallel-hyperplane-sweep; then exit 0; fi
+            git pull --rebase origin experiment052-parallel-hyperplane-sweep
+          done
+          exit 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e052-report-${{ github.run_attempt }}
+          path: results/snap/experiment052-parallel-hyperplane-sweep/run-${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: warn
+          retention-days: 90
