@@ -201,8 +201,15 @@ def run_path(a,y,scales,normal,initial,initial_cut,method,seed,key,path,settings
     w0=time.perf_counter_ns();c0=time.process_time_ns()
     certified=a.nnz//2 if np.all(a.data==1) else None
     if certified is not None and best>=certified:reason="certified_optimum"
+    # The parallel arm's patience is measured in whole unsuccessful batches.
+    # Both arms still count individual proposals for effort and joint horizons.
+    parallel=method=="parallel-sweep32"
+    d=settings["batch_directions"] if parallel else 1
+    if parallel and d!=32:raise ValueError("HS32 requires 32 directions per batch")
+    patience=(d*settings["patience_parallel_batches"] if parallel
+              else settings["patience_directions"])
     while reason is None:
-        stable=False;d=32 if method=="parallel-sweep32" else 1
+        stable=False
         # Coupled Gaussian proposal stream across methods. PHS consumes 32 at once.
         z=rng.standard_normal((d,y.shape[1]))
         if method=="gw":
@@ -237,7 +244,7 @@ def run_path(a,y,scales,normal,initial,initial_cut,method,seed,key,path,settings
         rounds=len(cut)-1
         if certified is not None and best>=certified:reason="certified_optimum"
         elif stable:reason="stable"
-        elif method!="kmeansnm" and eff[-1]-last_record_eff>=settings["patience_directions"]:reason="patience"
+        elif method!="kmeansnm" and eff[-1]-last_record_eff>=patience:reason="patience"
         elif eff[-1]>=settings["min_directions"] and wall[-1]>=settings["min_wall_seconds"]*1e9:reason="joint_horizon"
         elif rounds>=settings["max_rounds"]:reason="round_limit"
         elif test_rounds is not None and rounds>=test_rounds:reason="test_rounds"
@@ -318,7 +325,7 @@ def test():
     a=sparse.csr_matrix((raw>0)+(raw.T>0),dtype=float)
     a.data[:]=1.
     x=(y@r>0).astype(np.uint8);best=score(a.indptr,a.indices,a.data,x)
-    settings=cfg();settings.update(patience_directions=10000,min_directions=10000,max_rounds=10000)
+    settings=cfg();settings.update(patience_directions=10000,patience_parallel_batches=10000,min_directions=10000,max_rounds=10000)
     with tempfile.TemporaryDirectory() as temp:
         for method in settings["methods"]:
             path=Path(temp)/(method+".npz")
@@ -336,18 +343,20 @@ def test():
     assert tb==2 and triangle.nnz//2==3
     patience_settings=cfg()
     assert patience_settings["patience_directions"]==10
+    assert patience_settings["patience_parallel_batches"]==10
+    assert patience_settings["batch_directions"]==32
     with tempfile.TemporaryDirectory() as temp:
         for method in ("gw","random-sweep","centroid-sweep","parallel-sweep32"):
             path=Path(temp)/(method+".npz")
             key={"graph":"patience-test","start":0,"method":method}
             z=run_path(triangle,ty,None,tr,tx,tb,method,[52,10],key,path,patience_settings)
             audit(z,triangle,tb)
-            expected=32 if method=="parallel-sweep32" else 10
+            expected=320 if method=="parallel-sweep32" else 10
             assert str(z["reason"])=="patience"
             assert int(z["directions"][-1])==expected
-            assert len(z["cut"])-1==(1 if method=="parallel-sweep32" else 10)
+            assert len(z["cut"])-1==10
             np.testing.assert_array_equal(z["best"],np.full(len(z["best"]),tb))
-    print("PASS patience 10: serial methods stop after ten failures; HS32 after one failed batch",flush=True)
+    print("PASS: serial patience 10 proposals; HS32 patience 10 batches / 320 proposals",flush=True)
     print("PASS exact 32-arc signed/quantized equivalence, bounded subbatches, five methods, checkpoint replay",flush=True)
 
 if __name__=="__main__":
