@@ -1,7 +1,7 @@
 # Manuscript-specific agent instructions
 
 1. Read this file, README.md, and the repository-level AGENTS.md before editing.
-2. Keep this manuscript standalone. Do not add repository experiment identifiers or run links to manuscript prose. Include only source-verified completed benchmark data; mark unfinished cohorts as pending.
+2. Keep this manuscript standalone. Do not add repository experiment identifiers, benchmark results, run links, or claims based on unpublished numerical comparisons.
 3. Do not claim novelty for angular event enumeration. Burer, Monteiro, and Zhang (2002), Section 4, Procedure-CUT, is a direct predecessor and must remain explicitly acknowledged.
 4. Preserve the distinction between exact maximization over the open event intervals of one selected great semicircle, optimization over the full family of hyperplane-realizable cuts, and the unrestricted Max-Cut optimum.
 5. State the event-boundary convention precisely. Simultaneous roots are processed as one group. Boundary-only partitions at coincident events are not included in the open-interval theorem; do not silently claim closed-arc exactness.
