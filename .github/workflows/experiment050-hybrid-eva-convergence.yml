@@ -1,0 +1,152 @@
+name: Experiment050 - full-rank hybrid EVA SDP convergence
+on:
+  push:
+    branches: [experiment050-hybrid-eva-convergence]
+    paths: ['.github/workflows/experiment050-hybrid-eva-convergence.yml','scripts/experiment050_eva.py','configs/experiment050-eva.json']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment047-recommended-rank-40gb-outofcore
+  cancel-in-progress: true
+jobs:
+  source:
+    if: github.ref == 'refs/heads/experiment050-hybrid-eva-convergence'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src:scripts
+      NUMBA_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+            /environment-eva049.yml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' 'threadpoolctl>=3.4' 'psutil==7.2.2' 'h5py>=3.12,<4'
+      - name: Correctness gate only (no performance benchmark)
+        run: |
+          python -m py_compile scripts/experiment050_eva.py
+          python -u scripts/experiment050_eva.py test --backend cpu
+          find src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
+          git rev-parse HEAD > source-commit.txt
+          test "$(cat source-commit.txt)" = "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e050-source-${{ github.run_id }}
+          path: |
+            src/
+            scripts/
+            configs/
+            environment-eva047.yml
+            environment-eva049.yml
+            source-commit.txt
+          if-no-files-found: error
+          retention-days: 90
+  factor:
+    needs: source
+    runs-on: [self-hosted, Windows, X64, pcbi102-21]
+    timeout-minutes: 480
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        graph: [AS365, NLR, hugetrace-00000, hugetric-00000, hugetric-00010, adaptive, great-britain, rgg_n_2_22]
+    steps:
+      - name: Exact runner and durable environment guard
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_NAME -ine 'PCBI102-21' -or $env:COMPUTERNAME -ine 'PCBI102-21') { throw 'Wrong runner/VM' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[23456789]|experiment050' }
+          if ($active) { throw 'Another numerical process is active' }
+          $conda = Join-Path $env:USERPROFILE 'miniforge3\Scripts\conda.exe'
+          $prefix = Join-Path $env:LOCALAPPDATA 'maxkcut-runtime\envs\maxkcut-eva049'
+          if (-not (Test-Path $conda) -or -not (Test-Path "$prefix\python.exe")) { throw 'Validated environment missing; do not reinstall' }
+          $src = Join-Path $env:RUNNER_TEMP "e050-source-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}"
+          $out = Join-Path $env:RUNNER_TEMP "e050-result-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E050_SOURCE=$src"
+          Add-Content $env:GITHUB_ENV "E050_SUMMARY=$out"
+          Add-Content $env:GITHUB_ENV "E050_CONDA=$conda"
+          Add-Content $env:GITHUB_ENV "E050_PREFIX=$prefix"
+      - uses: actions/download-artifact@v4
+        with:
+          name: e050-source-${{ github.run_id }}
+          path: ${{ env.E050_SOURCE }}
+      - name: Validate actual hybrid kernel and solve full-rank SDP
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:E050_SOURCE
+          if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
+          $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
+          $env:CUDA_PATH = Join-Path $env:E050_PREFIX 'Library'
+          $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
+          $env:OPENBLAS_NUM_THREADS = '1'
+          $env:MKL_NUM_THREADS = '1'
+          $env:OMP_NUM_THREADS = '1'
+          & $env:E050_CONDA run --no-capture-output --prefix $env:E050_PREFIX python -u scripts/experiment050_eva.py test --backend hybrid
+          if ($LASTEXITCODE -ne 0) { throw 'Hybrid correctness validation failed' }
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment050\hybrid-eva-v1'
+          & $env:E050_CONDA run --no-capture-output --prefix $env:E050_PREFIX python -u scripts/experiment050_eva.py factor --graph '${{ matrix.graph }}' --archive $archive --summary $env:E050_SUMMARY --backend hybrid
+          if ($LASTEXITCODE -ne 0) { throw 'SDP solve failed; retain checkpoint and logs' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E050_SUMMARY != '' }}
+        with:
+          name: e050-result-${{ matrix.graph }}-${{ github.run_attempt }}
+          path: ${{ env.E050_SUMMARY }}/
+          if-no-files-found: warn
+          retention-days: 90
+  report:
+    needs: factor
+    if: ${{ !cancelled() && needs.source.result != 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment050-hybrid-eva-convergence
+          lfs: false
+          sparse-checkout: |
+            /results/snap/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: e050-result-*
+          path: ${{ runner.temp }}/e050
+      - name: Publish compact SDP convergence receipts
+        run: |
+          set -euo pipefail
+          target="results/snap/experiment050-hybrid-eva/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$target"
+          if [ -d "$RUNNER_TEMP/e050" ]; then cp -a "$RUNNER_TEMP/e050/." "$target/"; fi
+          python - "$target" <<'PY'
+          import csv,json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1]); records={}
+          expected=['AS365','NLR','hugetrace-00000','hugetric-00000','hugetric-00010','adaptive','great-britain','rgg_n_2_22']
+          for f in sorted(p.rglob('result.json')):
+              m=json.loads(f.read_text()); s=m.get('state',m.get('factor',{}).get('eva',{}))
+              records[m['graph']]=dict(graph=m['graph'],status=m['status'],rank=m.get('rank',m.get('factor',{}).get('rank')),backend=m.get('backend'),objective=m.get('objective',s.get('objective')),sweeps=s.get('sweeps'),elapsed_seconds=s.get('elapsed_seconds'),stop_reason=m.get('stop_reason'),converged=m.get('converged'),relative_window=s.get('relative_window'))
+          rows=[records.get(g,dict(graph=g,status='missing')) for g in expected]
+          fields=['graph','status','rank','backend','objective','sweeps','elapsed_seconds','stop_reason','converged','relative_window']
+          with (p/'summary.csv').open('w',newline='') as f:
+              w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(rows)
+          (p/'coverage.json').write_text(json.dumps(dict(expected=len(expected),computed=sum(r['status']=='computed' for r in rows),preserved=sum(r['status']=='preserved_e048' for r in rows),converged=sum(r.get('converged') is True for r in rows),deferred=[r['graph'] for r in rows if r['status'].startswith('deferred')],missing=[r['graph'] for r in rows if r['status']=='missing']),indent=2)+'\n')
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive E050 SDP convergence receipts"
+          git push origin HEAD:experiment050-hybrid-eva-convergence
