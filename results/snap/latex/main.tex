@@ -21,8 +21,7 @@ Let $G=(V,E)$ be a simple unweighted undirected graph with $n=|V|$ vertices and 
 \]
 Each reference $B_G$ is the frozen feasible cut in the repository's Experiment041 configuration, attributed to Gonzalez-Torres et al. (2026), Table 3, \href{https://doi.org/10.1016/j.rico.2026.100759}{doi:10.1016/j.rico.2026.100759}. Define reference attainment $Q=100C_G(x)/B_G$ and relative excess $\Delta=Q-100$. The 100\% line is therefore not a mathematical upper bound. A cut larger than $B_G$ is a candidate reference improvement, not proof of a new world record. The adaptive row of the paper has inconsistent dimensions according to the repository; its printed cut 13,519,094 is unverified and is excluded from normalization. The graph dimensions below come from the frozen graph specifications.
 \begin{table}[H]\centering\small
-\resizebox{\linewidth}{!}{\begin{tabular}{lrrrrl}\toprule Graph & Vertices $n$ & Edges $m$ & Target $p$ & Reference $B_G$ & VM\\\midrule
-\input{tables/suite.tex}\bottomrule\end{tabular}}
+\resizebox{\linewidth}{!}{\input{tables/suite.tex}}
 \caption{All 15 benchmark instances. AG13/AG15/BI21 abbreviate PCAG103A-13, PCAG103A-15 and PCBI102-21. Target rank is not proof of a completed factor for the three unfrozen graphs.}
 \end{table}
 The SNAP and DIMACS10 inputs are the canonical SuiteSparse sparse matrices listed in \texttt{data/experiment041-snap.json}. Graphs are checked for dimensions, symmetry, binary adjacency and source hashes. The frozen Experiment052 configuration additionally pins each factor's SHA-256 identity.
@@ -42,8 +41,7 @@ Indeed the row-dependent objective is a constant minus $y_i^\top h_i/2$, minimiz
  
 The five AG13 factors and RGG n2 22 use Experiment051 continuations; LiveJournal and M6 use Experiment048's sequential five-hour target; the four BI21 factors use Experiment050's hybrid convergence protocol. E050/E051 use angular tolerance $10^{-3}$ radians or nonnegative relative objective-window gain at most $10^{-5}$ over 20 sweeps, after at least 50 sweeps (50 additional for E051), with a five-hour cumulative target and 10,000-sweep cap. E048 uses the angular criterion and five-hour target checked at completed checkpoints. Time targets can overshoot; neither numerical stationarity nor a time-limit stop is a certificate of SDP or Max-Cut optimality. The stored rank-constrained objective is not a certified SDP upper bound.
 \begin{table}[H]\centering\small
-\resizebox{\linewidth}{!}{\begin{tabular}{lrrrrl}\toprule Graph & $p$ & Sweeps & Solver min & $F(Y)$ & Backend\\\midrule
-\input{tables/eva.tex}\bottomrule\end{tabular}}
+\resizebox{\linewidth}{!}{\input{tables/eva.tex}}
 \caption{Experiment051 archived solver receipts; all six stopped by objective-window convergence. Cumulative time includes the original warm start and may mix thread counts. E048/E050 exact timings are not asserted here.}
 \end{table}
 \resultfigure[.28\textheight]{eva_summary}{E051 improvement over the pinned warm start and additional sweeps.}{These six receipts are solver-stage evidence, not rounding outcomes.}
@@ -71,13 +69,11 @@ Earlier revisions v1--v3 had 48 seeds, with different patience rules: v1 100 ind
 \clearpage
 \section{Observed v4 numerical results}
 \begin{table}[H]\centering\scriptsize
-\resizebox{\linewidth}{!}{\begin{tabular}{lrrrrrr}\toprule Graph & Reference & GW & HS & KMeansNM & CHS & PHS32\\\midrule
-\input{tables/cuts.tex}\bottomrule\end{tabular}}
+\resizebox{\linewidth}{!}{\input{tables/cuts.tex}}
 \caption{Best observed feasible cuts. A = published independently scored terminal path; T = terminal checkpoint with scalar validation only; P = unfinished checkpoint; dash = missing. All methods start from the same paired cut.}
 \end{table}
 \begin{table}[H]\centering\small
-\resizebox{\linewidth}{!}{\begin{tabular}{lrrrrr}\toprule Graph & GW & HS & KMeansNM & CHS & PHS32\\\midrule
-\input{tables/times.tex}\bottomrule\end{tabular}}
+\resizebox{\linewidth}{!}{\input{tables/times.tex}}
 \caption{Active elapsed rounding minutes, with the same status superscripts. Partial times are lower bounds on eventual computation time.}
 \end{table}
 M6 is an example of a quality--runtime tradeoff: CHS gives 6,852,501 in 178.46 minutes, PHS32 gives 6,851,775 in 29.58 minutes, and KMeansNM gives 6,851,238 in 4.09 minutes. PHS32 improves on HS in final cut and uses less elapsed time in this seed, but not less process CPU time. No general speedup theorem follows from these observations.
@@ -92,8 +88,7 @@ LiveJournal's terminal HS cut 22,027,663 exceeds its reference of 21,976,194. RG
 \clearpage
 \section{Recovery coverage and reproducibility}
 \begin{table}[H]\centering\small
-\begin{tabular}{llrrrr}\toprule Rev. & Graph & Terminal & Unfinished & Expected & Paired\\\midrule
-\input{tables/coverage.tex}\bottomrule\end{tabular}
+\input{tables/coverage.tex}
 \caption{PCAG15 read-only recovery coverage across distinct protocols. A paired start requires all five terminal methods.}
 \end{table}
 Original numerical run: \href{https://github.com/heri-espino/maxkcut/actions/runs/48679199875}{48679199875}. Read-only recovery: \href{https://github.com/heri-espino/maxkcut/actions/runs/48842143973}{48842143973}. Frozen E051 solver receipts: \href{https://github.com/heri-espino/maxkcut/actions/runs/48250931891}{48250931891}. The published scalar paths have independent original-graph score audits; locally recovered checkpoints were checked for protocol, factor identity, matching initial cut, shape, monotone clocks and valid incumbent. Their partitions have not been independently rescored here. Large graph and factor files remain in the VM archives; no new EVA or rounding was performed for this report.

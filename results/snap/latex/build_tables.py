@@ -21,8 +21,11 @@ colors=["#4477AA","#228833","#AA3377","#CC6677","#AA8800"]
 
 def esc(x): return str(x).replace("_",r"\_").replace("%",r"\%").replace("&",r"\&")
 def fmt(x): return "--" if x is None else f"{int(x):,}"
+TABLES = {"suite":["lrrrrl","Graph & Vertices $n$ & Edges $m$ & Target $p$ & Reference $B_G$ & VM\\\\"],"eva":["lrrrrl","Graph & $p$ & Sweeps & Solver min & $F(Y)$ & Backend\\\\"],"cuts":["lrrrrrr","Graph & Reference & GW & HS & KMeansNM & CHS & PHS32\\\\"],"times":["lrrrrr","Graph & GW & HS & KMeansNM & CHS & PHS32\\\\"],"coverage":["llrrrr","Rev. & Graph & Terminal & Unfinished & Expected & Paired\\\\"]}
 def write(name,rows):
-    (T/(name+".tex")).write_text("\n".join(" & ".join(map(str,row))+r" \\" for row in rows)+"\n")
+    cols, heading = TABLES[name]
+    body = "\n".join(" & ".join(map(str,row))+r" \\" for row in rows)
+    (T/(name+".tex")).write_text(r"\begin{tabular}{"+cols+"}"+r"\toprule "+heading+r"\midrule" +"\n"+body+"\n"+r"\bottomrule\end{tabular}"+"\n")
 records={}
 for row in published:
     key=(row["graph"],row["method"])
