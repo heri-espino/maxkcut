@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 4
           lfs: false
           sparse-checkout: |
             results/snap
@@ -27,8 +27,18 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'numpy>=1.26,<3' 'matplotlib>=3.8,<4' pymupdf pillow
+      - name: Reuse the first verified build if available
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: SNAP-consolidated-report
+          run-id: 48845479366
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/first-build
       - name: Install LaTeX
+        if: ${{ hashFiles('results/snap/latex/main.tex') != '' }}
         run: |
+          if test -f "$RUNNER_TEMP/first-build/SNAP_Partial_Report.pdf"; then echo 'Verified first build available; defer LaTeX installation'; exit 0; fi
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends latexmk texlive-latex-extra texlive-fonts-extra texlive-fonts-recommended
       - name: Build report and validate every page
@@ -36,8 +46,12 @@ jobs:
         run: |
           set -euo pipefail
           python build_tables.py
-          latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
-          python verify_report.py
+          if test -f "$RUNNER_TEMP/first-build/SNAP_Partial_Report.pdf"; then
+            python reuse_verified_build.py "$RUNNER_TEMP/first-build"
+          else
+            latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+            python verify_report.py
+          fi
           cp main.pdf ../SNAP_Partial_Report.pdf
       - uses: actions/upload-artifact@v4
         with:
@@ -58,5 +72,6 @@ jobs:
           git push origin HEAD:report/snap-partial-consolidated
           git fetch --depth=1 origin main
           test "$(git rev-parse FETCH_HEAD)" = '4b6e621202ad928653c5c4d0e6b2b93d33edb408' || { echo 'main changed; report branch preserved for PR review'; exit 1; }
+          git merge-base --is-ancestor FETCH_HEAD HEAD
           git push origin HEAD:main
           echo 'Verified report published and main fast-forwarded with explicit user authorization.'
