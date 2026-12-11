@@ -104,7 +104,7 @@ def main(artifacts,out,clock_kind):
     finished=(ends[...,None]<=grid).sum(axis=2);finished[:,:,0]=0
     # Counts at t=0 are conventionally zero unless a run needed no post-initial work;
     # all runs in this benchmark require at least one real attempt.
-    provenance=dict(experiment="038",protocol="budget100s-48-v1",clock=clock,identity=identity,wall_budget_seconds=100,initial_cost_excluded=True,grid_points=len(grid),graph_bootstrap=10000,start_bootstrap=2000,zero_clock_increments=zeros,all_zero_clock_runs=allzero,minimum_positive_observed_seconds=minpos,clock_info=identity["clock_info"],verified_starts=17040)
+    provenance=dict(experiment="038",protocol="budget100s-48-five-method-v1",clock=clock,identity=identity,wall_budget_seconds=100,initial_cost_excluded=True,grid_points=len(grid),graph_bootstrap=10000,start_bootstrap=2000,zero_clock_increments=zeros,all_zero_clock_runs=allzero,minimum_positive_observed_seconds=minpos,clock_info=identity["clock_info"],verified_starts=17040)
     out.mkdir(parents=True,exist_ok=True)
     for stat in ("median","mean"):
         dest=out/f"{clock}-{stat}";dest.mkdir(exist_ok=True);pages=[]
@@ -138,7 +138,7 @@ def main(artifacts,out,clock_kind):
         intro(dest,pages,f"Experiment038 | five-method 100s {clock} {stat}",[
             "71 G-set graphs; five algorithms; 48 matched starts each.",
             "GW: Gaussian hyperplanes; HS: random tangent exact sweep.",
-            "KMeansNM: antipodal spherical Lloyd; CS: centroid-guided sweep.",
+            "KMeansNM: spherical Lloyd; CHS: centroid sweep; PHS32: 32 arcs.",
             "Frozen EVA; 100 elapsed seconds or certified/stable stop; PHS32 batches.",
             "Time zero is the already available matched initial cut.",
             "Each path uses completed attempts only; no interpolation.",
@@ -146,8 +146,8 @@ def main(artifacts,out,clock_kind):
             "Graph panels: median and IQR of 48 starts." if med else "Graph panels: mean and 2,000 paired start-bootstrap draws.",
             "Benchmark: median and IQR of 71 graph medians." if med else "Benchmark: mean and 10,000 paired graph-bootstrap draws.",
             "IQR is middle 50% variability, not a confidence interval." if med else "95% pointwise intervals; not simultaneous or population guarantees.",
-            "Both clocks recorded per search; historical and PHS32 measured separately.",
-            "Graph setup and warm-up excluded; different concurrency, descriptive timing.",
+            "Both clocks per search; historical and PHS32 measured separately.",
+            "Setup and warm-up excluded; timing is descriptive.",
             "First centroid update and online Gaussian proposals are timed.",
             "All candidate scores saved; every strict record partition audited.",
             f"Zero clock increments: {zeros:,}; all-zero paths: {allzero:,}.",

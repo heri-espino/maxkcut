@@ -116,7 +116,7 @@ def main(data,base,centroid,cpu,phs,out,clock_kind):
     finished=(ends[...,None]<=grid).sum(axis=2);finished[:,:,0]=0
     # Counts at t=0 are conventionally zero unless a run needed no post-initial work;
     # all runs in this benchmark require at least one real attempt.
-    provenance=dict(experiment="038",protocol="fair-runtime-v2",clock=clock,source_manifest_sha256=text_sha(data/"storage_manifest.json"),baseline_manifest_sha256=text_sha(base/"trajectory_manifest.json"),centroid_manifest_sha256=text_sha(centroid/"centroid_manifest.json"),cpu_manifest_sha256=text_sha(cpu/"cpu_manifest.json") if cpu else None,initial_cost_excluded=True,grid_points=len(grid),graph_bootstrap=10000,start_bootstrap=2000,zero_clock_increments=zeros,all_zero_clock_runs=allzero,minimum_positive_observed_seconds=minpos,clock_info=cp["identity"]["clock_info"] if cp else None,verified_starts=10650,parallel_manifest_sha256=text_sha(phs/'parallel_manifest.json'),parallel_workers=8,parallel_threads=4)
+    provenance=dict(experiment="038",protocol="five-method-historical-plus-parallel-v1",clock=clock,source_manifest_sha256=text_sha(data/"storage_manifest.json"),baseline_manifest_sha256=text_sha(base/"trajectory_manifest.json"),centroid_manifest_sha256=text_sha(centroid/"centroid_manifest.json"),cpu_manifest_sha256=text_sha(cpu/"cpu_manifest.json") if cpu else None,initial_cost_excluded=True,grid_points=len(grid),graph_bootstrap=10000,start_bootstrap=2000,zero_clock_increments=zeros,all_zero_clock_runs=allzero,minimum_positive_observed_seconds=minpos,clock_info=cp["identity"]["clock_info"] if cp else None,verified_starts=10650,parallel_manifest_sha256=text_sha(phs/'parallel_manifest.json'),parallel_workers=8,parallel_threads=4)
     out.mkdir(parents=True,exist_ok=True)
     for stat in ("median","mean"):
         dest=out/f"{clock}-{stat}";dest.mkdir(exist_ok=True);pages=[]
@@ -149,7 +149,7 @@ def main(data,base,centroid,cpu,phs,out,clock_kind):
         intro(dest,pages,f"Experiment038 | five-method {clock} {stat}",[
             "71 G-set graphs; five algorithms; 30 matched starts each.",
             "GW: Gaussian hyperplanes; HS: random tangent exact sweep.",
-            "KMeansNM: antipodal spherical Lloyd; CS: centroid-guided sweep.",
+            "KMeansNM: spherical Lloyd; CHS: centroid sweep; PHS32: 32 arcs.",
             "Same frozen EVA; PHS32 patience 300 batches, others 300 rounds.",
             "Time zero is the already available matched initial cut.",
             "Each path uses completed attempts only; no interpolation.",
@@ -157,12 +157,12 @@ def main(data,base,centroid,cpu,phs,out,clock_kind):
             "Graph panels: median and IQR of 30 starts." if med else "Graph panels: mean and 2,000 paired start-bootstrap draws.",
             "Benchmark: median and IQR of 71 graph medians." if med else "Benchmark: mean and 10,000 paired graph-bootstrap draws.",
             "IQR is middle 50% variability, not a confidence interval." if med else "95% pointwise intervals; not simultaneous or population guarantees.",
-            "Both clocks come from the same controlled replay of four historical arms; PHS32 measured separately.",
+            "Historical four-arm replay clocks; PHS32 measured separately.",
             "Graph preparation and warm-up excluded for every method.",
             "First centroid update and online Gaussian proposals are timed.",
-            "Historical paths exactly replayed; new PHS batch winners independently audited.",
+            "Historical paths replayed; PHS batch winners audited.",
             f"Zero clock increments: {zeros:,}; all-zero paths: {allzero:,}.",
-            "CPU quantization retained; zero does not mean instantaneous." if is_cpu else "Different worker/thread configurations; elapsed comparisons are descriptive.",
+            "CPU quantization retained; zero does not mean instantaneous." if is_cpu else "Different worker/thread counts; elapsed comparisons descriptive.",
             "At t=0 only the initial cut is shown; positive times use observed clocks.",
             "Linear and log-like time axes; all five methods share each axis."])
         fig,axs=new(f"Benchmark | {stat} and {band}",(2,1))

@@ -46,7 +46,8 @@ def audit(d,y,raw,ref,initial_cut,cap,patience=300):
     if ref["certified"]:assert c.max()<=ref["reference"]+1e-7
     for packed,r,v in zip(d["labels"],d["normals"],c):
         x=np.unpackbits(packed)[:len(y)]
-        assert not np.any(np.abs((y@r)[((y@r)>0)!=x])>1e-10)
+        projection=y@r
+        assert not np.any(np.abs(projection[(projection>0)!=x])>1e-10)
         assert abs(float(w[x[i]!=x[j]].sum())-v)<=1e-7
 
 def job(args):
@@ -115,7 +116,7 @@ def main(data,source,archive,out,workers):
     path=out/"parallel-sweep32"/"per_start_policy.csv"
     with path.open("w",newline="",encoding="utf8") as f:
         wr=csv.DictWriter(f,fieldnames=list(rr[0]),lineterminator="\n");wr.writeheader();wr.writerows(rr)
-    e38.write_json(out/"parallel_manifest.json",dict(experiment="038",method="parallel-sweep32",source_manifest_sha256=text_sha(data/"storage_manifest.json"),policy_sha256=text_sha(path),archive_root=str(archive.resolve()),workers=n,wall_seconds=time.perf_counter()-clock,files=[m for rows,m in results],new_eva_solves=0))
+    e38.write_json(out/"parallel_manifest.json",dict(experiment="038",method="parallel-sweep32",source_manifest_sha256=text_sha(data/"storage_manifest.json"),policy_sha256=text_sha(path),archive_root=str(archive.resolve()),workers=n,threads=__import__("numba").get_num_threads(),batch_directions=32,wall_seconds=time.perf_counter()-clock,files=[m for rows,m in results],new_eva_solves=0))
 
 
 def test():

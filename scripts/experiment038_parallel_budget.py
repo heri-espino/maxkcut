@@ -140,7 +140,7 @@ def job(args):
                 p=out/"events"/g/f"start-{s:02d}-{k}.npz";p.parent.mkdir(parents=True,exist_ok=True)
                 e38.write_npz(p,{key:z[key] for key in ("cut","wall_ns","cpu_ns","attempt")})
                 row={key:v for key,v in z.items() if key not in ("cut","wall_ns","cpu_ns","attempt")}
-                row.update(graph=g,start=s+1,method=METHODS[0],reference=ref["reference"],certified=ref["certified"],initial_cut=c,best_cut=float(z["cut"][-1]),path=p.relative_to(out).as_posix(),sha256=e38.digest(p),raw_path=f.relative_to(archive).as_posix(),raw_sha256=e38.digest(f),raw_manifest_sha256=e38.digest(m))
+                row.update(eligible_directions=32*row["eligible_attempts"],raw_directions=32*row["raw_attempts"],graph=g,start=s+1,method=METHODS[0],reference=ref["reference"],certified=ref["certified"],initial_cut=c,best_cut=float(z["cut"][-1]),path=p.relative_to(out).as_posix(),sha256=e38.digest(p),raw_path=f.relative_to(archive).as_posix(),raw_sha256=e38.digest(f),raw_manifest_sha256=e38.digest(m))
                 rows.append(row)
                 print(g,s+1,METHODS[0],row["reason"],row["eligible_attempts"],flush=True)
                 del d,z

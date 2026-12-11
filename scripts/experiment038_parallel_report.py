@@ -92,7 +92,7 @@ def main(data,base,cs,phs,out):
             "Mean bands: pointwise 95% graph bootstrap; 10,000 resamples.",
             "Original three methods retain historical measured timings.",
             "Recorded search seconds are not workflow wall time or CPU time.",
-            "Historical and new timings use different worker/thread counts; descriptive only."])
+            "Historical/new timing concurrency differs; descriptive only."])
         fig,axs=new("Five methods | mean and median convergence",(2,2))
         for k in range(5):
             for col in range(2):
@@ -137,6 +137,55 @@ def main(data,base,cs,phs,out):
         # Avoid replacing original three-method figure named methods.pdf.
         p=dest/"figures/methods.pdf";newpath=p.with_name("five_methods.pdf");p.rename(newpath);pages[0]=(newpath,pages[0][1])
         combine(dest,pages,f"Experiment038_Five_Method_{'Runtime' if by_time else 'Median'}_Dashboard.pdf")
+    # Full appendix companion: comparable direction effort and best-of-30 shortfall.
+    dest=out/"median";extra=[]
+    intro(dest,extra,"Experiment038 | Parallel HS32 effort",[
+        "71 graphs; five methods; 30 matched initial cuts.",
+        "One PHS32 round is 32 directions, not one serial proposal.",
+        "All 32 proposals are credited at batch completion.",
+        "Lloyd counts assignments, not random directions.",
+        "Historical and new timing concurrency differs; descriptive only."])
+    direction_end=max((32 if k==4 else 1)*(len(c)-1) for (i,k),rr in runs.items() for c,ss,ref in rr)
+    dg=np.unique(np.r_[0,np.arange(1,101),np.geomspace(1,direction_end,501).astype(int),direction_end])
+    dq=np.empty((71,5,len(dg)));dm=np.empty_like(dq)
+    for (i,k),rr in runs.items():
+        q=np.array([100*np.maximum.accumulate(c)[np.minimum(dg//(32 if k==4 else 1),len(c)-1)]/ref for c,ss,ref in rr])
+        dq[i,k]=q.mean(axis=0);dm[i,k]=np.median(q,axis=0)
+    np.savez_compressed(dest/"direction_convergence.npz",directions=dg,graphs=np.array(graphs),methods=np.array(METHODS),mean=dq,median=dm)
+    fig,axs=new("Convergence by completed directions / assignments",(2,1))
+    for k,m in enumerate(METHODS):
+        avg=dq[:,k].mean(axis=0);lo,hi=np.quantile(weights@dq[:,k],[.025,.975],axis=0)
+        axs[0,0].plot(dg,avg,color=COLORS[k],label=NAMES[k]);axs[0,0].fill_between(dg,lo,hi,color=COLORS[k],alpha=.1)
+        axs[1,0].plot(dg,np.median(dm[:,k],axis=0),color=COLORS[k],label=NAMES[k])
+    for j,ax in enumerate(axs.flat):
+        ax.set(xscale="symlog",xlabel="Completed directions / Lloyd assignments",ylabel="Reference attained (%)",title="Mean and 95% CI" if j==0 else "Median of graph medians")
+        ax.legend(fontsize=7)
+    emit(dest,extra,fig,"direction_effort","Direction and assignment convergence")
+    finals=v["quality"][...,-1];best=finals.max(axis=2)
+    csvout(dest/"best_of_30.csv",[dict(graph=g,method=m,best_quality=float(best[i,k]),shortfall_pp=float(100-best[i,k]),median_quality=float(np.median(finals[i,k])),mean_quality=float(finals[i,k].mean())) for i,g in enumerate(graphs) for k,m in enumerate(METHODS)])
+    for shortfall in (False,True):
+        fig,axs=new("Best of 30 | "+("reference shortfall" if shortfall else "reference attained"),(3,1))
+        for i,ax in enumerate(axs.flat):
+            ids=np.arange(i*24,min((i+1)*24,71));x=np.arange(len(ids))
+            for k,m in enumerate(METHODS):
+                yy=100-best[ids,k] if shortfall else best[ids,k]
+                ax.bar(x+(k-2)*.16,yy,width=.15,color=COLORS[k],label=NAMES[k])
+            ax.set_xticks(x,[graphs[j] for j in ids],rotation=90,fontsize=6)
+            ax.set_ylabel("Shortfall (pp)" if shortfall else "Reference attained (%)")
+            ax.axhline(0 if shortfall else 100,color="#555555",ls="--",lw=.7)
+            if i==0:ax.legend(fontsize=6,ncol=2)
+        slug="best_of_30_shortfall" if shortfall else "best_of_30"
+        emit(dest,extra,fig,slug,slug.replace("_"," "))
+    combine(dest,extra,"Experiment038_Effort_and_Best_of_30.pdf")
+    import fitz,shutil
+    full=out/"full_dashboard";full.mkdir(exist_ok=True)
+    with fitz.open() as pdf:
+        for path in (dest/"Experiment038_Five_Method_Median_Dashboard.pdf",dest/"Experiment038_Effort_and_Best_of_30.pdf"):
+            with fitz.open(path) as src:pdf.insert_pdf(src)
+        pdf.save(full/"Experiment038_Five_Method_Dashboard_Appendix.pdf",garbage=4,deflate=True)
+    shutil.copytree(dest/"figures",full/"figures",dirs_exist_ok=True)
+    shutil.copy2(dest/"best_of_30.csv",full/"best_of_30.csv")
+    shutil.copy2(dest/"direction_convergence.npz",full/"direction_convergence.npz")
     dest=out/"parallel-sweep32";dest.mkdir(exist_ok=True);pages=[]
     intro(dest,pages,"Experiment038 | Parallel HS32",[
         "30 paired starts per graph; 71 canonical G-set graphs.",
@@ -166,7 +215,7 @@ def main(data,base,cs,phs,out):
     for k,m in enumerate(METHODS):
         for j,p in enumerate(P):
             q=v["quality"][:,k,:,j];s=v["seconds"][:,k,:,j];gm=q.mean(axis=1);lo,hi=np.quantile(weights@gm,[.025,.975])
-            outrows.append(dict(method=m,patience=p,mean_quality=gm.mean(),median_quality=np.median(np.median(q,axis=1)),mean_ci_low=lo,mean_ci_high=hi,mean_best_of_30=q.max(axis=1).mean(),mean_seconds=s.mean(),median_seconds=np.median(np.median(s,axis=1)),sum_seconds=s.sum(),mean_attempts=v["stop"][:,k,:,j].mean(),mean_intervals=v["intervals"][:,k,:,j].mean()))
+            outrows.append(dict(method=m,patience=p,mean_quality=gm.mean(),median_quality=np.median(np.median(q,axis=1)),mean_ci_low=lo,mean_ci_high=hi,mean_best_of_30=q.max(axis=1).mean(),mean_seconds=s.mean(),median_seconds=np.median(np.median(s,axis=1)),sum_seconds=s.sum(),mean_attempts=v["stop"][:,k,:,j].mean(),mean_directions_or_assignments=v["stop"][:,k,:,j].mean()*(32 if k==4 else 1),mean_intervals=v["intervals"][:,k,:,j].mean()))
             if k==4:
                 for l in range(4):
                     delta=gm-v["quality"][:,l,:,j].mean(axis=1);lo,hi=np.quantile(weights@delta,[.025,.975])

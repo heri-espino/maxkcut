@@ -32,7 +32,7 @@ jobs:
   patience:
     needs: validate
     runs-on: [self-hosted, Windows, X64, pcag103a-13]
-    timeout-minutes: 360
+    timeout-minutes: 720
     steps:
       - name: Confirm idle named VM
         shell: powershell
@@ -180,7 +180,10 @@ jobs:
           name: e038-phs-patience-reports
           path: ${{ runner.temp }}/e038-report/
           if-no-files-found: error
-      - run: bash scripts/experiment038_parallel_publish.sh "$RUNNER_TEMP/e038-report" results/gset/experiment038-patience300/full/refined/parallel-hs32
+      - run: |
+          mv "$RUNNER_TEMP/e038-report/full_dashboard" "$RUNNER_TEMP/e038-full"
+          bash scripts/experiment038_parallel_publish.sh "$RUNNER_TEMP/e038-full" results/gset/experiment038-patience300/full/parallel-hs32
+          bash scripts/experiment038_parallel_publish.sh "$RUNNER_TEMP/e038-report" results/gset/experiment038-patience300/full/refined/parallel-hs32
   report_budget:
     needs: budget
     runs-on: ubuntu-latest
