@@ -8,3 +8,6 @@ Frozen data source: main snapshot 4b6e621202ad928653c5c4d0e6b2b93d33edb408.
 - Terminal results, paired comparisons and clock scope inherited from verified PR #110; original completed G-set study is four arms, not PHS.
 - Figure code produces vector PDFs, PNG previews and full numerical plot data with SHA256 input hashes. Hosted Ubuntu CI only; never touch VM or rerun rounding.
 - Exact CPU/RAM, factor-convergence metadata, authorship, journal choice and pending larger graph results remain to be confirmed. Check compiled PDF and renders before submission.
+
+## Build recovery
+Run 48844673396 passed the archived iteration mean, median and bootstrap CI checks, but failed constructing the first legend inside Matplotlib 3.10.3 on the unpinned Python 3.14 runner (recursive MarkerStyle/Path deepcopy). The build now selects Python 3.12 and Matplotlib 3.10.8, exercises the actual plotting function on four temporary synthetic figures before the data build, and records Python in provenance. The archive arrays, bootstrap estimator, full horizons and manuscript claims are unchanged. xurl improves line breaking for long pinned dashboard URLs. The corrected full build still requires verification; do not call the PDF current before publication.

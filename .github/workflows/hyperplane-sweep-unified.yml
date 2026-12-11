@@ -25,6 +25,19 @@ jobs:
         with:
           lfs: false
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install figure dependencies
+        run: |
+          python --version
+          python -m pip install numpy==2.2.6 matplotlib==3.10.8
+          python -c "import sys, numpy, matplotlib; assert sys.version_info[:2] == (3, 12); print(numpy.__version__, matplotlib.__version__)"
+
+      - name: Render smoke test (linear and symlog, PDF and PNG)
+        run: python papers/hyperplane-sweep-unified/build_figures.py --smoke-test
+
       - name: Install LaTeX and STIX2
         run: |
           sudo apt-get update -qq
@@ -36,10 +49,6 @@ jobs:
             texlive-science \
             texlive-fonts-extra \
             poppler-utils
-
-      - name: Install figure dependencies
-        run: |
-          python -m pip install numpy==2.2.6 matplotlib==3.10.3
 
       - name: Reproduce four convergence figures
         env:
@@ -80,7 +89,7 @@ jobs:
           fi
           git add papers/hyperplane-sweep-unified/main.pdf papers/hyperplane-sweep-unified/figures/*.pdf papers/hyperplane-sweep-unified/data/
           if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Build formal hyperplane-sweep manuscript PDF [pdf-build]"
+          git commit -m "Build unified hyperplane-sweep manuscript PDF [pdf-build]"
           git push origin "HEAD:$GITHUB_REF"
 
       - uses: actions/upload-artifact@v4

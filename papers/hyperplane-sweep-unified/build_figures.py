@@ -1,9 +1,12 @@
 """Reproduce four manuscript convergence figures from the frozen G-set archive.
 No solver, new rounding attempts or extrapolation. Run from any directory.
 """
+import argparse
 import csv
 import hashlib
 import json
+import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -51,7 +54,8 @@ def export(name, x, center, low, high):
         ax.set_xlabel("Post-initial attempts")
     ax.set_ylabel(("Mean" if name.endswith("mean") else "Median") + " reference quality (%)")
     ax.set_ylim(float(low.min())-.35, float(high.max())+.35)
-    ax.legend(loc="lower right", ncol=2, frameon=True, framealpha=.96)
+    ax.legend(handles=ax.lines, labels=NAMES, loc="lower right", ncol=2,
+              frameon=True, framealpha=.96)
     fig.savefig(FIG / (name + ".pdf"))
     fig.savefig(FIG / (name + ".png"), dpi=180)
     plt.close(fig)
@@ -108,9 +112,36 @@ def main():
         "elapsed_grid": len(seconds), "max_elapsed_seconds": float(seconds[-1]),
         "graph_bootstrap_draws":10000, "seed":3801,
         "input_sha256": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in inputs},
-        "versions": {"numpy": np.__version__, "matplotlib": matplotlib.__version__},
+        "versions": {"python": sys.version.split()[0], "numpy": np.__version__, "matplotlib": matplotlib.__version__},
     }
     (DATA/"provenance.json").write_text(json.dumps(provenance,indent=2)+"\n")
     print("Verified all archived means/medians and iteration CI indices; four vector plots generated.")
+def smoke_test():
+    """Exercise the actual plotting code before any archived-data processing."""
+    global FIG, DATA
+    old_fig, old_data = FIG, DATA
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            FIG = DATA = Path(tmp)
+            center = np.array([[91., 92., 93., 94.]] * 4)
+            for name, x in (
+                ("attempt-mean", np.arange(4)),
+                ("attempt-median", np.arange(4)),
+                ("seconds-mean", np.array([0., 1e-4, .1, 23.8])),
+                ("seconds-median", np.array([0., 1e-4, .1, 23.8])),
+            ):
+                export(name, x, center, center-.4, center+.4)
+                assert (FIG / (name + ".pdf")).read_bytes().startswith(b"%PDF-")
+                assert (FIG / (name + ".png")).read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+            print("PASS: four legends, bands, linear/symlog axes, PDF and PNG rendering.")
+    finally:
+        FIG, DATA = old_fig, old_data
+
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--smoke-test", action="store_true")
+    args = parser.parse_args()
+    if args.smoke_test:
+        smoke_test()
+    else:
+        main()
