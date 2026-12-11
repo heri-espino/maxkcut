@@ -325,7 +325,8 @@ def test():
     a=sparse.csr_matrix((raw>0)+(raw.T>0),dtype=float)
     a.data[:]=1.
     x=(y@r>0).astype(np.uint8);best=score(a.indptr,a.indices,a.data,x)
-    settings=cfg();settings.update(patience_directions=10000,patience_parallel_batches=10000,min_directions=10000,max_rounds=10000)
+    settings=cfg();assert settings["starts"]==1
+    settings.update(patience_directions=10000,patience_parallel_batches=10000,min_directions=10000,max_rounds=10000)
     with tempfile.TemporaryDirectory() as temp:
         for method in settings["methods"]:
             path=Path(temp)/(method+".npz")

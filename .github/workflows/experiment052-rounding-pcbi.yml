@@ -1,6 +1,6 @@
 # PCBI-only launcher: mirrors the validated PCBI scope of experiment052-rounding.yml.
 # Keep solver, config and checkpoint identity shared; no PCAG jobs in this run.
-name: Experiment052 v3 - PCBI102-21 rounding only
+name: Experiment052 v4 - PCBI102-21 one-seed rounding
 on:
   push:
     branches: [experiment052-parallel-hyperplane-sweep]
@@ -10,7 +10,7 @@ permissions:
   contents: write
 concurrency:
   group: experiment052-rounding-pcbi
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   source:
     runs-on: ubuntu-latest
@@ -60,102 +60,10 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - {graph: AS365, lo: 0, hi: 2}
-          - {graph: AS365, lo: 2, hi: 4}
-          - {graph: AS365, lo: 4, hi: 6}
-          - {graph: AS365, lo: 6, hi: 8}
-          - {graph: AS365, lo: 8, hi: 10}
-          - {graph: AS365, lo: 10, hi: 12}
-          - {graph: AS365, lo: 12, hi: 14}
-          - {graph: AS365, lo: 14, hi: 16}
-          - {graph: AS365, lo: 16, hi: 18}
-          - {graph: AS365, lo: 18, hi: 20}
-          - {graph: AS365, lo: 20, hi: 22}
-          - {graph: AS365, lo: 22, hi: 24}
-          - {graph: AS365, lo: 24, hi: 26}
-          - {graph: AS365, lo: 26, hi: 28}
-          - {graph: AS365, lo: 28, hi: 30}
-          - {graph: AS365, lo: 30, hi: 32}
-          - {graph: AS365, lo: 32, hi: 34}
-          - {graph: AS365, lo: 34, hi: 36}
-          - {graph: AS365, lo: 36, hi: 38}
-          - {graph: AS365, lo: 38, hi: 40}
-          - {graph: AS365, lo: 40, hi: 42}
-          - {graph: AS365, lo: 42, hi: 44}
-          - {graph: AS365, lo: 44, hi: 46}
-          - {graph: AS365, lo: 46, hi: 48}
-          - {graph: hugetrace-00000, lo: 0, hi: 2}
-          - {graph: hugetrace-00000, lo: 2, hi: 4}
-          - {graph: hugetrace-00000, lo: 4, hi: 6}
-          - {graph: hugetrace-00000, lo: 6, hi: 8}
-          - {graph: hugetrace-00000, lo: 8, hi: 10}
-          - {graph: hugetrace-00000, lo: 10, hi: 12}
-          - {graph: hugetrace-00000, lo: 12, hi: 14}
-          - {graph: hugetrace-00000, lo: 14, hi: 16}
-          - {graph: hugetrace-00000, lo: 16, hi: 18}
-          - {graph: hugetrace-00000, lo: 18, hi: 20}
-          - {graph: hugetrace-00000, lo: 20, hi: 22}
-          - {graph: hugetrace-00000, lo: 22, hi: 24}
-          - {graph: hugetrace-00000, lo: 24, hi: 26}
-          - {graph: hugetrace-00000, lo: 26, hi: 28}
-          - {graph: hugetrace-00000, lo: 28, hi: 30}
-          - {graph: hugetrace-00000, lo: 30, hi: 32}
-          - {graph: hugetrace-00000, lo: 32, hi: 34}
-          - {graph: hugetrace-00000, lo: 34, hi: 36}
-          - {graph: hugetrace-00000, lo: 36, hi: 38}
-          - {graph: hugetrace-00000, lo: 38, hi: 40}
-          - {graph: hugetrace-00000, lo: 40, hi: 42}
-          - {graph: hugetrace-00000, lo: 42, hi: 44}
-          - {graph: hugetrace-00000, lo: 44, hi: 46}
-          - {graph: hugetrace-00000, lo: 46, hi: 48}
-          - {graph: hugetric-00000, lo: 0, hi: 2}
-          - {graph: hugetric-00000, lo: 2, hi: 4}
-          - {graph: hugetric-00000, lo: 4, hi: 6}
-          - {graph: hugetric-00000, lo: 6, hi: 8}
-          - {graph: hugetric-00000, lo: 8, hi: 10}
-          - {graph: hugetric-00000, lo: 10, hi: 12}
-          - {graph: hugetric-00000, lo: 12, hi: 14}
-          - {graph: hugetric-00000, lo: 14, hi: 16}
-          - {graph: hugetric-00000, lo: 16, hi: 18}
-          - {graph: hugetric-00000, lo: 18, hi: 20}
-          - {graph: hugetric-00000, lo: 20, hi: 22}
-          - {graph: hugetric-00000, lo: 22, hi: 24}
-          - {graph: hugetric-00000, lo: 24, hi: 26}
-          - {graph: hugetric-00000, lo: 26, hi: 28}
-          - {graph: hugetric-00000, lo: 28, hi: 30}
-          - {graph: hugetric-00000, lo: 30, hi: 32}
-          - {graph: hugetric-00000, lo: 32, hi: 34}
-          - {graph: hugetric-00000, lo: 34, hi: 36}
-          - {graph: hugetric-00000, lo: 36, hi: 38}
-          - {graph: hugetric-00000, lo: 38, hi: 40}
-          - {graph: hugetric-00000, lo: 40, hi: 42}
-          - {graph: hugetric-00000, lo: 42, hi: 44}
-          - {graph: hugetric-00000, lo: 44, hi: 46}
-          - {graph: hugetric-00000, lo: 46, hi: 48}
-          - {graph: NLR, lo: 0, hi: 2}
-          - {graph: NLR, lo: 2, hi: 4}
-          - {graph: NLR, lo: 4, hi: 6}
-          - {graph: NLR, lo: 6, hi: 8}
-          - {graph: NLR, lo: 8, hi: 10}
-          - {graph: NLR, lo: 10, hi: 12}
-          - {graph: NLR, lo: 12, hi: 14}
-          - {graph: NLR, lo: 14, hi: 16}
-          - {graph: NLR, lo: 16, hi: 18}
-          - {graph: NLR, lo: 18, hi: 20}
-          - {graph: NLR, lo: 20, hi: 22}
-          - {graph: NLR, lo: 22, hi: 24}
-          - {graph: NLR, lo: 24, hi: 26}
-          - {graph: NLR, lo: 26, hi: 28}
-          - {graph: NLR, lo: 28, hi: 30}
-          - {graph: NLR, lo: 30, hi: 32}
-          - {graph: NLR, lo: 32, hi: 34}
-          - {graph: NLR, lo: 34, hi: 36}
-          - {graph: NLR, lo: 36, hi: 38}
-          - {graph: NLR, lo: 38, hi: 40}
-          - {graph: NLR, lo: 40, hi: 42}
-          - {graph: NLR, lo: 42, hi: 44}
-          - {graph: NLR, lo: 44, hi: 46}
-          - {graph: NLR, lo: 46, hi: 48}
+          - {graph: AS365, lo: 0, hi: 1}
+          - {graph: hugetrace-00000, lo: 0, hi: 1}
+          - {graph: hugetric-00000, lo: 0, hi: 1}
+          - {graph: NLR, lo: 0, hi: 1}
     steps:
       - name: Exact runner and isolated paths
         shell: powershell -NoProfile -command ". '{0}'"
@@ -179,7 +87,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Set-Location $env:E052_SOURCE
           if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-batch10-v3'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-one-seed-patience10-batch10-v4'
           $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
           $env:OPENBLAS_NUM_THREADS = '1'
           $env:MKL_NUM_THREADS = '1'

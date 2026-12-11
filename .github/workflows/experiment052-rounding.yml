@@ -1,4 +1,4 @@
-name: Experiment052 - five rounding methods and parallel HS32 (serial patience 10, HS32 patience 10 batches)
+name: Experiment052 v4 - one paired seed per graph (Parallel HS32 patience 10 batches)
 on:
   push:
     branches: [experiment052-parallel-hyperplane-sweep]
@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       scope:
-        description: 'PCAG machines now; PCBI when available'
+        description: 'PCAG scope; PCBI can also be run with the dedicated PCBI workflow'
         type: choice
         options: [pcag, pcbi, all]
         default: pcag
@@ -65,78 +65,11 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - {graph: amazon, lo: 0, hi: 8}
-          - {graph: amazon, lo: 8, hi: 16}
-          - {graph: amazon, lo: 16, hi: 24}
-          - {graph: amazon, lo: 24, hi: 32}
-          - {graph: amazon, lo: 32, hi: 40}
-          - {graph: amazon, lo: 40, hi: 48}
-          - {graph: dblp, lo: 0, hi: 8}
-          - {graph: dblp, lo: 8, hi: 16}
-          - {graph: dblp, lo: 16, hi: 24}
-          - {graph: dblp, lo: 24, hi: 32}
-          - {graph: dblp, lo: 32, hi: 40}
-          - {graph: dblp, lo: 40, hi: 48}
-          - {graph: delaunay_n21, lo: 0, hi: 2}
-          - {graph: delaunay_n21, lo: 2, hi: 4}
-          - {graph: delaunay_n21, lo: 4, hi: 6}
-          - {graph: delaunay_n21, lo: 6, hi: 8}
-          - {graph: delaunay_n21, lo: 8, hi: 10}
-          - {graph: delaunay_n21, lo: 10, hi: 12}
-          - {graph: delaunay_n21, lo: 12, hi: 14}
-          - {graph: delaunay_n21, lo: 14, hi: 16}
-          - {graph: delaunay_n21, lo: 16, hi: 18}
-          - {graph: delaunay_n21, lo: 18, hi: 20}
-          - {graph: delaunay_n21, lo: 20, hi: 22}
-          - {graph: delaunay_n21, lo: 22, hi: 24}
-          - {graph: delaunay_n21, lo: 24, hi: 26}
-          - {graph: delaunay_n21, lo: 26, hi: 28}
-          - {graph: delaunay_n21, lo: 28, hi: 30}
-          - {graph: delaunay_n21, lo: 30, hi: 32}
-          - {graph: delaunay_n21, lo: 32, hi: 34}
-          - {graph: delaunay_n21, lo: 34, hi: 36}
-          - {graph: delaunay_n21, lo: 36, hi: 38}
-          - {graph: delaunay_n21, lo: 38, hi: 40}
-          - {graph: delaunay_n21, lo: 40, hi: 42}
-          - {graph: delaunay_n21, lo: 42, hi: 44}
-          - {graph: delaunay_n21, lo: 44, hi: 46}
-          - {graph: delaunay_n21, lo: 46, hi: 48}
-          - {graph: rgg_n_2_21, lo: 0, hi: 2}
-          - {graph: rgg_n_2_21, lo: 2, hi: 4}
-          - {graph: rgg_n_2_21, lo: 4, hi: 6}
-          - {graph: rgg_n_2_21, lo: 6, hi: 8}
-          - {graph: rgg_n_2_21, lo: 8, hi: 10}
-          - {graph: rgg_n_2_21, lo: 10, hi: 12}
-          - {graph: rgg_n_2_21, lo: 12, hi: 14}
-          - {graph: rgg_n_2_21, lo: 14, hi: 16}
-          - {graph: rgg_n_2_21, lo: 16, hi: 18}
-          - {graph: rgg_n_2_21, lo: 18, hi: 20}
-          - {graph: rgg_n_2_21, lo: 20, hi: 22}
-          - {graph: rgg_n_2_21, lo: 22, hi: 24}
-          - {graph: rgg_n_2_21, lo: 24, hi: 26}
-          - {graph: rgg_n_2_21, lo: 26, hi: 28}
-          - {graph: rgg_n_2_21, lo: 28, hi: 30}
-          - {graph: rgg_n_2_21, lo: 30, hi: 32}
-          - {graph: rgg_n_2_21, lo: 32, hi: 34}
-          - {graph: rgg_n_2_21, lo: 34, hi: 36}
-          - {graph: rgg_n_2_21, lo: 36, hi: 38}
-          - {graph: rgg_n_2_21, lo: 38, hi: 40}
-          - {graph: rgg_n_2_21, lo: 40, hi: 42}
-          - {graph: rgg_n_2_21, lo: 42, hi: 44}
-          - {graph: rgg_n_2_21, lo: 44, hi: 46}
-          - {graph: rgg_n_2_21, lo: 46, hi: 48}
-          - {graph: youtube, lo: 0, hi: 4}
-          - {graph: youtube, lo: 4, hi: 8}
-          - {graph: youtube, lo: 8, hi: 12}
-          - {graph: youtube, lo: 12, hi: 16}
-          - {graph: youtube, lo: 16, hi: 20}
-          - {graph: youtube, lo: 20, hi: 24}
-          - {graph: youtube, lo: 24, hi: 28}
-          - {graph: youtube, lo: 28, hi: 32}
-          - {graph: youtube, lo: 32, hi: 36}
-          - {graph: youtube, lo: 36, hi: 40}
-          - {graph: youtube, lo: 40, hi: 44}
-          - {graph: youtube, lo: 44, hi: 48}
+          - {graph: amazon, lo: 0, hi: 1}
+          - {graph: dblp, lo: 0, hi: 1}
+          - {graph: delaunay_n21, lo: 0, hi: 1}
+          - {graph: rgg_n_2_21, lo: 0, hi: 1}
+          - {graph: youtube, lo: 0, hi: 1}
     steps:
       - name: Exact runner and isolated paths
         shell: powershell -NoProfile -command ". '{0}'"
@@ -160,13 +93,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Set-Location $env:E052_SOURCE
           if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-batch10-v3'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-one-seed-patience10-batch10-v4'
           $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
           $env:OPENBLAS_NUM_THREADS = '1'
           $env:MKL_NUM_THREADS = '1'
           $env:OMP_NUM_THREADS = '1'
           . ./scripts/experiment043_vm.ps1
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-batch10-v3'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-one-seed-patience10-batch10-v4'
           $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
           & $python -u scripts/experiment052_rounding.py test
           if ($LASTEXITCODE -ne 0) { throw 'Numerical preflight failed' }
@@ -189,78 +122,9 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - {graph: liveJournal, lo: 0, hi: 2}
-          - {graph: liveJournal, lo: 2, hi: 4}
-          - {graph: liveJournal, lo: 4, hi: 6}
-          - {graph: liveJournal, lo: 6, hi: 8}
-          - {graph: liveJournal, lo: 8, hi: 10}
-          - {graph: liveJournal, lo: 10, hi: 12}
-          - {graph: liveJournal, lo: 12, hi: 14}
-          - {graph: liveJournal, lo: 14, hi: 16}
-          - {graph: liveJournal, lo: 16, hi: 18}
-          - {graph: liveJournal, lo: 18, hi: 20}
-          - {graph: liveJournal, lo: 20, hi: 22}
-          - {graph: liveJournal, lo: 22, hi: 24}
-          - {graph: liveJournal, lo: 24, hi: 26}
-          - {graph: liveJournal, lo: 26, hi: 28}
-          - {graph: liveJournal, lo: 28, hi: 30}
-          - {graph: liveJournal, lo: 30, hi: 32}
-          - {graph: liveJournal, lo: 32, hi: 34}
-          - {graph: liveJournal, lo: 34, hi: 36}
-          - {graph: liveJournal, lo: 36, hi: 38}
-          - {graph: liveJournal, lo: 38, hi: 40}
-          - {graph: liveJournal, lo: 40, hi: 42}
-          - {graph: liveJournal, lo: 42, hi: 44}
-          - {graph: liveJournal, lo: 44, hi: 46}
-          - {graph: liveJournal, lo: 46, hi: 48}
-          - {graph: M6, lo: 0, hi: 2}
-          - {graph: M6, lo: 2, hi: 4}
-          - {graph: M6, lo: 4, hi: 6}
-          - {graph: M6, lo: 6, hi: 8}
-          - {graph: M6, lo: 8, hi: 10}
-          - {graph: M6, lo: 10, hi: 12}
-          - {graph: M6, lo: 12, hi: 14}
-          - {graph: M6, lo: 14, hi: 16}
-          - {graph: M6, lo: 16, hi: 18}
-          - {graph: M6, lo: 18, hi: 20}
-          - {graph: M6, lo: 20, hi: 22}
-          - {graph: M6, lo: 22, hi: 24}
-          - {graph: M6, lo: 24, hi: 26}
-          - {graph: M6, lo: 26, hi: 28}
-          - {graph: M6, lo: 28, hi: 30}
-          - {graph: M6, lo: 30, hi: 32}
-          - {graph: M6, lo: 32, hi: 34}
-          - {graph: M6, lo: 34, hi: 36}
-          - {graph: M6, lo: 36, hi: 38}
-          - {graph: M6, lo: 38, hi: 40}
-          - {graph: M6, lo: 40, hi: 42}
-          - {graph: M6, lo: 42, hi: 44}
-          - {graph: M6, lo: 44, hi: 46}
-          - {graph: M6, lo: 46, hi: 48}
-          - {graph: rgg_n_2_22, lo: 0, hi: 2}
-          - {graph: rgg_n_2_22, lo: 2, hi: 4}
-          - {graph: rgg_n_2_22, lo: 4, hi: 6}
-          - {graph: rgg_n_2_22, lo: 6, hi: 8}
-          - {graph: rgg_n_2_22, lo: 8, hi: 10}
-          - {graph: rgg_n_2_22, lo: 10, hi: 12}
-          - {graph: rgg_n_2_22, lo: 12, hi: 14}
-          - {graph: rgg_n_2_22, lo: 14, hi: 16}
-          - {graph: rgg_n_2_22, lo: 16, hi: 18}
-          - {graph: rgg_n_2_22, lo: 18, hi: 20}
-          - {graph: rgg_n_2_22, lo: 20, hi: 22}
-          - {graph: rgg_n_2_22, lo: 22, hi: 24}
-          - {graph: rgg_n_2_22, lo: 24, hi: 26}
-          - {graph: rgg_n_2_22, lo: 26, hi: 28}
-          - {graph: rgg_n_2_22, lo: 28, hi: 30}
-          - {graph: rgg_n_2_22, lo: 30, hi: 32}
-          - {graph: rgg_n_2_22, lo: 32, hi: 34}
-          - {graph: rgg_n_2_22, lo: 34, hi: 36}
-          - {graph: rgg_n_2_22, lo: 36, hi: 38}
-          - {graph: rgg_n_2_22, lo: 38, hi: 40}
-          - {graph: rgg_n_2_22, lo: 40, hi: 42}
-          - {graph: rgg_n_2_22, lo: 42, hi: 44}
-          - {graph: rgg_n_2_22, lo: 44, hi: 46}
-          - {graph: rgg_n_2_22, lo: 46, hi: 48}
+          - {graph: liveJournal, lo: 0, hi: 1}
+          - {graph: M6, lo: 0, hi: 1}
+          - {graph: rgg_n_2_22, lo: 0, hi: 1}
     steps:
       - name: Exact runner and isolated paths
         shell: powershell -NoProfile -command ". '{0}'"
@@ -284,13 +148,13 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Set-Location $env:E052_SOURCE
           if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-batch10-v3'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-one-seed-patience10-batch10-v4'
           $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
           $env:OPENBLAS_NUM_THREADS = '1'
           $env:MKL_NUM_THREADS = '1'
           $env:OMP_NUM_THREADS = '1'
           . ./scripts/experiment047_vm.ps1
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-batch10-v3'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-one-seed-patience10-batch10-v4'
           $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
           & $python -u scripts/experiment052_rounding.py test
           if ($LASTEXITCODE -ne 0) { throw 'Numerical preflight failed' }
@@ -313,102 +177,10 @@ jobs:
       max-parallel: 1
       matrix:
         include:
-          - {graph: AS365, lo: 0, hi: 2}
-          - {graph: AS365, lo: 2, hi: 4}
-          - {graph: AS365, lo: 4, hi: 6}
-          - {graph: AS365, lo: 6, hi: 8}
-          - {graph: AS365, lo: 8, hi: 10}
-          - {graph: AS365, lo: 10, hi: 12}
-          - {graph: AS365, lo: 12, hi: 14}
-          - {graph: AS365, lo: 14, hi: 16}
-          - {graph: AS365, lo: 16, hi: 18}
-          - {graph: AS365, lo: 18, hi: 20}
-          - {graph: AS365, lo: 20, hi: 22}
-          - {graph: AS365, lo: 22, hi: 24}
-          - {graph: AS365, lo: 24, hi: 26}
-          - {graph: AS365, lo: 26, hi: 28}
-          - {graph: AS365, lo: 28, hi: 30}
-          - {graph: AS365, lo: 30, hi: 32}
-          - {graph: AS365, lo: 32, hi: 34}
-          - {graph: AS365, lo: 34, hi: 36}
-          - {graph: AS365, lo: 36, hi: 38}
-          - {graph: AS365, lo: 38, hi: 40}
-          - {graph: AS365, lo: 40, hi: 42}
-          - {graph: AS365, lo: 42, hi: 44}
-          - {graph: AS365, lo: 44, hi: 46}
-          - {graph: AS365, lo: 46, hi: 48}
-          - {graph: hugetrace-00000, lo: 0, hi: 2}
-          - {graph: hugetrace-00000, lo: 2, hi: 4}
-          - {graph: hugetrace-00000, lo: 4, hi: 6}
-          - {graph: hugetrace-00000, lo: 6, hi: 8}
-          - {graph: hugetrace-00000, lo: 8, hi: 10}
-          - {graph: hugetrace-00000, lo: 10, hi: 12}
-          - {graph: hugetrace-00000, lo: 12, hi: 14}
-          - {graph: hugetrace-00000, lo: 14, hi: 16}
-          - {graph: hugetrace-00000, lo: 16, hi: 18}
-          - {graph: hugetrace-00000, lo: 18, hi: 20}
-          - {graph: hugetrace-00000, lo: 20, hi: 22}
-          - {graph: hugetrace-00000, lo: 22, hi: 24}
-          - {graph: hugetrace-00000, lo: 24, hi: 26}
-          - {graph: hugetrace-00000, lo: 26, hi: 28}
-          - {graph: hugetrace-00000, lo: 28, hi: 30}
-          - {graph: hugetrace-00000, lo: 30, hi: 32}
-          - {graph: hugetrace-00000, lo: 32, hi: 34}
-          - {graph: hugetrace-00000, lo: 34, hi: 36}
-          - {graph: hugetrace-00000, lo: 36, hi: 38}
-          - {graph: hugetrace-00000, lo: 38, hi: 40}
-          - {graph: hugetrace-00000, lo: 40, hi: 42}
-          - {graph: hugetrace-00000, lo: 42, hi: 44}
-          - {graph: hugetrace-00000, lo: 44, hi: 46}
-          - {graph: hugetrace-00000, lo: 46, hi: 48}
-          - {graph: hugetric-00000, lo: 0, hi: 2}
-          - {graph: hugetric-00000, lo: 2, hi: 4}
-          - {graph: hugetric-00000, lo: 4, hi: 6}
-          - {graph: hugetric-00000, lo: 6, hi: 8}
-          - {graph: hugetric-00000, lo: 8, hi: 10}
-          - {graph: hugetric-00000, lo: 10, hi: 12}
-          - {graph: hugetric-00000, lo: 12, hi: 14}
-          - {graph: hugetric-00000, lo: 14, hi: 16}
-          - {graph: hugetric-00000, lo: 16, hi: 18}
-          - {graph: hugetric-00000, lo: 18, hi: 20}
-          - {graph: hugetric-00000, lo: 20, hi: 22}
-          - {graph: hugetric-00000, lo: 22, hi: 24}
-          - {graph: hugetric-00000, lo: 24, hi: 26}
-          - {graph: hugetric-00000, lo: 26, hi: 28}
-          - {graph: hugetric-00000, lo: 28, hi: 30}
-          - {graph: hugetric-00000, lo: 30, hi: 32}
-          - {graph: hugetric-00000, lo: 32, hi: 34}
-          - {graph: hugetric-00000, lo: 34, hi: 36}
-          - {graph: hugetric-00000, lo: 36, hi: 38}
-          - {graph: hugetric-00000, lo: 38, hi: 40}
-          - {graph: hugetric-00000, lo: 40, hi: 42}
-          - {graph: hugetric-00000, lo: 42, hi: 44}
-          - {graph: hugetric-00000, lo: 44, hi: 46}
-          - {graph: hugetric-00000, lo: 46, hi: 48}
-          - {graph: NLR, lo: 0, hi: 2}
-          - {graph: NLR, lo: 2, hi: 4}
-          - {graph: NLR, lo: 4, hi: 6}
-          - {graph: NLR, lo: 6, hi: 8}
-          - {graph: NLR, lo: 8, hi: 10}
-          - {graph: NLR, lo: 10, hi: 12}
-          - {graph: NLR, lo: 12, hi: 14}
-          - {graph: NLR, lo: 14, hi: 16}
-          - {graph: NLR, lo: 16, hi: 18}
-          - {graph: NLR, lo: 18, hi: 20}
-          - {graph: NLR, lo: 20, hi: 22}
-          - {graph: NLR, lo: 22, hi: 24}
-          - {graph: NLR, lo: 24, hi: 26}
-          - {graph: NLR, lo: 26, hi: 28}
-          - {graph: NLR, lo: 28, hi: 30}
-          - {graph: NLR, lo: 30, hi: 32}
-          - {graph: NLR, lo: 32, hi: 34}
-          - {graph: NLR, lo: 34, hi: 36}
-          - {graph: NLR, lo: 36, hi: 38}
-          - {graph: NLR, lo: 38, hi: 40}
-          - {graph: NLR, lo: 40, hi: 42}
-          - {graph: NLR, lo: 42, hi: 44}
-          - {graph: NLR, lo: 44, hi: 46}
-          - {graph: NLR, lo: 46, hi: 48}
+          - {graph: AS365, lo: 0, hi: 1}
+          - {graph: hugetrace-00000, lo: 0, hi: 1}
+          - {graph: hugetric-00000, lo: 0, hi: 1}
+          - {graph: NLR, lo: 0, hi: 1}
     steps:
       - name: Exact runner and isolated paths
         shell: powershell -NoProfile -command ". '{0}'"
@@ -432,7 +204,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           Set-Location $env:E052_SOURCE
           if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-patience10-batch10-v3'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-one-seed-patience10-batch10-v4'
           $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
           $env:OPENBLAS_NUM_THREADS = '1'
           $env:MKL_NUM_THREADS = '1'
