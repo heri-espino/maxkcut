@@ -27,6 +27,7 @@ jobs:
           python-version: '3.11'
       - run: python -m pip install 'numpy>=1.26,<3' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl
       - run: python -m py_compile scripts/experiment038_parallel*.py
+      - run: python scripts/experiment038_parallel_preflight.py
       - run: python scripts/experiment038_parallel_patience.py --test
       - run: python scripts/experiment038_parallel_budget.py --test
   patience:
@@ -88,11 +89,11 @@ jobs:
           $env:PYTHONPATH=(Join-Path (Get-Location).Path 'src')+';'+(Join-Path (Get-Location).Path 'scripts')
           $env:NUMBA_NUM_THREADS='4'; $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
           if ((& git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Isolated checkout has wrong commit' }
-          & (Join-Path $prefix 'python.exe') -c 'import json; from pathlib import Path; inv=json.loads(Path("results/gset/experiment021-complete-71-gset/inventory.json").read_text(encoding="utf8")); files=[Path("results/gset/experiment037-best-known-dashboards/full/data/storage_manifest.json"),Path("results/gset/experiment038-patience300/full/data/storage_manifest.json"),Path("results/gset/experiment038-patience300/full/data/per_start_policy.csv"),Path("documents/presentations/data/experiment025_gset_reference_snapshot_2026-11-05.csv")]; files += [p for x in inv["records"] for p in (Path(x["graph_path"]),Path(x["factor_source"])/"factors"/(x["graph"]+".npz"),Path(x["factor_source"])/"cases"/(x["graph"]+".json"))]; missing=[str(p) for p in files if not p.is_file()]; assert len(inv["records"])==71 and not missing, missing; print("PASS all 71 frozen input paths",flush=True)'
-          if ($LASTEXITCODE -ne 0) { throw 'Isolated input preflight failed; no search started' }
-          $source=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment037\run-46065620135'
-          if (-not (Test-Path (Join-Path $source 'graphs'))) { throw 'Historical E037 VM archive missing; no search started' }
-          $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment038\parallel-hs32-patience-v1'
+          $archiveRoot='C:\Users\175199\maxkcut-archives\experiment038'
+          $source=Join-Path (Split-Path $archiveRoot -Parent) 'experiment037\run-46065620135'
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_parallel_preflight.py --archive-root $archiveRoot --source $source
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated archive preflight failed; no search started' }
+          $archive=Join-Path $archiveRoot 'parallel-hs32-patience-v1'
           $output=Join-Path $env:RUNNER_TEMP "e038-phs-patience-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           Add-Content $env:GITHUB_ENV "E038_OUTPUT=$output"
           & (Join-Path $prefix 'python.exe') -u scripts/experiment038_parallel_patience.py --test
@@ -169,10 +170,10 @@ jobs:
           $env:PYTHONPATH=(Join-Path (Get-Location).Path 'src')+';'+(Join-Path (Get-Location).Path 'scripts')
           $env:NUMBA_NUM_THREADS='4'; $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
           if ((& git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Isolated checkout has wrong commit' }
-          & (Join-Path $prefix 'python.exe') -c 'import json; from pathlib import Path; inv=json.loads(Path("results/gset/experiment021-complete-71-gset/inventory.json").read_text(encoding="utf8")); files=[Path("results/gset/experiment037-best-known-dashboards/full/data/storage_manifest.json"),Path("results/gset/experiment038-patience300/full/data/storage_manifest.json"),Path("results/gset/experiment038-patience300/full/data/per_start_policy.csv"),Path("documents/presentations/data/experiment025_gset_reference_snapshot_2026-11-05.csv")]; files += [p for x in inv["records"] for p in (Path(x["graph_path"]),Path(x["factor_source"])/"factors"/(x["graph"]+".npz"),Path(x["factor_source"])/"cases"/(x["graph"]+".json"))]; missing=[str(p) for p in files if not p.is_file()]; assert len(inv["records"])==71 and not missing, missing; print("PASS all 71 frozen input paths",flush=True)'
-          if ($LASTEXITCODE -ne 0) { throw 'Isolated input preflight failed; no search started' }
-          $source=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment037\run-46065620135'
-          $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment038\parallel-hs32-budget-v1'
+          $archiveRoot='C:\Users\175199\maxkcut-archives\experiment038'
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_parallel_preflight.py --archive-root $archiveRoot
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated archive preflight failed; no search started' }
+          $archive=Join-Path $archiveRoot 'parallel-hs32-budget-v1'
           $output=Join-Path $env:RUNNER_TEMP "e038-phs-budget-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.shard }}"
           Add-Content $env:GITHUB_ENV "E038_OUTPUT=$output"
           & (Join-Path $prefix 'python.exe') -u scripts/experiment038_parallel_budget.py --test
