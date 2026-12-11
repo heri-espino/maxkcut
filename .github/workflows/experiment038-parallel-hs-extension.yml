@@ -42,11 +42,29 @@ jobs:
           if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active research checkout' }
           $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[2345][0-9]' }
           if ($active) { throw 'Another research process is active' }
-      - uses: actions/checkout@v4
+      - name: Checkout only required immutable inputs into isolated workspace
+        uses: actions/checkout@v4
         with:
+          path: e038-phs-${{ github.run_id }}-${{ github.run_attempt }}
+          clean: false
           lfs: false
           persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            data
+            documents/presentations/data
+            results/gset/experiment002-eva/factors
+            results/gset/experiment002-eva/cases
+            results/gset/experiment003-eva-numba/factors
+            results/gset/experiment003-eva-numba/cases
+            results/gset/experiment021-complete-71-gset/eva-numba/factors
+            results/gset/experiment021-complete-71-gset/eva-numba/cases
+            results/gset/experiment037-best-known-dashboards/full/data
+            results/gset/experiment038-patience300/full/data
+          sparse-checkout-cone-mode: true
       - name: Search and checkpoint
+        working-directory: e038-phs-${{ github.run_id }}-${{ github.run_attempt }}
         shell: powershell
         run: |
           $ErrorActionPreference='Stop'
@@ -69,7 +87,11 @@ jobs:
           }
           $env:PYTHONPATH=(Join-Path (Get-Location).Path 'src')+';'+(Join-Path (Get-Location).Path 'scripts')
           $env:NUMBA_NUM_THREADS='4'; $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
+          if ((& git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Isolated checkout has wrong commit' }
+          & (Join-Path $prefix 'python.exe') -c 'import json; from pathlib import Path; inv=json.loads(Path("results/gset/experiment021-complete-71-gset/inventory.json").read_text(encoding="utf8")); files=[Path("results/gset/experiment037-best-known-dashboards/full/data/storage_manifest.json"),Path("results/gset/experiment038-patience300/full/data/storage_manifest.json"),Path("results/gset/experiment038-patience300/full/data/per_start_policy.csv"),Path("documents/presentations/data/experiment025_gset_reference_snapshot_2026-11-05.csv")]; files += [p for x in inv["records"] for p in (Path(x["graph_path"]),Path(x["factor_source"])/"factors"/(x["graph"]+".npz"),Path(x["factor_source"])/"cases"/(x["graph"]+".json"))]; missing=[str(p) for p in files if not p.is_file()]; assert len(inv["records"])==71 and not missing, missing; print("PASS all 71 frozen input paths",flush=True)'
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated input preflight failed; no search started' }
           $source=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment037\run-46065620135'
+          if (-not (Test-Path (Join-Path $source 'graphs'))) { throw 'Historical E037 VM archive missing; no search started' }
           $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment038\parallel-hs32-patience-v1'
           $output=Join-Path $env:RUNNER_TEMP "e038-phs-patience-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           Add-Content $env:GITHUB_ENV "E038_OUTPUT=$output"
@@ -101,11 +123,29 @@ jobs:
           if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active research checkout' }
           $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[2345][0-9]' }
           if ($active) { throw 'Another research process is active' }
-      - uses: actions/checkout@v4
+      - name: Checkout only required immutable inputs into isolated workspace
+        uses: actions/checkout@v4
         with:
+          path: e038-phs-${{ github.run_id }}-${{ github.run_attempt }}
+          clean: false
           lfs: false
           persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            data
+            documents/presentations/data
+            results/gset/experiment002-eva/factors
+            results/gset/experiment002-eva/cases
+            results/gset/experiment003-eva-numba/factors
+            results/gset/experiment003-eva-numba/cases
+            results/gset/experiment021-complete-71-gset/eva-numba/factors
+            results/gset/experiment021-complete-71-gset/eva-numba/cases
+            results/gset/experiment037-best-known-dashboards/full/data
+            results/gset/experiment038-patience300/full/data
+          sparse-checkout-cone-mode: true
       - name: Search and checkpoint
+        working-directory: e038-phs-${{ github.run_id }}-${{ github.run_attempt }}
         shell: powershell
         run: |
           $ErrorActionPreference='Stop'
@@ -128,6 +168,9 @@ jobs:
           }
           $env:PYTHONPATH=(Join-Path (Get-Location).Path 'src')+';'+(Join-Path (Get-Location).Path 'scripts')
           $env:NUMBA_NUM_THREADS='4'; $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
+          if ((& git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Isolated checkout has wrong commit' }
+          & (Join-Path $prefix 'python.exe') -c 'import json; from pathlib import Path; inv=json.loads(Path("results/gset/experiment021-complete-71-gset/inventory.json").read_text(encoding="utf8")); files=[Path("results/gset/experiment037-best-known-dashboards/full/data/storage_manifest.json"),Path("results/gset/experiment038-patience300/full/data/storage_manifest.json"),Path("results/gset/experiment038-patience300/full/data/per_start_policy.csv"),Path("documents/presentations/data/experiment025_gset_reference_snapshot_2026-11-05.csv")]; files += [p for x in inv["records"] for p in (Path(x["graph_path"]),Path(x["factor_source"])/"factors"/(x["graph"]+".npz"),Path(x["factor_source"])/"cases"/(x["graph"]+".json"))]; missing=[str(p) for p in files if not p.is_file()]; assert len(inv["records"])==71 and not missing, missing; print("PASS all 71 frozen input paths",flush=True)'
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated input preflight failed; no search started' }
           $source=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment037\run-46065620135'
           $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment038\parallel-hs32-budget-v1'
           $output=Join-Path $env:RUNNER_TEMP "e038-phs-budget-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.shard }}"
