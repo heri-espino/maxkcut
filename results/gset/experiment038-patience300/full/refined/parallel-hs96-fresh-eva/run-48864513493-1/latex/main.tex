@@ -1,0 +1,98 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\ExperimentNumber}{038 / HS96}
+\newcommand{\AppendixFooter}{G1--G10 / fresh EVA / matched starts}
+\usepackage{maxcut-appendix}
+\begin{document}
+\appendixheading{Numerical study}{Computational efficiency of batched hyperplane sweep}{Experiment038 extension: G1--G10, PCAG103A-15, 30 paired starts, six rounding methods}
+\section{Main findings}
+\input{findings}
+\begin{center}\small
+\begin{tabular}{lrrrrr}
+\toprule
+Method & Mean (\%) & Best (\%) & Wall (s) & CPU (s) & Dir./s\\
+\midrule
+\input{summary_rows}
+\bottomrule
+\end{tabular}
+\end{center}
+Each graph receives equal weight. Best is the mean of graph-specific maxima over 30 starts, not a pooled maximum. Wall and CPU columns are means of graph-specific medians. Directions/s is the mean of graph-specific median-count/median-wall ratios, only for angular sweep methods. Parallelism increases throughput versus serial HS, but tripling the batch size does not by itself triple throughput. Equal-time evidence is required.
+\section{Problem and protocol}
+For an undirected signed weighted graph, maximize
+\[
+ C(x)=\sum_{\{i,j\}\in E}w_{ij}(1-x_i x_j)/2,\qquad x_i\in\{-1,1\}.
+\]
+One fresh rank-41 EVA--Numba factor per graph is shared across all methods. Its rows \(y_i\) are unit vectors; the relaxation objective is
+\(S(Y)=\sum_{\{i,j\}} w_{ij}(1-y_i^\top y_j)/2\).
+The approximate factor objective is not a certified upper bound on the integer optimum.
+Thirty matched Gaussian normals initialize all methods with the same cut. Search time starts after initialization and kernel warm-up; includes proposals, scoring and acceptance. No new optimization was performed to generate this report.
+\sectionpage{Rounding methods}
+\textbf{GW.} Independently draw a Gaussian direction \(r\), normalize it and score \(x_i=\operatorname{sign}(y_i^\top r)\) (zero assigned to the nonpositive side in code). Retain the best observed score.
+ 
+\textbf{HS.} Given incumbent normal \(r\), project a Gaussian proposal onto its tangent space and normalize it to \(u\). Sweep the great semicircle \(r(\theta)=r\cos\theta+u\sin\theta\), \(0\leq\theta<\pi\). The signs change at angular events; evaluate intervals and accept a strict improvement in original signed cut weight.
+ 
+\textbf{CHS.} Use a centroid-derived tangent proposal after an accepted improvement; otherwise use the random fallback. Apply the same exact interval sweep and strict cut acceptance.
+ 
+\textbf{KMeansNM.} Start from antipodal Gaussian centers; alternate normalized centroid updates and assignment by maximal inner product. The clustering trajectory can lower the cut, so report its best visited cut. Stops at stable assignments or patience/cap.
+ 
+\textbf{PHS32 and PHS96.} Evaluate \(B\) random tangent sweeps from a frozen incumbent using the shared parallel kernel and up to 32 Numba threads; choose the best candidate, deterministically break ties, and accept only a strict improvement. There is one incumbent update per batch, not one per direction:
+\[
+ C_{t+1}=\max\{C_t,\max_{1\leq j\leq B} S_{tj}\}.
+\]
+Here \(S_{tj}\) denotes the realized discrete sweep cut, not the SDP objective. Under conditionally independent proposals with fixed-incumbent improvement probability \(p\), the chance of an improvement is \(1-(1-p)^B\). This is a theoretical conditional model, not an empirical independence test.
+ 
+Patience is 300 consecutive nonrecords, with a 5000-attempt cap. At stall this is 300, 9600 or 28800 candidate directions for HS, PHS32 or PHS96, respectively. Thus terminal comparisons are not equal-work comparisons. The nine recorded patience settings are retrospective prefixes of the same trajectories.
+\sectionpage{Elapsed-time convergence}
+\resultfigure[.34\textheight]{wall}{Cut quality against elapsed search time.}{The mean weights all ten graphs equally; the median is the median of graph medians. Bands are pointwise graph-bootstrap 95 percent intervals or graph IQR, respectively. A stopped trajectory retains its last incumbent; this describes performance of the stopped algorithm, not a continued search.}
+\begin{center}\small
+\begin{tabular}{rrrrl}
+\toprule
+Seconds & PHS32 (\%) & PHS96 (\%) & Diff. (pp) & 95\% interval\\
+\midrule
+\input{time_rows}
+\bottomrule
+\end{tabular}
+\end{center}
+The differences are paired within graph and start, followed by a graph-level bootstrap. Positive differences favor PHS96. No interpolation of improvements between recorded times is performed.
+\sectionpage{Work and iteration comparisons}
+\resultfigure[.32\textheight]{directions}{Convergence by evaluated post-initial directions.}{KMeansNM is omitted because its centroid updates are not random directions. GW draws are cheaper than angular sweeps; the x-axis is not a universal operation count.}
+\resultfigure[.32\textheight]{iteration}{Convergence by completed attempts or batches.}{One parallel attempt may evaluate 32 or 96 directions; this is not an equal-work axis.}
+\sectionpage{CPU and interval comparisons}
+\resultfigure[.32\textheight]{cpu}{Convergence by recorded process CPU seconds.}{The Windows process clock is quantized, including zero recorded CPU times. At a repeated clock tick the last recorded incumbent is shown. CPU-based time-to-target inference is therefore inappropriate at sub-tick scales.}
+\resultfigure[.32\textheight]{intervals}{Convergence by evaluated post-initial intervals.}{Intervals quantify scan activity, not exact CPU instructions; GW and KMeansNM use one recorded interval per attempt.}
+\sectionpage{Terminal quality and timing}
+\resultfigure[.40\textheight]{final_quality}{Mean and best of 30 cuts relative to archived best-known values.}{Reference values are historical benchmark values, not proven optima or a contemporaneous record search.}
+\resultfigure[.28\textheight]{timing}{Terminal elapsed time and sweep throughput proxy.}{Compare the serial and parallel angular-sweep methods. Throughput is a ratio of medians within graph, averaged across graphs.}
+\sectionpage{Paired comparisons and resource use}
+\resultfigure[.32\textheight]{paired}{Paired PHS96 minus PHS32 terminal differences by graph.}{Each interval is a percentile bootstrap over 30 matched starts, conditional on the graph and factor.}
+\resultfigure[.32\textheight]{cpu_steps}{Process CPU time and attempt counts at termination.}{Multithreaded CPU time can exceed wall time. Zero KMeansNM median CPU reflects clock resolution, not zero computation.}
+\sectionpage{Stopping and target attainment}
+\resultfigure[.32\textheight]{patience}{Retrospective sensitivity to patience.}{Methods have unequal work per attempt; these are paired prefix-based stopping policies, not independent reruns.}
+\resultfigure[.32\textheight]{targets}{Target attainment and paired elapsed speedup.}{Target is a specified fraction of the initial-to-reference gap closed for each matched start. Left: fraction reaching it before termination. Right: median and IQR of \(T_{32}/T_{96}\) only among pairs where both reach it at positive recorded times; labels show paired sample sizes. This selected-subset ratio is not an unconditional speedup.}
+\sectionpage{Fresh EVA diagnostics}
+\resultfigure[.30\textheight]{eva}{EVA sweeps and recorded solver elapsed time.}{Separate from rounding timing; solver convergence is the recorded tolerance criterion, not proof of global SDP optimality.}
+\begin{center}\small
+\begin{tabular}{lrrlrr}
+\toprule Graph & Objective & Sweeps & Conv. & Max angle & Seconds\\
+\midrule
+\input{eva_rows}
+\bottomrule
+\end{tabular}
+\end{center}
+\section{Reproducibility and limitations}
+Source archive: commit \texttt{3929f50}, workflow run \texttt{48864513493}, attempt 1. The compact trajectory, policy and factor SHA-256 hashes are checked against each graph manifest. Final rows are matched to the recorded incumbent, initial cut and clocks. This does not repeat the raw partition audit or measure new hardware performance. Full raw candidate and label checkpoints remain at the manifest's VM archive location. Benchmark selection is limited to G1--G10, one factor each; graph resampling describes between-instance variability rather than a representative population. Bands are pointwise, not simultaneous. Reproduce with \texttt{python generate.py}, then \texttt{latexmk -pdf main.tex}.
+\sectionpage{Graph-specific elapsed-time dashboards}
+Each graph has 30 matched starts. The left panel uses a start-bootstrap pointwise 95 percent interval; the right panel shows start-level IQR. Curves are right-continuous incumbents held after stopping.
+\resultfigure[.28\textheight]{G1}{G1.}{}
+\resultfigure[.28\textheight]{G2}{G2.}{}
+\clearpage
+\resultfigure[.28\textheight]{G3}{G3.}{}
+\resultfigure[.28\textheight]{G4}{G4.}{}
+\resultfigure[.28\textheight]{G5}{G5.}{}
+\clearpage
+\resultfigure[.28\textheight]{G6}{G6.}{}
+\resultfigure[.28\textheight]{G7}{G7.}{}
+\resultfigure[.28\textheight]{G8}{G8.}{}
+\clearpage
+\resultfigure[.28\textheight]{G9}{G9.}{}
+\resultfigure[.28\textheight]{G10}{G10.}{}
+\end{document}

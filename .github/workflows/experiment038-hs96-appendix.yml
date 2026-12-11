@@ -1,0 +1,74 @@
+name: Experiment038 HS96 numerical appendix (report only)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/experiment038-hs96-appendix.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: e038-hs96-appendix
+  cancel-in-progress: false
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          lfs: false
+          sparse-checkout: |
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48864513493-1/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build from archived trajectories
+        working-directory: results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48864513493-1/latex
+        run: |
+          python -m pip install numpy pandas matplotlib pymupdf
+          python -m py_compile generate.py
+          python generate.py
+      - name: Install LaTeX
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-extra texlive-fonts-extra texlive-fonts-recommended poppler-utils
+      - name: Compile and validate
+        working-directory: results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48864513493-1/latex
+        run: |
+          set -euo pipefail
+          latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+          if grep -E 'Overfull \\\\hbox|Overfull \\\\vbox|undefined references|undefined citations' main.log; then exit 1; fi
+          pdffonts main.pdf | tee fonts.txt
+          grep -i stix fonts.txt
+          python - <<'PY'
+          import fitz
+          from pathlib import Path
+          doc=fitz.open("main.pdf")
+          assert len(doc)>=10
+          out=Path("rendered");out.mkdir(exist_ok=True)
+          for i,page in enumerate(doc):
+              assert len(page.get_text().strip())>30, i
+              page.get_pixmap(matrix=fitz.Matrix(1,1)).save(out/f"page-{i+1:02d}.png")
+          print("Rendered",len(doc),"pages")
+          PY
+          cp main.pdf ../Experiment038_HS96_Numerical_Appendix.pdf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e038-hs96-numerical-appendix
+          path: |
+            results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48864513493-1/latex/
+            results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48864513493-1/Experiment038_HS96_Numerical_Appendix.pdf
+      - name: Publish report to main without changing original archive
+        run: |
+          set -euo pipefail
+          target="results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48864513493-1"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target/Experiment038_HS96_Numerical_Appendix.pdf" "$target/latex/figures/" "$target/latex/"*.csv "$target/latex/"*_rows.tex "$target/latex/findings.tex" "$target/latex/fonts.txt"
+          git diff --cached --quiet && exit 0
+          git commit -m "Publish Experiment038 HS96 numerical appendix and reproducible figures"
+          git push origin HEAD:main
