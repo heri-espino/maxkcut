@@ -1,0 +1,62 @@
+name: SNAP - compile and publish consolidated partial report
+on:
+  push:
+    branches: [report/snap-partial-consolidated]
+    paths: ['.github/workflows/snap-consolidated-report.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: snap-consolidated-report-publication
+  cancel-in-progress: false
+jobs:
+  report:
+    if: github.ref == 'refs/heads/report/snap-partial-consolidated'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+          lfs: false
+          sparse-checkout: |
+            results/snap
+            .github/workflows
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<3' 'matplotlib>=3.8,<4' pymupdf pillow
+      - name: Install LaTeX
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-extra texlive-fonts-extra texlive-fonts-recommended
+      - name: Build report and validate every page
+        working-directory: results/snap/latex
+        run: |
+          set -euo pipefail
+          python build_tables.py
+          latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+          python verify_report.py
+          cp main.pdf ../SNAP_Partial_Report.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SNAP-consolidated-report
+          path: |
+            results/snap/SNAP_Partial_Report.pdf
+            results/snap/latex/report_provenance.json
+            results/snap/latex/verification.json
+            results/snap/latex/contact-sheet.png
+          if-no-files-found: error
+      - name: Publish report and fast-forward main only if inspected base is unchanged
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f results/snap/SNAP_Partial_Report.pdf results/snap/latex/tables results/snap/latex/figures/{quality,wall,cpu,eva_summary}.pdf results/snap/latex/report_provenance.json results/snap/latex/verification.json
+          git commit -m 'SNAP: publish compiled partial numerical report'
+          git push origin HEAD:report/snap-partial-consolidated
+          git fetch --depth=1 origin main
+          test "$(git rev-parse FETCH_HEAD)" = '4b6e621202ad928653c5c4d0e6b2b93d33edb408' || { echo 'main changed; report branch preserved for PR review'; exit 1; }
+          git push origin HEAD:main
+          echo 'Verified report published and main fast-forwarded with explicit user authorization.'

@@ -1,0 +1,110 @@
+\documentclass[11pt,a4paper]{article}
+\newcommand{\ExperimentNumber}{052}
+\newcommand{\AppendixFooter}{SNAP / DIMACS10 --- partial results}
+\usepackage{maxcut-appendix}
+\usepackage{amssymb,pdfpages}
+\begin{document}
+\appendixheading{NUMERICAL RESEARCH REPORT}{Large-scale Max-Cut: SNAP and DIMACS10}{Frozen EVA embeddings and five rounding methods \textbullet{} Experiment052, partial checkpoint snapshot \textbullet{} 11 December 2026}
+\textbf{Research question.} Given a fixed high-dimensional semidefinite embedding, can structured hyperplane searches improve the best feasible cut over random Goemans--Williamson rounding, and what is the cost in elapsed time, CPU time and evaluated directions?
+ 
+\textbf{Coverage.} The full suite has 15 graphs. Twelve embeddings are frozen for Experiment052; three are outside its rounding protocol. The published v4 PCAG run has 30 independently scored terminal trajectories on six graphs. A read-only snapshot of PCAG103A-15 recovered 29 trajectories across revisions v1--v4. Removing the five duplicated M6 v4 records leaves 38 distinct v4 observed paths: 30 published audited, six additional terminal checkpoints and two unfinished checkpoints. The two remaining PCAG v4 method cells have no observed checkpoint. Four PCBI graphs are not included in the numerical plots: this report is a fixed snapshot, not a live all-machine inventory.
+ 
+\textbf{Principal observation.} On all eight observed v4 graphs, at least one observed cut exceeds the frozen literature reference. PHS32 has the largest observed terminal cut on Amazon, DBLP, Delaunay n21 and YouTube among the five methods. CHS leads on M6 and RGG n2 21. LiveJournal and RGG n2 22 are incomplete; RGG n2 22's largest observed value is an unfinished CHS checkpoint. Neither reference exceedance nor a single seed establishes a new public record or general superiority.
+ 
+\tableofcontents
+\clearpage
+\section{Benchmark, reference and embedding dimension}
+Let $G=(V,E)$ be a simple unweighted undirected graph with $n=|V|$ vertices and $m=|E|$ edges. For $x\in\{-1,+1\}^n$,
+\[
+ C_G(x)=\sum_{\{i,j\}\in E}\frac{1-x_i x_j}{2},\qquad
+ C_G^\star=\max_x C_G(x)\le m.
+\]
+Each reference $B_G$ is the frozen feasible cut in the repository's Experiment041 configuration, attributed to Gonzalez-Torres et al. (2026), Table 3, \href{https://doi.org/10.1016/j.rico.2026.100759}{doi:10.1016/j.rico.2026.100759}. Define reference attainment $Q=100C_G(x)/B_G$ and relative excess $\Delta=Q-100$. The 100\% line is therefore not a mathematical upper bound. A cut larger than $B_G$ is a candidate reference improvement, not proof of a new world record. The adaptive row of the paper has inconsistent dimensions according to the repository; its printed cut 13,519,094 is unverified and is excluded from normalization. The graph dimensions below come from the frozen graph specifications.
+\begin{table}[H]\centering\small
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrrl}\toprule Graph & Vertices $n$ & Edges $m$ & Target $p$ & Reference $B_G$ & VM\\\midrule
+\input{tables/suite.tex}\bottomrule\end{tabular}}
+\caption{All 15 benchmark instances. AG13/AG15/BI21 abbreviate PCAG103A-13, PCAG103A-15 and PCBI102-21. Target rank is not proof of a completed factor for the three unfrozen graphs.}
+\end{table}
+The SNAP and DIMACS10 inputs are the canonical SuiteSparse sparse matrices listed in \texttt{data/experiment041-snap.json}. Graphs are checked for dimensions, symmetry, binary adjacency and source hashes. The frozen Experiment052 configuration additionally pins each factor's SHA-256 identity.
+\section{Semidefinite relaxation and EVA}
+With $L$ the graph Laplacian, the SDP relaxation and its factorized parameterization are
+\[
+ \max_{X\succeq0,\ X_{ii}=1}\tfrac14\langle L,X\rangle,\qquad
+ X=YY^\top,\quad Y\in\mathbb R^{n\times p},\quad \|y_i\|_2=1.
+\]
+The continuous objective is $F(Y)=\tfrac12\sum_{\{i,j\}\in E}(1-y_i^\top y_j)$. No dense $n$-by-$n$ Gram matrix is formed. The prescribed dimension is $p=\lceil\sqrt{2(n+1)}\rceil$, a rank-budget convention associated with low-rank SDP factorization, not a claim that every stored factor has full numerical rank or is globally optimal.
+ 
+EVA (the repository's vector-coordinate optimization solver) improves $F$ on the product of unit spheres. Holding all other rows fixed, the local field $h_i=\sum_{j\sim i} y_j$ gives the exact coordinate solution
+\[
+ y_i^{+}=-h_i/\|h_i\|_2\quad(h_i\ne0).
+\]
+Indeed the row-dependent objective is a constant minus $y_i^\top h_i/2$, minimized in the inner product by the opposite unit direction. A zero field leaves the coordinate objective unchanged. Sequential EVA updates one row at a time; the multicolor implementation updates independent vertices within a proper graph color and synchronizes between colors. The hybrid implementation allocates independent color batches to CPU and CUDA. Float64 is used for objective and field accumulation. On memory-constrained graphs, $y_i=s_i q_i$ with positive Float32 scale $s_i$ and Int16 coordinates $q_i$; projections for hyperplane signs and event angles can omit $s_i$, whereas centroid sums must restore it. Quantization means exact mathematical unit norms and exact coordinate ascent are approximated numerically.
+ 
+The five AG13 factors and RGG n2 22 use Experiment051 continuations; LiveJournal and M6 use Experiment048's sequential five-hour target; the four BI21 factors use Experiment050's hybrid convergence protocol. E050/E051 use angular tolerance $10^{-3}$ radians or nonnegative relative objective-window gain at most $10^{-5}$ over 20 sweeps, after at least 50 sweeps (50 additional for E051), with a five-hour cumulative target and 10,000-sweep cap. E048 uses the angular criterion and five-hour target checked at completed checkpoints. Time targets can overshoot; neither numerical stationarity nor a time-limit stop is a certificate of SDP or Max-Cut optimality. The stored rank-constrained objective is not a certified SDP upper bound.
+\begin{table}[H]\centering\small
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrrl}\toprule Graph & $p$ & Sweeps & Solver min & $F(Y)$ & Backend\\\midrule
+\input{tables/eva.tex}\bottomrule\end{tabular}}
+\caption{Experiment051 archived solver receipts; all six stopped by objective-window convergence. Cumulative time includes the original warm start and may mix thread counts. E048/E050 exact timings are not asserted here.}
+\end{table}
+\resultfigure[.28\textheight]{eva_summary}{E051 improvement over the pinned warm start and additional sweeps.}{These six receipts are solver-stage evidence, not rounding outcomes.}
+\clearpage
+\section{Rounding algorithms}
+A single frozen $Y$ per graph is shared by the five methods. For each paired seed the initial Gaussian normal $r_0=z/\|z\|$ yields $x_i=\operatorname{sign}(y_i^\top r_0)$. All methods begin with this same cut. The incumbent is the largest original graph cut seen so far, not the clustering surrogate.
+ 
+\textbf{GW: independent random hyperplanes.} At each round draw $z\sim N(0,I_p)$, normalize it and round by signs. Retain the best feasible cut. For unit rows, the separation probability is $\arccos(y_i^\top y_j)/\pi$; this is an expectation, not the deterministic score of a particular draw.
+ 
+\textbf{HS: random-tangent exact semicircle sweep.} Project $z$ into the tangent space at the incumbent normal: $v=(I-rr^\top)z/\|(I-rr^\top)z\|$. Search $r(\theta)=r\cos\theta+v\sin\theta$, $\theta\in[-\pi/2,\pi/2]$. Every vertex changes side at a root of $a_i\cos\theta+b_i\sin\theta=0$, with $a_i=y_i^\top r$, $b_i=y_i^\top v$. Group coincident events, scan intervals using sparse edge flip gains, and score realized labels. One exact sweep optimizes the finite partition sequence along this semicircle; it does not solve the entire sphere. Strict cut improvement updates the incumbent.
+ 
+\textbf{KMeansNM: normalized spherical two-means.} From the current partition, compute normalized sums $c_k=\sum_{i:x_i=k}y_i/\|\sum_{i:x_i=k}y_i\|$, then assign each row to the larger inner product $y_i^\top c_k$. Handle degenerate sums using the seeded row fallback. Iterate the Lloyd assignments even when the original cut fails to improve; retain the best original cut and stop at stable assignments. This is a geometric surrogate, not a direct cut maximizer.
+ 
+\textbf{CHS: centroid-guided HS.} Use the normalized centroid difference $q=(c_1-c_0)/\|c_1-c_0\|$ to construct a tangent $v=(I-rr^\top)q/\|(I-rr^\top)q\|$. The same exact arc optimization and strict original-cut acceptance apply. A random tangent is used at initialization, after failed proposals, or for degenerate projected directions.
+ 
+\textbf{PHS32: parallel hyperplane sweep.} Draw 32 tangents from the same incumbent normal, evaluate all semicircles independently, then adopt the best strictly improving candidate:
+\[
+ r_{t+1}\in\arg\max_{u\in\{r_t,r_{t,1}^\star,\dots,r_{t,32}^\star\}} C_G(x(u)).
+\]
+No incumbent changes within a batch. Ties preserve the incumbent or first improving candidate. Batched projections and parallel Numba arcs share the embedding; memory-adaptive subbatches preserve the full 32 directions. Rounding uses CPU, not CUDA, even for hybrid EVA factors. One PHS round costs 32 directions; a Lloyd update is not an equivalent amount of work to one GW draw.
+\section{Execution, stopping and estimands}
+The v4 configuration uses one paired start, up to 32 logical CPU threads, serial stochastic patience 10 and PHS32 patience ten failed batches (320 directions). Strict improvement resets patience. KMeansNM stops at stable labels; any method stops upon reaching the trivial certified edge bound $m$. A joint horizon also stops the run once both 1,000 proposals and 100 active elapsed seconds are reached, with a 10,000-round safety cap. These are not equal-100-second tests: long expensive sweeps may run for hours. Wall and process CPU seconds exclude initial setup/JIT and checkpoint/audit I/O, follow completed rounds and may differ substantially. CPU seconds aggregate work across threads. The reference $B_G$ is not the stopping certificate.
+ 
+Earlier revisions v1--v3 had 48 seeds, with different patience rules: v1 100 individual proposals; v2 serial 10 and one failed PHS batch; v3 serial 10 and ten failed PHS batches. V4 retains v3 stopping but uses one seed. Do not pool them. No seed-level confidence interval, IQR, significance test or population superiority claim is appropriate for v4. Curves show best-so-far cut, with partial paths ending at last durable checkpoint. Original published plots and local recovered plots are included in full, rather than extrapolating missing values.
+\clearpage
+\section{Observed v4 numerical results}
+\begin{table}[H]\centering\scriptsize
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrrrr}\toprule Graph & Reference & GW & HS & KMeansNM & CHS & PHS32\\\midrule
+\input{tables/cuts.tex}\bottomrule\end{tabular}}
+\caption{Best observed feasible cuts. A = published independently scored terminal path; T = terminal checkpoint with scalar validation only; P = unfinished checkpoint; dash = missing. All methods start from the same paired cut.}
+\end{table}
+\begin{table}[H]\centering\small
+\resizebox{\linewidth}{!}{\begin{tabular}{lrrrrr}\toprule Graph & GW & HS & KMeansNM & CHS & PHS32\\\midrule
+\input{tables/times.tex}\bottomrule\end{tabular}}
+\caption{Active elapsed rounding minutes, with the same status superscripts. Partial times are lower bounds on eventual computation time.}
+\end{table}
+M6 is an example of a quality--runtime tradeoff: CHS gives 6,852,501 in 178.46 minutes, PHS32 gives 6,851,775 in 29.58 minutes, and KMeansNM gives 6,851,238 in 4.09 minutes. PHS32 improves on HS in final cut and uses less elapsed time in this seed, but not less process CPU time. No general speedup theorem follows from these observations.
+ 
+LiveJournal's terminal HS cut 22,027,663 exceeds its reference of 21,976,194. RGG n2 22's unfinished CHS checkpoint reaches 18,508,965, above 18,490,052. Their PHS32 methods are not yet observed, so neither graph supports a full five-method ranking.
+\clearpage
+\resultfigure[.72\textheight]{quality}{All eight observed v4 graphs: relative cut improvement over the previously published reference. Hatched bars are unfinished checkpoints; missing entries are not zero.}{Negative values are below the reference. Each panel uses its own vertical scale.}
+\clearpage
+\resultfigure[.72\textheight]{wall}{Observed active elapsed rounding minutes for all available v4 methods.}{Different stopping times and machines preclude a controlled speedup estimate.}
+\clearpage
+\resultfigure[.72\textheight]{cpu}{Observed process CPU minutes for v4 methods.}{CPU time may exceed wall time because multiple threads work concurrently.}
+\clearpage
+\section{Recovery coverage and reproducibility}
+\begin{table}[H]\centering\small
+\begin{tabular}{llrrrr}\toprule Rev. & Graph & Terminal & Unfinished & Expected & Paired\\\midrule
+\input{tables/coverage.tex}\bottomrule\end{tabular}
+\caption{PCAG15 read-only recovery coverage across distinct protocols. A paired start requires all five terminal methods.}
+\end{table}
+Original numerical run: \href{https://github.com/heri-espino/maxkcut/actions/runs/48679199875}{48679199875}. Read-only recovery: \href{https://github.com/heri-espino/maxkcut/actions/runs/48842143973}{48842143973}. Frozen E051 solver receipts: \href{https://github.com/heri-espino/maxkcut/actions/runs/48250931891}{48250931891}. The published scalar paths have independent original-graph score audits; locally recovered checkpoints were checked for protocol, factor identity, matching initial cut, shape, monotone clocks and valid incumbent. Their partitions have not been independently rescored here. Large graph and factor files remain in the VM archives; no new EVA or rounding was performed for this report.
+ 
+The source bundle includes original vector PDF dashboards, compact source summaries, configuration and a Python generator. Run \texttt{python build\_tables.py} followed by \texttt{latexmk -pdf main.tex} in the \texttt{results/snap/latex} directory. See the accompanying README for exact paths and audit limitations. Missing PCBI trajectories and the three unfrozen graphs require further evidence; later runs may change the results. 
+\clearpage
+\section{Complete archived v4 convergence dashboards}
+The following pages preserve every original published v4 plot for the six fully paired graphs: rounds, directions, elapsed and CPU time. The source PDF is included unchanged as pages, and M6 also appears in the local recovery appendix for provenance.
+\includepdf[pages=-,fitpaper=true,pagecommand={}]{figures/published_v4.pdf}
+\clearpage
+\section{Complete PCAG15 partial checkpoint dashboards}
+The following pages preserve every recovered plot across v1--v4. Solid lines are terminal checkpoints; dashed lines stop at the last durable unfinished checkpoint. Different revisions are not pooled.
+\includepdf[pages=-,fitpaper=true,pagecommand={}]{figures/pcag15_recovered.pdf}
+\end{document}
