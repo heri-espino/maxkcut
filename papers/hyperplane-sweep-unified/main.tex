@@ -1,0 +1,74 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{stix2}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage[a4paper,left=30mm,right=30mm,top=29mm,bottom=29mm,headheight=14pt,headsep=7mm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{xurl}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\hypersetup{pdftitle={Event-Driven Hyperplane Sweeps for Max-Cut},pdfauthor={Anonymous submission},colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black}
+\urlstyle{same}
+\makeatletter
+\providecommand*{\theHALG@line}{}
+\renewcommand*{\theHALG@line}{\thealgorithm.\arabic{ALG@line}}
+\makeatother
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textsc{Event-Driven Hyperplane Sweeps}}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\renewcommand{\footrulewidth}{0pt}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{0.2em}
+\setlength{\emergencystretch}{2em}
+\allowdisplaybreaks
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\SDPval}{SDP}
+\DeclareMathOperator{\Proj}{Proj}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\SSph}{\mathbb{S}}
+\newcommand{\cut}{\mathcal{C}}
+\newcommand{\Hfam}{\mathcal{H}_Y}
+\newcommand{\sgnplus}{\operatorname{sgn}_{+}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\inner}[2]{\left\langle #1,#2\right\rangle}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\OPT}{\operatorname{OPT}}
+\newcommand{\Wneg}{W_{-}}
+\newcommand{\ind}{\mathbf{1}}
+\title{\bfseries Event-Driven Hyperplane Sweeps for Max-Cut:\\
+Exact Arc Search, Monotone Rounding, and Parallel Directional Exploration}
+\author{Anonymous submission}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+Semidefinite programming (SDP) relaxations for Max-Cut produce unit-vector embeddings that must be converted into binary partitions. Goemans--Williamson rounding selects a hyperplane normal at random, whereas objective-aware rounding seeks normals that induce larger cuts without changing the underlying embedding. We study an event-driven method for this task. Given a fixed factor of an SDP-feasible Gram matrix, the method restricts the normal to a great semicircle and enumerates every open interval on which the induced partition is constant. The cut objective is updated exactly through signed single-vertex flip gains, yielding an exact maximizer over the intervals of the selected arc in \(O(nd+m+n\log n)\) time for \(n\) vertices, \(m\) edges, and embedding dimension \(d\). We then analyze repeated random tangent searches and a synchronous batched variant. The resulting method is monotone under incumbent retention and admits a finite bound on the number of strict improvements, a probability formula for discovering improving directions, and an idealized work--span analysis. We also establish the precise relation between directional stationarity and optimality within the set of hyperplane-realizable cuts. Finally, we give an additive-shift extension of the Goemans--Williamson guarantee to signed edge weights, under the necessary optimal-SDP and initial-random-rounding assumptions. The analysis distinguishes exact optimization along one arc from global optimization over all cuts. We use EVA factors with a theory-motivated prescribed width and evaluate four rounding policies on all 71 G-set graphs with 30 paired starts. Mean terminal quality relative to reference cuts is 93.877\% for repeated GW, 93.824\% for KMeansNM, 95.386\% for HS, and 95.514\% for centroid-guided HS. The centroid variant improves upon HS by 0.128 percentage points (paired 95\% graph-bootstrap interval 0.084--0.176). We compare convergence profiles over attempts and controlled elapsed search time. Results on larger SNAP and DIMACS10 instances and for parallel sweeps remain pending.
+\end{abstract}
+\noindent\textbf{Keywords:} Max-Cut; semidefinite programming; hyperplane rounding; event-driven algorithms; spherical geometry; signed graphs; parallel search.
+\input{theory}
+\begingroup
+\small
+\setlength{\bibsep}{0pt}
+\bibliographystyle{plainnat}
+\bibliography{references}
+\endgroup
+\end{document}
