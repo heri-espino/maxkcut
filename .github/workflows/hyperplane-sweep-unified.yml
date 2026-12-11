@@ -1,0 +1,97 @@
+name: Compile unified hyperplane-sweep manuscript
+
+on:
+  push:
+    branches: ["paper/hyperplane-sweep-unified"]
+    paths:
+      - "papers/hyperplane-sweep-unified/**"
+      - ".github/workflows/hyperplane-sweep-unified.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: hyperplane-sweep-unified-${{ github.ref_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  compile:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+
+      - name: Install LaTeX and STIX2
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            latexmk \
+            texlive-latex-base \
+            texlive-latex-recommended \
+            texlive-latex-extra \
+            texlive-science \
+            texlive-fonts-extra \
+            poppler-utils
+
+      - name: Install figure dependencies
+        run: |
+          python -m pip install numpy==2.2.6 matplotlib==3.10.3
+
+      - name: Reproduce four convergence figures
+        env:
+          OPENBLAS_NUM_THREADS: "2"
+          OMP_NUM_THREADS: "2"
+          MKL_NUM_THREADS: "2"
+        run: python papers/hyperplane-sweep-unified/build_figures.py
+
+      - name: Compile manuscript
+        working-directory: papers/hyperplane-sweep-unified
+        shell: bash
+        run: |
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+          test -s main.pdf
+          if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|Package natbib Warning: There were undefined citations' main.log; then
+            exit 1
+          fi
+          if grep -E 'Overfull .*(hbox|vbox)' main.log; then
+            exit 1
+          fi
+          pdffonts main.pdf | tee embedded-fonts.txt
+          grep -E 'STIX' embedded-fonts.txt
+          pdfinfo main.pdf | grep '^Pages:'
+          mkdir -p rendered
+          pdftoppm -r 90 -png main.pdf rendered/page
+
+      - name: Commit compiled PDF to manuscript branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/paper/hyperplane-sweep-unified'
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin "$GITHUB_REF"
+          REMOTE_SHA=$(git rev-parse FETCH_HEAD)
+          if [ "$REMOTE_SHA" != "$GITHUB_SHA" ]; then
+            echo "Source branch advanced during compilation; skipping stale PDF publication."
+            exit 0
+          fi
+          git add papers/hyperplane-sweep-unified/main.pdf papers/hyperplane-sweep-unified/figures/*.pdf papers/hyperplane-sweep-unified/data/
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Build formal hyperplane-sweep manuscript PDF [pdf-build]"
+          git push origin "HEAD:$GITHUB_REF"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hyperplane-sweep-unified-manuscript
+          path: |
+            papers/hyperplane-sweep-unified/main.pdf
+            papers/hyperplane-sweep-unified/main.log
+            papers/hyperplane-sweep-unified/embedded-fonts.txt
+            papers/hyperplane-sweep-unified/figures/
+            papers/hyperplane-sweep-unified/data/
+            papers/hyperplane-sweep-unified/rendered/
+          if-no-files-found: error
