@@ -1,0 +1,92 @@
+\section{Computational results}
+\subsection{G-set benchmark results}
+The completed study includes 71 graphs with 30 paired starts, or 2,130 trajectories per method (8,520 total). The common initial mean reference quality is 91.361\%. Table~\ref{tab:terminal} summarizes the terminal results. CHS achieves the largest graph-equal mean, median and best-of-30 quality. HS exceeds repeated GW in mean quality by 1.509 percentage points. CHS exceeds GW by 1.637 points (paired 95\% graph-bootstrap interval 1.397--1.894) and HS by 0.128 points (0.084--0.176); CHS beats HS on 61 graphwise means, ties on three, and loses on seven. Relative to both GW and KMeansNM, CHS wins on 69 graphs and ties on two. These are differences in reference-normalized quality, not relative improvements in raw cut weight.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Terminal G-set quality (\% of reference), mean elapsed search seconds and mean attempts. The interval is a 95\% graph-bootstrap confidence interval for the mean; Best denotes the graph-equal mean of the best of 30 starts.}
+\label{tab:terminal}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Method & Mean & 95\% CI & Median & Best & Seconds & Attempts\\
+\midrule
+GW & 93.877 & [92.99, 94.74] & 95.189 & 94.531 & 0.1592 & 505.10 \\
+HS & 95.386 & [94.69, 96.07] & 96.681 & 96.235 & 1.2525 & 586.64 \\
+KMeansNM & 93.824 & [92.93, 94.70] & 94.065 & 94.609 & 0.0536 & 23.45 \\
+CHS & 95.514 & [94.84, 96.18] & 96.763 & 96.320 & 1.3157 & 587.05 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Comparison at common elapsed times}
+One sweep explores up to \(n+1\) intervals, whereas a random GW proposal or a Lloyd assignment scores one new cut. Thus equal iteration counts do not correspond to equal work. Terminal stopping policies also differ in time consumed. Figures~\ref{fig:seconds-mean} and \ref{fig:seconds-median} and Table~\ref{tab:elapsed} show incumbent quality at common observed time points. At approximately 1 ms, KMeansNM leads; by approximately 10 ms, HS and CHS lead. At approximately 1 s, CHS reaches 95.467\% versus 93.876\% for repeated GW. This is a platform- and protocol-conditional comparison, not a universal speedup claim.
+
+\begin{table*}[t]
+\centering
+\caption{Mean reference-normalized quality (\%) at selected common elapsed-time grid points.}
+\label{tab:elapsed}
+\small
+\begin{tabular}{rrrrr}
+\toprule
+Seconds & GW & HS & KMeansNM & CHS\\
+\midrule
+0.0009701 & 92.444 & 91.910 & 92.671 & 91.949 \\
+0.009968 & 93.332 & 93.960 & 93.595 & 94.114 \\
+0.09865 & 93.820 & 94.953 & 93.803 & 95.047 \\
+0.9763 & 93.876 & 95.351 & 93.823 & 95.467 \\
+9.841 & 93.877 & 95.386 & 93.824 & 95.514 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Convergence profiles}
+The four profiles in Figures~\ref{fig:attempt-mean}--\ref{fig:seconds-median} cover the entire archived observation horizon: 1,850 post-initial attempts and 23.8098791 seconds. In the iteration analysis, we recover the full integer grid and the graphwise mean and median arrays from the four-method archive. The mean band is recomputed at every integer attempt using the original common 10,000 graph-bootstrap draws (seed 3801) and checked at the originally published confidence-grid indices. The median band is the IQR across the 71 graphwise medians. In the elapsed-time analysis, the archived controlled replay provides 500 common reporting points including zero and the latest completed attempt. The elapsed axis is symmetric logarithmic with a linear region near zero; no time is discarded. The profiles retain the colors of the original dashboards. No new optimization or interpolation of unobserved candidate cuts is performed.
+
+The initial cut is common to all methods, so the curves coincide at zero within each statistic. The median and mean are different functionals of graphwise quality, and the median IQR reflects the heterogeneity of graph difficulty rather than uncertainty in the estimated median. Repeated GW and KMeansNM stabilize at lower aggregate quality than the sweep methods. At attempt 99, the graph-equal mean reference qualities are 93.488, 95.048, 93.823 and 95.189\% for GW, HS, KMeansNM and CHS, respectively. At attempt 999, the corresponding means are 93.877, 95.385, 93.824 and 95.513\%. Thus, to three decimal places, each method is within 0.001 percentage points of its terminal mean by that reporting point, even though some individual trajectories continue for substantially longer. The flat portions of the curves reflect both stagnation and carry-forward of stopped trajectories; they do not establish mathematical convergence. The horizontal iteration axis counts completed algorithm-specific attempts, not equal amounts of computational work. Consequently, the elapsed-time analysis is necessary alongside the iteration analysis.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.82\textwidth]{figures/attempt-mean.pdf}
+\caption{Graph-equal mean best-so-far reference quality versus post-initial attempts. Shading: pointwise 95\% graph-bootstrap confidence intervals, 10,000 paired resamples. Full observed horizon, 0--1,850 attempts.}
+\label{fig:attempt-mean}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.82\textwidth]{figures/attempt-median.pdf}
+\caption{Median of the 71 graphwise medians versus post-initial attempts. Shading: interquartile ranges across graphwise medians. Full observed horizon, 0--1,850 attempts.}
+\label{fig:attempt-median}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.82\textwidth]{figures/seconds-mean.pdf}
+\caption{Graph-equal mean best-so-far reference quality versus controlled elapsed search seconds. Shading: pointwise 95\% graph-bootstrap confidence intervals. Symmetric logarithmic time axis includes zero and extends to the longest recorded trajectory.}
+\label{fig:seconds-mean}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.82\textwidth]{figures/seconds-median.pdf}
+\caption{Median of graphwise medians versus controlled elapsed search seconds. Shading: interquartile ranges across graphwise medians. The time grid and measurement scope are identical to Figure~\ref{fig:seconds-mean}.}
+\label{fig:seconds-median}
+\end{figure*}
+
+The original iteration-mean and four-method median dashboards are available in \citep{dashitermean,dashitermedian}. The original runtime dashboard \citep{dashruntimeold} documents the historical elapsed-time comparison; the controlled timing profiles in this paper use the later elapsed-mean and elapsed-median dashboards \citep{dashsecondsmean,dashsecondsmedian}, rather than mixing the historical and controlled clocks. The complete reports include graph-specific diagnostics and individual benchmark comparisons. Their repository snapshot is fixed for reproducibility.
+
+
+\subsection{Instance-specific quality bounds}
+In the spirit of Rodriguez-Fernandez et al. \citep{rodriguez2020}, a certified upper bound \(U\ge\OPT(G)\) gives a lower bound on the shifted approximation ratio:
+\[
+ \frac{\cut(x)-\Wneg}{\OPT(G)-\Wneg}
+ \ge\frac{\cut(x)-\Wneg}{U-\Wneg},
+ \qquad \cut(x)-\Wneg>0.
+\]
+The numerical EVA primal objective is not automatically a certified upper bound. A feasible best-known cut is instead a lower bound on the optimum. Consequently, the reference percentages in our tables are descriptive quality scores, not guaranteed approximation ratios.
+
+\subsection{SNAP/DIMACS10 and parallel sweep results (pending)}
+Final large-graph and PHS results are pending. No numerical superiority is claimed for PHS, which was not an arm of the completed G-set comparison. The final large-graph report will include factor diagnostics and construction time, verified reference quality, mean and confidence intervals, median and IQR, elapsed and CPU time, completed rounds, proposals, intervals, stopping reasons and coverage.
+\subsection{Pending comparative analyses}
+No outcomes are assigned to the following experiments until their numerical archives and execution protocols are verified: batch sizes 32 and 96, larger SNAP/DIMACS10 instances, factor-rank and solver-seed sensitivity, independent random-plane controls, and common post-refinement. A final parallel comparison should report matched wall-clock budgets and individual proposal counts separately; total CPU resource consumption and actual concurrency must also be recorded. The same initial cut and factor must be used when the purpose is to isolate rounding effects.

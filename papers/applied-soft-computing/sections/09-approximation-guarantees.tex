@@ -1,0 +1,108 @@
+\section{Approximation properties for signed weights}
+
+The standard GW approximation theorem assumes nonnegative edge weights. The same edgewise inequality also gives a useful shifted statement when weights may be negative. The shift is necessary: a multiplicative approximation ratio for the unshifted signed objective is not the appropriate conclusion.
+
+Let
+\[
+  \Wneg=\sum_{\substack{e\in E\\w_e<0}}w_e\leq0.
+\]
+For any cut \(x\), the shifted value \(\cut(x)-\Wneg\) is nonnegative. For a feasible unit-vector factor \(Y\), define its SDP objective value by
+\[
+  S(Y)=\frac12\sum_{\{i,j\}\in E}
+  w_{ij}\bigl(1-\inner{y_i}{y_j}\bigr).
+\]
+
+\begin{theorem}[Shifted GW bound for signed weights]
+Let \(Y^\star\) be a factor of an optimal solution of the signed-weight SDP \eqref{eq:sdp}. Let \(r_0\) be uniformly distributed on \(\SSph^{d-1}\), and let \(x_{\mathrm{GW}}=x(r_0)\). Suppose a subsequent rounding procedure returns \(x_{\mathrm{out}}\) satisfying
+\[
+  \cut(x_{\mathrm{out}})\geq\cut(x_{\mathrm{GW}})
+\]
+for every realization of \(r_0\). Then
+\begin{equation}
+  \E\!\left[\cut(x_{\mathrm{out}})-\Wneg\right]
+  \geq
+  \alpha_{\mathrm{GW}}
+  \left(\OPT(G)-\Wneg\right),
+  \label{eq:signed-gw-bound}
+\end{equation}
+where
+\[
+  \alpha_{\mathrm{GW}}
+  =
+  \min_{0<\phi\leq\pi}
+  \frac{2\phi}{\pi(1-\cos\phi)}
+  \approx0.87856
+\]
+is the Goemans--Williamson constant.
+\end{theorem}
+
+\begin{proof}
+Fix an edge \(\{i,j\}\) and let
+\[
+  \phi_{ij}=\arccos\inner{y_i}{y_j}\in[0,\pi].
+\]
+For a uniformly random hyperplane normal, the probability that the edge is cut is
+\[
+  p_{ij}=\frac{\phi_{ij}}{\pi}.
+\]
+Its SDP separation value is
+\[
+  q_{ij}=\frac{1-\cos\phi_{ij}}2.
+\]
+The GW inequality states that
+\[
+  \frac{\phi}{\pi}
+  \geq
+  \alpha_{\mathrm{GW}}\frac{1-\cos\phi}{2},
+  \qquad 0\leq\phi\leq\pi.
+  \label{eq:gw-edge-inequality}
+\]
+For a positive edge, the expected contribution to the shifted cut is \(w_{ij}p_{ij}\), which is at least \(\alpha_{\mathrm{GW}}w_{ij}q_{ij}\).
+
+For a negative edge, write \(w_{ij}=-a_{ij}\) with \(a_{ij}>0\). After adding its constant shift \(a_{ij}\), the edge contributes \(a_{ij}\) when it is uncut and zero when it is cut. Its expected shifted contribution is therefore
+\[
+  a_{ij}(1-p_{ij})
+  =a_{ij}\frac{\pi-\phi_{ij}}{\pi}.
+\]
+Applying \eqref{eq:gw-edge-inequality} to \(\pi-\phi_{ij}\) gives
+\[
+  1-p_{ij}
+  \geq
+  \alpha_{\mathrm{GW}}
+  \frac{1+\cos\phi_{ij}}2
+  =
+  \alpha_{\mathrm{GW}}(1-q_{ij}).
+\]
+Thus, for both positive and negative edges, the expected shifted contribution is at least \(\alpha_{\mathrm{GW}}\) times the corresponding shifted SDP contribution. Summing over all edges yields
+\[
+  \E[\cut(x_{\mathrm{GW}})-\Wneg]
+  \geq
+  \alpha_{\mathrm{GW}}(S(Y^\star)-\Wneg).
+\]
+Since \(Y^\star\) is SDP-optimal and the SDP is a relaxation,
+\[
+  S(Y^\star)=\SDPval^\star(G)\geq\OPT(G).
+\]
+Finally, the pathwise retention assumption implies
+\[
+  \cut(x_{\mathrm{out}})-\Wneg
+  \geq
+  \cut(x_{\mathrm{GW}})-\Wneg.
+\]
+Combining the inequalities proves \eqref{eq:signed-gw-bound}.
+\end{proof}
+
+\begin{remark}[Feasible but nonoptimal factors]
+For any feasible factor \(Y\), the same edgewise argument gives
+\[
+  \E[\cut(x(r_0))-\Wneg]
+  \geq
+  \alpha_{\mathrm{GW}}(S(Y)-\Wneg).
+\]
+This is a bound in terms of the objective value of that factor. It becomes a guarantee against \(\OPT(G)\) only when optimality is established, or when a certified SDP optimality gap is supplied. An arbitrary feasible factor does not by itself inherit the usual approximation guarantee against the graph optimum.
+\end{remark}
+
+\begin{remark}[Scope of the guarantee]
+When all weights are nonnegative, \(\Wneg=0\) and \eqref{eq:signed-gw-bound} reduces to the usual GW guarantee. For signed weights, \eqref{eq:signed-gw-bound} is a multiplicative guarantee for the nonnegative shifted objective \(\cut-\Wneg\), not a multiplicative ratio for the raw signed cut value.
+\end{remark}
+

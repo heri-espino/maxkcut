@@ -1,1 +1,3 @@
 Read root AGENTS.md, readme.md and HANDOFF.md before editing. Use the original CAS class, preserve the template and source evidence, report only audited outcomes. No numerical runs or self-hosted runner use for drafting. No merge or submission without authorization.
+
+Edit the relevant numbered section under sections/ rather than flattening main.tex. Read DEVELOPMENT.md and the frozen unified source referenced in HANDOFF.md before modifying mathematics or methodology. Preserve formal statements, cross-references, signed-weight caveats and audited experimental evidence. Distinguish proposed controls from completed experiments.

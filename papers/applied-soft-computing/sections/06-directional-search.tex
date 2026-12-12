@@ -1,0 +1,175 @@
+\section{Repeated tangent search}
+
+\subsection{Random tangent directions}
+
+Let
+\[
+  P_r=I-rr^\top
+\]
+be the orthogonal projector onto the tangent space \(r^\perp\). Given \(z\sim N(0,I_d)\), define
+\begin{equation}
+  u=\frac{P_rz}{\norm{P_rz}}.
+  \label{eq:random-tangent}
+\end{equation}
+For \(d\geq2\), the denominator is nonzero with probability one.
+
+\begin{lemma}[Uniformity of the projected Gaussian direction]
+The random vector in \eqref{eq:random-tangent} is uniformly distributed on the unit sphere
+\[
+  \SSph(r^\perp)=\{u\in r^\perp:\norm{u}=1\},
+\]
+which is isomorphic to \(\SSph^{d-2}\).
+\end{lemma}
+
+\begin{proof}
+The projection \(P_rz\), viewed as a random vector in the \((d-1)\)-dimensional subspace \(r^\perp\), is a centered Gaussian with identity covariance on that subspace. Its distribution is invariant under every orthogonal transformation that fixes \(r\). Consequently, its direction is rotationally invariant on the unit sphere of \(r^\perp\), and hence uniform.
+\end{proof}
+
+\begin{remark}[Policy independence]
+The exactness, complexity, and monotonicity statements do not depend on how the tangent direction is selected. A deterministic, adaptive, or learned policy can be composed with the same exact sweep. Uniform sampling is used only for the probability calculations below.
+\end{remark}
+
+\subsection{Monotone iteration}
+
+Let \(\operatorname{Sweep}(r,u)\) denote the best value returned by Algorithm~\ref{alg:arc-sweep}. The repeated method starts from a normal \(r_0\), proposes a random tangent direction at the current normal, performs an exact arc sweep, and accepts only a strict improvement.
+
+\begin{algorithm}[t]
+\caption{Repeated random-tangent hyperplane sweep}
+\label{alg:repeated-sweep}
+\begin{algorithmic}[1]
+\Require Fixed factor \(Y\), graph \(G\), initial unit normal \(r_0\), attempt budget \(T\), tolerance \(\tau\geq0\)
+\Ensure A nondecreasing sequence of incumbent cuts and its final normal
+\State \(r\gets r_0\); \(C\gets F_Y(r)\)
+\For{\(t=1,\ldots,T\)}
+  \State Sample \(z\sim N(0,I_d)\)
+  \State \(u\gets P_rz/\norm{P_rz}\)
+  \State \((r',x',C')\gets\operatorname{Sweep}(G,Y,r,u)\)
+  \If{\(C'>C+\tau\)}
+    \State \(r\gets r'\); \(C\gets C'\)
+  \EndIf
+\EndFor
+\State \Return \((r,C)\)
+\end{algorithmic}
+\end{algorithm}
+
+\begin{proposition}[Monotonicity]
+For every sequence of proposed tangent directions, Algorithm~\ref{alg:repeated-sweep} satisfies
+\[
+  F_Y(r_{t+1})\geq F_Y(r_t)
+\]
+at every accepted or rejected update. If \(\tau\geq0\), every accepted update is a strict improvement.
+\end{proposition}
+
+\begin{proof}
+The sweep includes the incumbent cut in its candidate set, so its returned value is at least the current value. The outer method replaces the incumbent only when the returned value exceeds the current value by more than \(\tau\). Otherwise it retains the current normal and cut.
+\end{proof}
+
+\begin{proposition}[Finite strict ascent]
+The repeated method can accept at most \(2^{n-1}-1\) strict improvements.
+\end{proposition}
+
+\begin{proof}
+There are \(2^n\) sign vectors and complementary vectors represent the same cut, so there are at most \(2^{n-1}\) distinct cuts. Every accepted update strictly increases the objective and therefore cannot revisit a previously accepted cut. The number of strict transitions is consequently at most \(2^{n-1}-1\).
+\end{proof}
+
+This is a bound on accepted improvements, not on the number of rejected proposals. Without a finite attempt budget or a stopping rule, the algorithm may continue to draw directions after reaching a state from which no sampled direction improves the incumbent. A patience rule is a practical termination convention, not an optimality certificate.
+
+\subsection{Probability of finding an improving direction}
+
+For a fixed incumbent \(r\), define the improving-direction set
+\[
+  \mathcal U_+(r)
+  =
+  \left\{
+  u\in\SSph(r^\perp):
+  \operatorname{Sweep}(r,u)>F_Y(r)
+  \right\}.
+\]
+Let \(\mu_r\) be the uniform probability measure on \(\SSph(r^\perp)\), and put
+\[
+  p(r)=\mu_r(\mathcal U_+(r)).
+\]
+
+\begin{proposition}[Success probability]
+If \(B\) tangent directions are sampled independently and uniformly while the incumbent \(r\) is held fixed, the probability that at least one sweep improves the incumbent is
+\begin{equation}
+  1-(1-p(r))^B.
+  \label{eq:batch-success-prob}
+\end{equation}
+If \(p(r)>0\), the expected number of independent single-direction attempts until the first improvement, with the incumbent held fixed after failures, is \(1/p(r)\).
+\end{proposition}
+
+\begin{proof}
+Each independent direction fails with probability \(1-p(r)\). The probability that all \(B\) directions fail is \((1-p(r))^B\), proving \eqref{eq:batch-success-prob}. The waiting time for the first success is geometric with parameter \(p(r)\), whose expectation is \(1/p(r)\).
+\end{proof}
+
+\begin{proposition}[Positive measure of improving directions]
+Suppose a strictly better cut is induced by a full-dimensional cell of the arrangement \(\mathcal A(Y)\). Then \(\mathcal U_+(r)\) has positive \(\mu_r\)-measure.
+\end{proposition}
+
+\begin{proof}
+Choose a normal \(s\) in the interior of a cell inducing a cut strictly better than \(F_Y(r)\). Since the cut is unchanged by replacing \(s\) with \(-s\), choose its orientation so that \(\inner{r}{s}\geq0\). If the inner product is zero, perturb \(s\) slightly toward \(r\). Because the cell is open, a sufficiently small perturbation remains in the same cell and has strictly positive inner product with \(r\). Thus there is a normal \(s'\) in the same cell with \(\inner{r}{s'}>0\).
+
+If \(s'\ne r\), write
+\[
+  s'=r\cos\theta+u\sin\theta,
+  \qquad
+  \theta=\arccos(\inner{r}{s'})\in(0,\pi/2),
+\]
+where
+\[
+  u=\frac{s'-\inner{r}{s'}r}{\norm{s'-\inner{r}{s'}r}}
+  \in\SSph(r^\perp).
+\]
+Fix the resulting \(\theta\) and \(u\). Since the cell is open, for every tangent direction \(u'\) sufficiently close to \(u\), the normal \(r\cos\theta+u'\sin\theta\) remains in the same cell. Hence an open neighborhood of \(u\) is contained in \(\mathcal U_+(r)\), and this neighborhood has positive uniform measure.
+\end{proof}
+
+The full-dimensional-cell condition excludes improvements that exist only at a degenerate event point. Such boundary-only cuts have zero spherical measure and are not encountered by a continuously sampled normal with positive probability.
+
+
+\subsection{Centroid-guided tangent selection}
+\label{sec:centroid-policy}
+Let \(A_+(r)\) and \(A_-(r)\) be the vertex sets on the two sides of the current normal. For nonempty clusters with nonzero sums define
+\begin{equation}
+ c_\pm=\frac{\sum_{i\in A_\pm(r)}y_i}
+ {\norm{\sum_{i\in A_\pm(r)}y_i}}.
+ \label{eq:chs-centroids}
+\end{equation}
+The spherical two-means assignment compares \(\inner{y_i}{c_+}\) and \(\inner{y_i}{c_-}\); hence its separating normal is proportional to \(c_+-c_-\). Define
+\begin{equation}
+ q=\frac{c_+-c_-}{\norm{c_+-c_-}},
+ \qquad u=\frac{P_rq}{\norm{P_rq}}.
+ \label{eq:chs-direction}
+\end{equation}
+When defined, the span of \(r,u\) contains \(q\). Thus the centroid assignment boundary belongs to the same two-dimensional search space, up to orientation, provided it is represented in the open arc (boundary-only partitions are excluded). The exact sweep can examine other partitions on this plane rather than adopting the centroid assignment. The graph objective, not centroid distortion, determines acceptance.
+
+The implemented centroid hyperplane sweep (CHS) uses this direction following an accepted attempt. The first attempt and attempts following rejection use the random tangent rule. Undefined centroids or a degenerate projection trigger a random tangent fallback, with an orthogonal basis direction as the final safeguard. This rule allows centroid information to guide exploitation while random directions provide exploration. It does not imply that every centroid proposal improves the cut.
+
+\begin{algorithm}[t]
+\caption{Centroid-guided hyperplane sweep (CHS)}
+\label{alg:chs}
+\begin{algorithmic}[1]
+\Require Graph \(G\), factor \(Y\), initial normal \(r_0\)
+\Require Attempt limit \(T\), patience \(L\), tolerance \(\tau\)
+\State \(r\gets r_0,\ C\gets F_Y(r),\ f\gets0\)
+\State \(a\gets\text{false}\) \Comment{Previous acceptance}
+\For{\(t=1,\ldots,T\)}
+  \If{\(a\) and centroid direction is defined}
+    \State Compute \(u\) from \eqref{eq:chs-direction}
+  \Else
+    \State Draw a random tangent \(u\)
+  \EndIf
+  \State \((r',x',C')\gets\operatorname{Sweep}(G,Y,r,u)\)
+  \State \(a\gets(C'>C+\tau)\)
+  \If{\(a\)}
+    \State \(r\gets r',\ C\gets C',\ f\gets0\)
+  \Else
+    \State \(f\gets f+1\)
+  \EndIf
+  \If{\(f\geq L\)} \State \textbf{break} \EndIf
+\EndFor
+\State \Return \((r,C)\)
+\end{algorithmic}
+\end{algorithm}
+
+Computing the two centroid sums takes \(O(nd)\) arithmetic operations and their normalization and tangent projection take \(O(d)\) operations. This adds no larger asymptotic term to a sweep, although the additional work matters in elapsed-time comparisons. The monotonicity and finite strict-ascent arguments continue to hold under centroid selection because they use incumbent retention, not the distribution of proposals.

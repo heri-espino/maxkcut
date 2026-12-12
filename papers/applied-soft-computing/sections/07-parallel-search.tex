@@ -1,0 +1,57 @@
+\section{Synchronous parallel batches}
+
+A batch of \(B\) tangent sweeps can be evaluated independently from a common incumbent. The projection \(a=Yr\) is common to every direction and can be computed once and shared; each worker computes its own projection \(b_j=Yu_j\). Unlike sequential iteration, no candidate is accepted until every sweep in the batch has been evaluated.
+
+\begin{algorithm}[t]
+\caption{Synchronous batch of tangent sweeps}
+\label{alg:parallel-batch}
+\begin{algorithmic}[1]
+\Require Fixed factor \(Y\), graph \(G\), incumbent normal \(r\), batch size \(B\)
+\Ensure Best candidate from the batch or the retained incumbent
+\State Compute the incumbent value \(C=F_Y(r)\)
+\For{\(j=1,\ldots,B\) \textbf{in parallel}}
+  \State Sample \(z_j\sim N(0,I_d)\) independently
+  \State \(u_j\gets P_rz_j/\norm{P_rz_j}\)
+  \State \((r_j,x_j,C_j)\gets\operatorname{Sweep}(G,Y,r,u_j)\)
+\EndFor
+\State \(j^\star\gets\argmax_{1\leq j\leq B} C_j\)
+\If{\(C_{j^\star}>C\)}
+  \State \Return \((r_{j^\star},x_{j^\star},C_{j^\star})\)
+\Else
+  \State \Return the incumbent \((r,x(r),C)\)
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\begin{proposition}[Batch monotonicity and success]
+The synchronous batch never returns a cut worse than its incumbent. Under independent uniform tangent sampling, its probability of a strict improvement is exactly \eqref{eq:batch-success-prob}.
+\end{proposition}
+
+\begin{proof}
+Every individual sweep includes the incumbent among its candidates, so \(C_j\geq C\). The batch returns the maximum of these values and the incumbent. The probability statement follows from the preceding proposition because all directions are sampled independently from the same fixed \(r\).
+\end{proof}
+
+\begin{proposition}[Work, parallel time, and working memory]
+Let \(P\) be the number of available workers and let \(q\leq P\) be the number of simultaneously active sweeps. Ignoring communication and scheduling overhead, a batch of \(B\) directions has total work
+\[
+  O\!\left(B(nd+n\log n+m)\right).
+\]
+If the batch is processed in groups of \(q\) directions, its idealized parallel time is
+\[
+  O\!\left(
+    nd+\left\lceil\frac{B}{q}\right\rceil
+    (nd+n\log n+m)
+  \right).
+\]
+The additional working memory, beyond the fixed factor and graph, is \(O(q(n+d))\).
+\end{proposition}
+
+\begin{proof}
+Each direction requires one projection \(Yu_j\), event construction and sorting, and a gain-maintained scan. These operations cost \(O(nd+n\log n+m)\) per direction. The shared projection \(Yr\) is computed once, at cost \(O(nd)\). Processing \(q\) directions concurrently gives the stated idealized time over \(\lceil B/q\rceil\) groups. Each active sweep stores \(O(n)\) event, sign, and gain data and \(O(d)\) tangent data, yielding \(O(q(n+d))\) additional memory.
+\end{proof}
+
+A synchronous batch is not equivalent to \(B\) sequential accepted updates. In the batch, all directions are evaluated from the same frozen normal. In sequential iteration, a successful proposal changes the incumbent before the next direction is drawn. The former exposes independent work; the latter performs adaptive exploration.
+
+
+\subsection{Batch sizes and resource accounting}
+A batch size \(B\) is the number of proposed directions, not necessarily the number of workers. In the planned comparisons, \(B=32\) and \(B=96\) are separate policies; if only 32 workers are available the latter may require three waves. In every case the incumbent must remain frozen until all candidates in the batch have been evaluated. Future empirical comparisons will distinguish completed proposals, batches, active workers, elapsed search time and total process or thread CPU time. A gain attributed to a larger proposal budget must not be conflated with a gain in parallel efficiency.
