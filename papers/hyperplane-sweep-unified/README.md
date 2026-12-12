@@ -11,3 +11,6 @@ cd papers/hyperplane-sweep-unified
 latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
 ```
 The figure script reads existing archived NPZ/CSV data and verifies the original bootstrap confidence indices, terminal and initial aggregate quality, and common reporting horizons. It does not run EVA or rounding. Four vector PDFs, numerical CSV data, source hashes and software versions are generated. PNG previews and rendered pages are CI artifacts. Source dashboards are cited in the manuscript. See HANDOFF.md for provenance and limitations.
+## Applied Soft Computing draft
+
+See [SUBMISSION.md](SUBMISSION.md) for editorial decisions, reference audit, unresolved submission requirements and pending experiments. This branch is not submission-ready. The source PDF is current only after the hosted build completes.

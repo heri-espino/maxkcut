@@ -12,3 +12,5 @@
 10. Do not run numerical optimization as part of manuscript preparation.
 
 11. Reproduce figures only from the frozen archives via build_figures.py. Keep all source data and the two original drafts unchanged. Full horizon is the maximum observed attempt/time, not the nominal cap. Preserve graph-level paired bootstrap, IQR semantics, and carry-forward conventions.
+
+12. On the Applied Soft Computing draft branch, read SUBMISSION.md first. Keep pending results and declarations explicitly provisional; preserve the original branch, and verify the current journal guide before claiming compliance.

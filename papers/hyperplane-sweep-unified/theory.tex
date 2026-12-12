@@ -2,7 +2,7 @@
 
 Max-Cut asks for a bipartition of the vertices of a weighted graph that maximizes the total weight of edges crossing the partition. Its semidefinite programming relaxation replaces binary signs by unit vectors and thereby supplies a geometric representation of the vertices. The Goemans--Williamson (GW) algorithm converts this representation into a cut by sampling a uniformly random hyperplane normal \citep{goemans1995}. The quality of the resulting cut depends on the selected normal, even when the vector embedding is held fixed.
 
-This paper studies an objective-aware alternative to purely random normal selection. We fix an embedding and optimize the normal over a one-dimensional family: a great semicircle on the unit sphere. Along this path, each embedded vector changes side at most once. The induced partition is therefore constant between finitely many crossing events. Sorting those events gives an exact finite line search, and maintaining the objective through vertex-flip gains avoids recomputing the cut after every crossing.
+Hybrid search methods for combinatorial optimization \citep{blum2011hybrid,ngoo2024matheuristics} and established evolutionary Max-Cut solvers \citep{wu2015tshea} motivate the use of structured search rather than independent random proposals. Here the research question is whether more effective use of a fixed relaxation factor improves rounding quality at a comparable elapsed search cost. This paper studies an objective-aware alternative to purely random normal selection. We fix an embedding and optimize the normal over a one-dimensional family: a great semicircle on the unit sphere. Along this path, each embedded vector changes side at most once. The induced partition is therefore constant between finitely many crossing events. Sorting those events gives an exact finite line search, and maintaining the objective through vertex-flip gains avoids recomputing the cut after every crossing.
 
 The central object is not a differentiable objective on the sphere. It is a piecewise-constant function whose cells are determined by a central hyperplane arrangement. The algorithm exploits this structure directly. Its exactness statement is deliberately local: it identifies the best partition among the open cells intersected by one selected great semicircle. Repeatedly selecting new tangent directions explores additional cells without re-solving the SDP or changing the embedding.
 
@@ -24,6 +24,31 @@ The distinction between three optimization domains is essential throughout:
   \item all cuts of the original graph.
 \end{itemize}
 The first is solved exactly by one sweep. Searching every tangent direction solves the second. Neither statement, in general, solves the unrestricted Max-Cut problem.
+
+\section{Related work}
+\subsection{Hybrid combinatorial optimization and graph partitioning}
+
+Hybrid optimization combines complementary search and mathematical programming techniques to exploit problem structure \citep{blum2011hybrid,ngoo2024matheuristics}. For Max-Cut, \citet{wu2015tshea} combine evolutionary solution generation with tabu search and multiple discrete neighborhoods, demonstrating the importance of strong problem-specific search on benchmark instances. That approach targets the original binary problem; our objective is narrower: extracting high-quality cuts from a given relaxation factor without modifying it. Their published results provide context for end-to-end solver evaluation, not a matched rounding baseline.
+
+Continuous representations also arise in related graph partitioning problems. \citet{datta2011partition} investigate real-valued multiobjective search for discrete partitioning, while \citet{mehrizi2024partition} develop a continuous quadratic formulation and hybrid simulated annealing for balanced graph partitioning. Their objectives and constraints differ from signed Max-Cut; these works motivate the continuous-to-discrete perspective rather than establish competing rounding results.
+
+\subsection{SDP rounding and geometric search}
+
+The basic SDP relaxation and random-hyperplane rounding are due to Goemans and Williamson \citep{goemans1995}. The present method retains their geometric rounding map but replaces a single random normal by objective-aware searches over selected great semicircles.
+
+The closest algorithmic predecessor for deterministic angular enumeration is Procedure-CUT of Burer, Monteiro, and Zhang \citep{burer2002}. Their method first constructs a rank-two representation through a rank-two relaxation and then scans all angular thresholds that define cuts in that representation. The event-driven scan in this paper uses the same elementary geometric principle: a cut changes only when a projected point crosses the moving separator. The distinction is the object being searched. Here the high-dimensional factor is fixed, a tangent direction chooses a two-dimensional subspace containing the current normal, and successive searches change that subspace rather than reoptimizing the embedding.
+
+Zwick's outward-rotation method modifies vector configurations to improve SDP-based rounding \citep{zwick1999}. In contrast, the present analysis keeps the factor \(Y\) fixed and changes only the normal used to read out a cut. Clustering-based rounding methods also use the geometry of an SDP embedding, but they construct partitions through clustering procedures rather than exact one-dimensional event scans \citep{rodriguez2020}. Fixed-point rounding for the \(k\)-way elliptope is a related iterative SDP-rounding framework for Max-\(k\)-Cut, with a different feasible body and update map \citep{felzenszwalb2022}. More recent work studies learned or policy-driven selection of hyperplanes \citep{maliakal2025}; the present approach instead uses an explicit geometric line search with a finite event set.
+
+Threshold sweeps for nearly balanced graph cuts \citep{lang2004} translate a separator along a fixed direction, rather than rotating a homogeneous separator to maximize a signed cut. The empirical comparison with KMeansNM uses a matched embedding, initial partition and stopping protocol; published results from different solvers, restart budgets and refinement stages are not directly comparable. We distinguish methodological comparisons with prior work from head-to-head comparisons in the present benchmark.
+
+The fitness-landscape interpretation is complementary to these algorithmic connections. The fixed embedding induces a finite family of feasible rounded cuts and a direction-dependent path through that family. This gives a precise neighborhood structure for studying ascent and stationarity, rather than identifying the sweep with unrestricted local search on the full hypercube.
+
+\subsection{Parallel search and experimental evaluation}
+
+Cooperative parallel trajectory-based metaheuristics have been studied by \citet{shi2018parallel}, including applications to the traveling salesperson problem. Our synchronous batch operates differently: all directions share one frozen incumbent and at most one candidate is accepted at batch completion. The batched variant therefore requires separate evaluation under matched wall-clock, proposal and computational-resource budgets.
+
+Statistical differences need not be practically meaningful \citep{eftimov2019practical}; accordingly, we report effect sizes, uncertainty and elapsed-time profiles, without claiming to implement their ranking procedure. \citet{deng2024pitfalls} illustrate why mechanisms, implementation fidelity and benchmark design matter in evaluating heuristic optimizers. Our experimental design isolates the rounding stage with common factors and paired starts, while recognizing that end-to-end comparisons address a different question.
 
 \section{Problem formulation and fixed embeddings}
 
@@ -701,19 +726,7 @@ When all weights are nonnegative, \(\Wneg=0\) and \eqref{eq:signed-gw-bound} red
 \input{methods}
 \input{empirical}
 
-\section{Relation to prior work}
-
-The basic SDP relaxation and random-hyperplane rounding are due to Goemans and Williamson \citep{goemans1995}. The present method retains their geometric rounding map but replaces a single random normal by objective-aware searches over selected great semicircles.
-
-The closest algorithmic predecessor for deterministic angular enumeration is Procedure-CUT of Burer, Monteiro, and Zhang \citep{burer2002}. Their method first constructs a rank-two representation through a rank-two relaxation and then scans all angular thresholds that define cuts in that representation. The event-driven scan in this paper uses the same elementary geometric principle: a cut changes only when a projected point crosses the moving separator. The distinction is the object being searched. Here the high-dimensional factor is fixed, a tangent direction chooses a two-dimensional subspace containing the current normal, and successive searches change that subspace rather than reoptimizing the embedding.
-
-Zwick's outward-rotation method modifies vector configurations to improve SDP-based rounding \citep{zwick1999}. In contrast, the present analysis keeps the factor \(Y\) fixed and changes only the normal used to read out a cut. Clustering-based rounding methods also use the geometry of an SDP embedding, but they construct partitions through clustering procedures rather than exact one-dimensional event scans \citep{rodriguez2020}. Fixed-point rounding for the \(k\)-way elliptope is a related iterative SDP-rounding framework for Max-\(k\)-Cut, with a different feasible body and update map \citep{felzenszwalb2022}. More recent work studies learned or policy-driven selection of hyperplanes \citep{maliakal2025}; the present approach instead uses an explicit geometric line search with a finite event set.
-
-Threshold sweeps for nearly balanced graph cuts \citep{lang2004} translate a separator along a fixed direction, rather than rotating a homogeneous separator to maximize a signed cut. The empirical comparison with KMeansNM uses a matched embedding, initial partition and stopping protocol; published results from different solvers, restart budgets and refinement stages are not directly comparable. We distinguish methodological comparisons with prior work from head-to-head comparisons in the present benchmark.
-
-The fitness-landscape interpretation is complementary to these algorithmic connections. The fixed embedding induces a finite family of feasible rounded cuts and a direction-dependent path through that family. This gives a precise neighborhood structure for studying ascent and stationarity, rather than identifying the sweep with unrestricted local search on the full hypercube.
-
-\section{Limitations and concluding remarks}
+\section{Discussion and limitations}
 
 The event-driven sweep exactly solves a restricted problem: it maximizes the cut value over the open arrangement cells intersected by one selected great semicircle, together with the incumbent. It does not optimize over the entire sphere in one call. Repeated tangent sampling improves exploration but provides no finite-sample certificate that every better cell has been found. Exhaustive stationarity over all tangent directions is equivalent to optimality within the hyperplane-realizable family, not necessarily within the set of all graph cuts.
 
@@ -724,4 +737,7 @@ The signed-weight approximation statement also has explicit hypotheses. The fact
 Within these limits, the event-driven formulation provides a deterministic and exact inner optimization for each chosen tangent direction. Its geometric structure, gain updates, monotone outer iteration, and synchronous parallel extension can be analyzed without treating the rounded objective as a smooth function or conflating a line-search optimum with the global Max-Cut optimum.
 
 
+\section{Conclusions}
 The completed G-set comparisons complement the structural results: random and centroid-guided sweeps attain larger terminal reference-normalized quality than the repeated random and spherical Lloyd baselines under the studied stopping policies. The time-aligned curves show the trade-off between the cost of an attempt and its ability to improve a cut. They do not imply a stronger worst-case approximation constant, nor do they certify the best possible cut within the embedding. The larger SNAP/DIMACS10 and parallel-sweep studies remain ongoing.
+
+The present evidence supports a rounding-stage contribution, not a claim of state-of-the-art unrestricted Max-Cut performance. A matched comparison with discrete post-refinement, an independent random-plane sweep control, a parallel repeated-GW control and sensitivity to independently constructed factors are needed to distinguish geometric search effects from initialization, solver and resource effects. 

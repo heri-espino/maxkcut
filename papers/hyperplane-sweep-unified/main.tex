@@ -15,7 +15,7 @@
 \usepackage{xurl}
 \usepackage{hyperref}
 \usepackage[nameinlink,noabbrev,capitalise]{cleveref}
-\hypersetup{pdftitle={Event-Driven Hyperplane Sweeps for Max-Cut},pdfauthor={Anonymous submission},colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black}
+\hypersetup{pdftitle={Objective-Aware Rounding for Max-Cut},pdfauthor={Anonymous submission},colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black}
 \urlstyle{same}
 \makeatletter
 \providecommand*{\theHALG@line}{}
@@ -54,21 +54,21 @@
 \newcommand{\OPT}{\operatorname{OPT}}
 \newcommand{\Wneg}{W_{-}}
 \newcommand{\ind}{\mathbf{1}}
-\title{\bfseries Event-Driven Hyperplane Sweeps for Max-Cut:\\
-Exact Arc Search, Monotone Rounding, and Parallel Directional Exploration}
+\title{\bfseries Objective-Aware Rounding for Max-Cut via Event-Driven Hyperplane Sweeps}
 \author{Anonymous submission}
 \date{}
 \begin{document}
 \maketitle
 \begin{abstract}
-Semidefinite programming (SDP) relaxations for Max-Cut produce unit-vector embeddings that must be converted into binary partitions. Goemans--Williamson rounding selects a hyperplane normal at random, whereas objective-aware rounding seeks normals that induce larger cuts without changing the underlying embedding. We study an event-driven method for this task. Given a fixed factor of an SDP-feasible Gram matrix, the method restricts the normal to a great semicircle and enumerates every open interval on which the induced partition is constant. The cut objective is updated exactly through signed single-vertex flip gains, yielding an exact maximizer over the intervals of the selected arc in \(O(nd+m+n\log n)\) time for \(n\) vertices, \(m\) edges, and embedding dimension \(d\). We then analyze repeated random tangent searches and a synchronous batched variant. The resulting method is monotone under incumbent retention and admits a finite bound on the number of strict improvements, a probability formula for discovering improving directions, and an idealized work--span analysis. We also establish the precise relation between directional stationarity and optimality within the set of hyperplane-realizable cuts. Finally, we give an additive-shift extension of the Goemans--Williamson guarantee to signed edge weights, under the necessary optimal-SDP and initial-random-rounding assumptions. The analysis distinguishes exact optimization along one arc from global optimization over all cuts. We use EVA factors with a theory-motivated prescribed width and evaluate four rounding policies on all 71 G-set graphs with 30 paired starts. Mean terminal quality relative to reference cuts is 93.877\% for repeated GW, 93.824\% for KMeansNM, 95.386\% for HS, and 95.514\% for centroid-guided HS. The centroid variant improves upon HS by 0.128 percentage points (paired 95\% graph-bootstrap interval 0.084--0.176). We compare convergence profiles over attempts and controlled elapsed search time. Results on larger SNAP and DIMACS10 instances and for parallel sweeps remain pending.
+Semidefinite relaxations of Max-Cut provide vector embeddings whose conversion into binary partitions can substantially affect solution quality. We investigate an objective-aware rounding framework that keeps the embedding fixed and combines stochastic directional exploration with exact restricted optimization. Each selected great semicircle induces a finite sequence of partition changes. An event-driven algorithm maximizes the signed cut over its open intervals in \(O(nd+m+n\log n)\) arithmetic operations, where \(n\), \(m\) and \(d\) denote the vertex count, edge count and embedding dimension. Repeated random and centroid-guided sweeps retain the best incumbent; a synchronous batched extension evaluates multiple directions from the same incumbent. We establish the exactness and complexity of the inner search, finite strict ascent, conditional improvement probabilities and the scope of directional optimality. We also specify the conditions under which incumbent retention preserves the shifted Goemans--Williamson guarantee for signed weights. On 71 G-set graphs with 30 paired starts per graph, the mean terminal quality relative to frozen reference cuts is 93.877\% for repeated random rounding, 93.824\% for KMeansNM, 95.386\% for random sweeps and 95.514\% for centroid-guided sweeps. The latter exceeds random sweeps by 0.128 percentage points (paired 95\% graph-bootstrap interval: 0.084--0.176). Controlled elapsed-time comparisons support the value of structured rounding. The completed evidence concerns sequential fixed-embedding rounding; parallel and larger-network validation remain pending.
 \end{abstract}
 \noindent\textbf{Keywords:} Max-Cut; semidefinite programming; hyperplane rounding; event-driven algorithms; spherical geometry; signed graphs; parallel search.
 \input{theory}
+\input{declarations}
 \begingroup
 \small
 \setlength{\bibsep}{0pt}
-\bibliographystyle{plainnat}
+\bibliographystyle{unsrtnat}
 \bibliography{references}
 \endgroup
 \end{document}
