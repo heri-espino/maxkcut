@@ -1,3 +1,6 @@
+## Second submission-build recovery
+Run 49035440556 validated the data, produced all six vector figures and compiled the 26-page unified PDF. CAS passed the previous title failure but stopped on page 15 with pdfTeX automatic expansion of a non-scalable font, while shipping a table. Disable microtype expansion only in CAS, use scalable Latin Modern sans/mono faces, install scalable font packages explicitly, use CAS pos= float syntax in generated copies, and select unique hyperref destination names. A small CAS table preflight exercises the exact font/float combination before the full build. The prior successful unified PDF and six figures remain available in Actions artifact 16643161601. No changes to scientific contents or source numerical archives. Build verification pending.
+
 ## Submission-build recovery
 The first build 49033396097 generated four figures and compiled the 26-page unified draft, but CAS longmktitle failed at an obsolete LaTeX3 box macro. Removed longmktitle, shortened the abstract, added two data-derived figures (paired contrasts and stopping sensitivity), and stage local copies of canonical sources to avoid reading another manuscript's auxiliary files. The hosted build packages all editable inputs, highlights and a declaration checklist. Do not certify author declarations before review. No numerical rerun.
 

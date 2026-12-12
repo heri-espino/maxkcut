@@ -1,6 +1,12 @@
 \documentclass[a4paper,fleqn]{cas-sc}
 \usepackage{mathtools,amsthm}
-\usepackage{microtype,enumitem,algorithm,algpseudocode,xurl}
+% CAS uses its own font setup. Disable expansion to avoid pdfTeX bitmap-font errors.
+\usepackage[expansion=false]{microtype}
+\usepackage{enumitem,algorithm,algpseudocode,xurl}
+% Use scalable Latin Modern sans-serif and monospaced faces in CAS captions.
+\renewcommand{\sfdefault}{lmss}
+\renewcommand{\ttdefault}{lmtt}
+\hypersetup{hypertexnames=false}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[nameinlink,noabbrev,capitalise]{cleveref}
 \makeatletter

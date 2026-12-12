@@ -28,13 +28,47 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-extra texlive-science texlive-fonts-extra texlive-pictures poppler-utils
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-extra texlive-science texlive-fonts-extra texlive-pictures lmodern cm-super poppler-utils
           python -m pip install numpy==2.2.6 matplotlib==3.10.8 pymupdf
       - name: Validate archived results and regenerate manuscript figures
         run: |
           python papers/hyperplane-sweep-unified/build_six_method_figures.py
           python papers/hyperplane-sweep-unified/verify_small_exact.py
           python papers/applied-soft-computing/sync_manuscript.py
+      - name: Preflight CAS font and float compatibility
+        run: |
+          cd papers/applied-soft-computing/els-cas-templates
+          cat > smoke.tex <<'TEX'
+          \documentclass[a4paper,fleqn]{cas-sc}
+          \usepackage[expansion=false]{microtype}
+          \renewcommand{\sfdefault}{lmss}
+          \renewcommand{\ttdefault}{lmtt}
+          \hypersetup{hypertexnames=false}
+          \begin{document}
+          \shorttitle{Font preflight}
+          \shortauthors{Anonymous submission}
+          \title[mode=title]{Scalable font and float test}
+          \author{Anonymous submission}
+          \begin{abstract}
+          Test abstract for the font and table build.
+          \end{abstract}
+          \begin{keywords}
+          Max-Cut
+          \end{keywords}
+          \maketitle
+          \begin{table}[pos=htbp]
+          \centering
+          \caption{Sans-serif caption and numeric data.}
+          \begin{tabular}{lr}
+          Method & Quality\\
+          PHS-96 & 95.952\\
+          \end{tabular}
+          \end{table}
+          \clearpage
+          \end{document}
+          TEX
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error smoke.tex
+          pdffonts smoke.pdf
       - name: Compile both manuscripts
         run: |
           set -euo pipefail
@@ -59,6 +93,7 @@ jobs:
                       assert len(page.get_text().strip()) > 20, (name, page.number)
                       page.get_pixmap(matrix=fitz.Matrix(1,1)).save(out / f'page-{page.number+1:03d}.png')
                   print(name, len(doc), 'pages')
+                  assert all(page.rect.width > 0 and page.rect.height > 0 for page in doc)
                   links = [link.get('uri','') for page in doc for link in page.get_links()]
                   assert sum('Six_Method_Dashboard.pdf' in u for u in links) >= 4, (name, links)
                   assert sum('Extended_' in u for u in links) >= 2, (name, links)
