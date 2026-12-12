@@ -34,6 +34,7 @@ jobs:
         run: |
           python papers/hyperplane-sweep-unified/build_six_method_figures.py
           python papers/hyperplane-sweep-unified/verify_small_exact.py
+          python papers/applied-soft-computing/sync_manuscript.py
       - name: Compile both manuscripts
         run: |
           set -euo pipefail
@@ -58,6 +59,21 @@ jobs:
                       assert len(page.get_text().strip()) > 20, (name, page.number)
                       page.get_pixmap(matrix=fitz.Matrix(1,1)).save(out / f'page-{page.number+1:03d}.png')
                   print(name, len(doc), 'pages')
+                  links = [link.get('uri','') for page in doc for link in page.get_links()]
+                  assert sum('Six_Method_Dashboard.pdf' in u for u in links) >= 4, (name, links)
+                  assert sum('Extended_' in u for u in links) >= 2, (name, links)
+          PY
+      - name: Package editable submission source
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          root = Path('papers/applied-soft-computing/els-cas-templates')
+          with ZipFile(root/'submission-source.zip','w',ZIP_DEFLATED) as z:
+              for name in ('main.tex','main.pdf','abstract.tex','theory.tex','methods.tex','empirical.tex','small-exact.tex','references.bib','cas-sc.cls','cas-common.sty','cas-model2-names.bst','README','highlights.txt','SUBMISSION_CHECKLIST.md'):
+                  z.write(root/name,name)
+              for p in sorted((root/'figures').glob('six-*.pdf')):
+                  z.write(p,str(p.relative_to(root)))
           PY
       - uses: actions/upload-artifact@v4
         if: always()
@@ -70,13 +86,14 @@ jobs:
             papers/applied-soft-computing/els-cas-templates/main.log
             papers/hyperplane-sweep-unified/figures/six-*.pdf
             papers/hyperplane-sweep-unified/data/six-method-provenance.json
+            papers/applied-soft-computing/els-cas-templates/submission-source.zip
             rendered/
       - name: Publish verified build to manuscript branch only
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f papers/hyperplane-sweep-unified/main.pdf papers/applied-soft-computing/els-cas-templates/main.pdf papers/hyperplane-sweep-unified/figures/six-*.pdf papers/hyperplane-sweep-unified/data/six-method-provenance.json
+          git add -f papers/hyperplane-sweep-unified/main.pdf papers/applied-soft-computing/els-cas-templates/main.pdf papers/hyperplane-sweep-unified/figures/six-*.pdf papers/hyperplane-sweep-unified/data/six-method-provenance.json papers/applied-soft-computing/els-cas-templates/submission-source.zip papers/applied-soft-computing/els-cas-templates/{abstract,theory,methods,empirical,small-exact}.tex papers/applied-soft-computing/els-cas-templates/references.bib papers/applied-soft-computing/els-cas-templates/figures/six-*.pdf
           if ! git diff --cached --quiet; then
             git commit -m "papers: publish six-method figures and compiled manuscripts"
             git push origin HEAD:refs/heads/paper/applied-soft-computing-six-methods

@@ -68,7 +68,53 @@ def main():
     for path in (summary_path, SOURCE / "manifest.json", SOURCE / "comparisons/paired_comparisons.csv", SOURCE / "comparisons/patience_summary.csv"):
         hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
     (HERE / "data" / "six-method-provenance.json").write_text(json.dumps({"report_commit": "9d9caff11fd6f9ba4d542755b6c55b3e95efc69a", "input_sha256": hashes}, indent=2) + "\n")
-    print("Verified six-method coverage, terminal summaries, common starts and curve horizons; generated four vector figures.")
+    complementary_figures()
+    print("Verified six-method coverage, terminal summaries, common starts and curve horizons; generated six vector figures.")
+
+def complementary_figures():
+    """Plot published paired contrasts and stopping sensitivity without new trials."""
+    pairs = read(SOURCE / "comparisons/paired_comparisons.csv")
+    comparisons = [("random-sweep","gw"), ("centroid-sweep","random-sweep"),
+                   ("parallel-sweep32","random-sweep"), ("parallel-sweep96","random-sweep"),
+                   ("parallel-sweep96","centroid-sweep"), ("parallel-sweep96","parallel-sweep32"),
+                   ("parallel-sweep96","gw")]
+    lookup = {(row["method_a"],row["method_b"]): row for row in pairs}
+    names = dict(zip(METHODS,LABELS))
+    estimates = []
+    for a,b in comparisons:
+        row = lookup.get((a,b))
+        if row is not None:
+            val,lo,hi = [float(row[k]) for k in ("mean_difference_pp","ci_low","ci_high")]
+        else:
+            row = lookup[(b,a)]
+            val,lo,hi = [-float(row[k]) for k in ("mean_difference_pp","ci_high","ci_low")]
+        assert lo <= val <= hi
+        estimates.append((names[a]+" - "+names[b],val,lo,hi))
+    fig,ax = plt.subplots(figsize=(6.4,3.4),layout="constrained")
+    y = np.arange(len(estimates))
+    vals = np.array([e[1] for e in estimates])
+    ax.errorbar(vals,y,xerr=[vals-np.array([e[2] for e in estimates]),np.array([e[3] for e in estimates])-vals],
+                fmt="o",color="#285b80",capsize=3)
+    ax.axvline(0,color="0.4",lw=.8)
+    ax.set(yticks=y,yticklabels=[e[0] for e in estimates],xlabel="Paired mean difference (percentage points)")
+    ax.invert_yaxis()
+    fig.savefig(HERE/"figures/six-paired-contrasts.pdf")
+    plt.close(fig)
+    rows = read(SOURCE/"comparisons/patience_summary.csv")
+    fig,axes = plt.subplots(1,2,figsize=(6.4,3.5),layout="constrained")
+    for j,m in enumerate(METHODS):
+        g=sorted((r for r in rows if r["method"]==m),key=lambda r:int(r["patience"]))
+        assert len(g)==9 and int(g[-1]["patience"])==300
+        x=np.array([int(r["patience"]) for r in g])
+        q=np.array([float(r["mean_quality"]) for r in g])
+        t=np.array([float(r["mean_seconds"]) for r in g])
+        axes[0].plot(x,q,marker=".",ms=3,ls=STYLES[j],color=COLORS[j],label=LABELS[j])
+        axes[1].plot(t,q,marker=".",ms=3,ls=STYLES[j],color=COLORS[j])
+    axes[0].set(xscale="log",xlabel="Patience (attempts or batches)",ylabel="Mean reference quality (%)")
+    axes[1].set(xscale="log",xlabel="Mean elapsed search time (s)",ylabel="Mean reference quality (%)")
+    axes[0].legend(fontsize=7,ncol=2,loc="lower right")
+    fig.savefig(HERE/"figures/six-stopping-sensitivity.pdf")
+    plt.close(fig)
 
 if __name__ == "__main__":
     main()

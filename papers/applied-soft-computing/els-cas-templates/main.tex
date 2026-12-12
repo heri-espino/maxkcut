@@ -1,14 +1,12 @@
-\documentclass[a4paper,fleqn,longmktitle]{cas-sc}
+\documentclass[a4paper,fleqn]{cas-sc}
 \usepackage{mathtools,amsthm}
 \usepackage{microtype,enumitem,algorithm,algpseudocode,xurl}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[nameinlink,noabbrev,capitalise]{cleveref}
 \makeatletter
-\def\input@path{{../../hyperplane-sweep-unified/}}
 \providecommand*{\theHALG@line}{}
 \renewcommand*{\theHALG@line}{\thealgorithm.\arabic{ALG@line}}
 \makeatother
-\graphicspath{{../../hyperplane-sweep-unified/}}
 \setlength{\emergencystretch}{2em}
 \allowdisplaybreaks
 \newtheorem{theorem}{Theorem}[section]
@@ -44,12 +42,15 @@
 \input{abstract}
 \end{abstract}
 \begin{keywords}
-Max-Cut \sep semidefinite programming \sep hyperplane rounding \sep event-driven algorithms \sep spherical geometry \sep signed graphs \sep parallel search
+Max-Cut \sep semidefinite programming \sep hyperplane rounding \sep event-driven algorithms \sep signed graphs \sep parallel search
 \end{keywords}
 \maketitle
 \input{theory}
 \section*{Data and code availability}
 The supplementary numerical reports and repository snapshots cited in the text contain the benchmark summaries and source provenance.
+% Authors must confirm declarations in SUBMISSION_CHECKLIST.md before submitting.
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+ChatGPT was used to assist with manuscript editing, organization and reproducible figure-generation code. The final author review and responsibility statement must be confirmed by the authors before submission.
 \bibliographystyle{cas-model2-names}
-\bibliography{../../hyperplane-sweep-unified/references}
+\bibliography{references}
 \end{document}
