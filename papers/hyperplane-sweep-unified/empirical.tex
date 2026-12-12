@@ -1,4 +1,5 @@
 \section{Computational results}
+\input{small-exact}
 \subsection{G-set benchmark results}
 The completed study includes 71 graphs with 30 paired starts, or 2,130 trajectories per method (8,520 total). The common initial mean reference quality is 91.361\%. Table~\ref{tab:terminal} summarizes the terminal results. CHS achieves the largest graph-equal mean, median and best-of-30 quality. HS exceeds repeated GW in mean quality by 1.509 percentage points. CHS exceeds GW by 1.637 points (paired 95\% graph-bootstrap interval 1.397--1.894) and HS by 0.128 points (0.084--0.176); CHS beats HS on 61 graphwise means, ties on three, and loses on seven. Relative to both GW and KMeansNM, CHS wins on 69 graphs and ties on two. These are differences in reference-normalized quality, not relative improvements in raw cut weight.
 
@@ -86,5 +87,5 @@ In the spirit of \citet{rodriguez2020}, a certified upper bound \(U\ge\OPT(G)\) 
 \]
 The numerical EVA primal objective is not automatically a certified upper bound. A feasible best-known cut is instead a lower bound on the optimum. Consequently, the reference percentages in our tables are descriptive quality scores, not guaranteed approximation ratios.
 
-\subsection{SNAP/DIMACS10 and parallel sweep results (pending)}
-Final large-graph and PHS results are pending. No numerical superiority is claimed for PHS, which was not an arm of the completed G-set comparison. The final large-graph report will include factor diagnostics and construction time, verified reference quality, mean and confidence intervals, median and IQR, elapsed and CPU time, completed rounds, proposals, intervals, stopping reasons and coverage.
+\subsection{SNAP/DIMACS10 and large-graph parallel sweep results (pending)}
+Final large-graph and large-graph PHS results are pending. The small-instance PHS results in Section~\ref{sec:small-exact} do not establish large-graph superiority; PHS was not an arm of the completed G-set comparison. The final large-graph report will include factor diagnostics and construction time, verified reference quality, mean and confidence intervals, median and IQR, elapsed and CPU time, completed rounds, proposals, intervals, stopping reasons and coverage.

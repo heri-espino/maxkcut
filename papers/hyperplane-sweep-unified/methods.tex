@@ -14,6 +14,25 @@ Let \(A_\pm=\{i:x_i(r)=\pm1\}\), and set
 \]
 The difference of the centroids defines their assignment hyperplane, since \(y_i^\top c_+>y_i^\top c_-\) precisely when \(y_i^\top(c_+-c_-)>0\). Following a successful attempt, CHS uses \(u=P_rq/\norm{P_rq}\), \(P_r=I_d-rr^\top\). The first attempt and attempts following rejection use a random tangent. Undefined centroids or degenerate tangents trigger the random fallback, with an orthogonal basis direction as the final safeguard. Clustering determines the search plane, not the accepted angle: the sweep maximizes the original weighted cut instead of the clustering distortion.
 
+\paragraph{Small-instance validation.}
+A separate pilot uses the signed ten-vertex Petersen graph and 12
+connected unweighted Erd\H{o}s--R\'enyi instances: two fixed-seed
+replicates for each combination of \(n\in\{10,15,20\}\) and edge
+probability \(0.3\) or \(0.7\), conditioned on connectivity by rejection.
+EVA--Numba uses seed 2026, angular tolerance \(10^{-3}\), a 10,000-sweep
+cap, and prescribed width \(d=\lceil\sqrt{2(n+1)}\rceil\); the full factors
+are retained without rank truncation. The six arms are GW, KMeansNM,
+HS, CHS, and synchronous PHS with 32 or 96 independent tangent proposals
+per batch (PHS-32 and PHS-96). All use 30 paired starts per graph,
+a 5,000-attempt cap and patience 300; for this pilot a complete PHS
+batch counts as one attempt, not 32 or 96 patience units. KMeansNM may
+also stop at stable assignments. No discrete post-refinement is used.
+Trajectories run serially on PCAG103A-13 with up to 16 Numba threads
+and one BLAS thread. The subsequent exhaustive LP validation reuses
+the exact stored factors and integer scores; it performs no new EVA
+solves or heuristic trajectories. This protocol is distinct from the
+G-set replay and planned large-network study.
+
 \paragraph{SNAP and DIMACS10 (ongoing).}
 A larger benchmark is being prepared from SNAP \citep{snap2014} and DIMACS10 via SuiteSparse \citep{suitesparse}. The planned 15 instances include social networks com-Amazon, com-DBLP, com-Youtube and com-LiveJournal, random geometric and Delaunay graphs, and large mesh and trace instances. Twelve factors have been designated for initial evaluation; three further factors remain pending in the study plan. The intended five-arm comparison uses 48 paired starts and PHS with 32 proposals per batch in addition to the four preceding methods. Factors use the prescribed width; memory-intensive factors may use row-scaled int16 storage instead of float64. Computation uses float64; positive row scales cancel in signs and event ratios but are restored in centroid computations. Quantization changes the decoded embedding and is not a claim of equivalence to the unquantized factor.
 

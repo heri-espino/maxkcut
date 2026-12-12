@@ -2,7 +2,7 @@ name: Compile unified hyperplane-sweep manuscript
 
 on:
   push:
-    branches: ["paper/hyperplane-sweep-unified"]
+    branches: ["paper/hyperplane-sweep-unified", "main"]
     paths:
       - "papers/hyperplane-sweep-unified/**"
       - ".github/workflows/hyperplane-sweep-unified.yml"
@@ -57,6 +57,12 @@ jobs:
           MKL_NUM_THREADS: "2"
         run: python papers/hyperplane-sweep-unified/build_figures.py
 
+      - name: Verify archived small-instance tables
+        run: |
+          if [ -f papers/hyperplane-sweep-unified/verify_small_exact.py ]; then
+            python papers/hyperplane-sweep-unified/verify_small_exact.py
+          fi
+
       - name: Compile manuscript
         working-directory: papers/hyperplane-sweep-unified
         shell: bash
@@ -76,7 +82,7 @@ jobs:
           pdftoppm -r 90 -png main.pdf rendered/page
 
       - name: Commit compiled PDF to manuscript branch
-        if: github.event_name == 'push' && github.ref == 'refs/heads/paper/hyperplane-sweep-unified'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/paper/hyperplane-sweep-unified' || github.ref == 'refs/heads/main')
         shell: bash
         run: |
           git config user.name 'github-actions[bot]'

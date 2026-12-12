@@ -11,3 +11,5 @@ cd papers/hyperplane-sweep-unified
 latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
 ```
 The figure script reads existing archived NPZ/CSV data and verifies the original bootstrap confidence indices, terminal and initial aggregate quality, and common reporting horizons. It does not run EVA or rounding. Four vector PDFs, numerical CSV data, source hashes and software versions are generated. PNG previews and rendered pages are CI artifacts. Source dashboards are cited in the manuscript. See HANDOFF.md for provenance and limitations.
+
+The small-instance tables in `small-exact.tex` use frozen E054/E055 data under `data/small-exact/`; run `python papers/hyperplane-sweep-unified/verify_small_exact.py` from the repository root. See HANDOFF.md for pinned source paths and interpretation.

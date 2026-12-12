@@ -12,3 +12,5 @@
 10. Do not run numerical optimization as part of manuscript preparation.
 
 11. Reproduce figures only from the frozen archives via build_figures.py. Keep all source data and the two original drafts unchanged. Full horizon is the maximum observed attempt/time, not the nominal cap. Preserve graph-level paired bootstrap, IQR semantics, and carry-forward conventions.
+
+12. Small-instance E054/E055 validation is completed and separate from the pending large-graph parallel study. Preserve the verified-optimum versus numerical classification distinction, conditional post-initial discovery times and different timing scopes. Run verify_small_exact.py before compiling. Do not rerun experiments.

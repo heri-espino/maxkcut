@@ -1,0 +1,109 @@
+\subsection{Small-instance validation against exact optima}
+\label{sec:small-exact}
+The three optimization domains can be compared directly on small instances.
+For a fixed factor \(Y\), let
+\[
+ H^\star(Y)=\max_{\substack{r\in\SSph^{d-1}\\
+             y_i^\top r\ne0\ \forall i}}\cut(x(r)).
+\]
+For an incumbent \(x_M\) induced by a strict separator, the error decomposes as
+\[
+ \OPT(G)-\cut(x_M)=
+ \underbrace{\OPT(G)-H^\star(Y)}_{\text{representation gap}}
+ +\underbrace{H^\star(Y)-\cut(x_M)}_{\text{search gap}}.
+\]
+This identity is not an assertion about boundary-only partitions, nor does
+it require SDP optimality of the factor.
+
+We enumerate all \(2^{n-1}\) binary assignments modulo complementation,
+including the trivial partition, fixing \(x_1=-1\). Integer cut weights
+give the exact unrestricted optimum. To test strict hyperplane
+realizability, we solve, for each assignment \(x\), the linear program
+\[
+ \max_{r,t}\{t:\ x_i y_i^\top r\ge t\ (1\le i\le n),\
+                  -1\le r_j\le 1\ (1\le j\le d),\ t\ge0\}.
+\]
+A strictly positive feasible margin yields a homogeneous separator;
+conversely, a strict separator can be scaled to fit the box with positive
+margin. In the implementation, the LP normal is normalized and its
+signs, minimum absolute projection (greater than \(10^{-10}\)), and
+integer cut weight are independently checked. Every candidate is tested,
+even after an optimal cut is found.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Small-instance exhaustive comparisons by graph size. The range
+counts verified strict partitions per graph, modulo complementation.
+Times are means of complete searches per graph, in seconds.}
+\label{tab:small-enumeration}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{rrrrrrr}
+\toprule
+\(n\)&\(d\)&Graphs&Patterns/graph&Verified range&Binary (s)&LP (s)\\
+\midrule
+10&5&5&512&10--256&0.000147&0.964\\
+15&6&4&16,384&104--3,472&0.002017&2.385\\
+20&7&4&524,288&755--16,491&0.466143&48.711\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Across the 13 graphs, both enumerations examine 2,165,248 assignments.
+The LP scan produces 37,355 verified strict partitions in total.
+There are 16,595 explicitly unresolved LP classifications; numerical
+zero or small margins are not rigorous infeasibility certificates either.
+The verified counts are therefore lower bounds on the number of strict
+partitions, not exact arrangement counts. For every graph, however,
+a verified strict witness attains its integer exhaustive optimum.
+This establishes \(H^\star(Y)=\OPT(G)\) on all 13 instances,
+independently of the unresolved classifications. The complete binary
+and LP scans take 1.873 and 209.199 seconds, respectively, in aggregate
+over the graphs. The latter cost is specific to testing every binary
+pattern via LP, not a lower bound on arrangement-enumeration algorithms.
+The binary scan uses vectorized integer scoring; the LP scan uses up to
+16 processes, each with one solver thread, and includes worker startup,
+witness auditing and chunk storage.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Six rounding policies on the 13 small graphs. Success means
+attaining the exact unrestricted optimum. Post-initial success excludes
+the 179 common starts that already attain it. The median discovery time
+is conditional on success from a suboptimal initial cut; mean search time
+includes the complete stopping policy for all 390 trajectories.}
+\label{tab:small-rounding}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lrrrr}
+\toprule
+Method&Success&Post-initial&Median (\(\mu\)s)&Mean (ms)\\
+\midrule
+GW&390/390&211/211&43.2&2.901\\
+KMeansNM&309/390&130/211&52.0&0.073\\
+HS&390/390&211/211&96.3&24.073\\
+CHS&390/390&211/211&95.1&23.120\\
+PHS-32&390/390&211/211&354.2&117.053\\
+PHS-96&390/390&211/211&939.3&311.851\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:small-rounding} reports 390 trajectories per method.
+All methods attain the unrestricted optimum in at least one start
+on each graph. Repeated GW and all sweep variants attain it in every
+start; KMeansNM succeeds in 309 of 390 (79.23\%). The common
+initial cut is already optimal in 179 of 390 starts (45.90\%).
+Among the remaining 211 starts, repeated GW and the sweep variants
+all succeed, and GW has the shortest observed median discovery time.
+KMeansNM has a much shorter mean complete search but does not always
+reach the optimum. Batched proposals are more expensive at these sizes.
+These microsecond-scale timings exclude factor construction, the common
+initial cut, kernel warm-up and external audits; the exhaustive timings
+have different measurement scopes. In particular, the table does not
+establish a speedup under equal computational budgets. The pilot is a
+check of the search-space distinction and attainable optimum, not
+evidence of superiority of HS or PHS on small graphs or of a general
+absence of representation gaps. Larger-instance results below provide
+the more discriminating comparison of solution quality.
+
