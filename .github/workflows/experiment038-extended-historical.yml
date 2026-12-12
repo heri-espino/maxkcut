@@ -47,6 +47,7 @@ jobs:
       - name: Validate source archives and create extended convergence PDFs
         run: |
           test "$(git -C fresh-source rev-parse HEAD)" = 082aa6f7c0db6e09329ff7c4197918b9d9532ef3
+          git fetch --depth=1 origin 12b80497bcfd3e2dbca482b746c610df5e45146b
           git diff --exit-code 12b80497bcfd3e2dbca482b746c610df5e45146b -- results/gset/experiment038-patience300/full/data
           python -u scripts/experiment038_extended_historical.py --old results/gset/experiment038-patience300/full/data --fresh fresh-source/results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1 --output results/gset/experiment038-patience300/full/extended
       - uses: actions/upload-artifact@v4
