@@ -1,0 +1,160 @@
+name: Experiment056 - ten million directions (CPU and optional GPU)
+on:
+  push:
+    branches: [experiment056-extreme-budget]
+    paths: ['.github/workflows/experiment056-ten-million.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment056-ten-million
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - id: plan
+        run: |
+          python - <<'PY'
+          import json,os
+          subset=["G1","G11","G22","G32","G43","G48","G55","G60","G67","G81"]
+          graphs=[f"G{i}" for i in [*range(1,68),70,72,77,81]]
+          a=[dict(graph=g,method=m) for g in subset for m in ("gw","parallel-sweep32","parallel-sweep96")]
+          a += [dict(graph=g,method="gw") for g in graphs if g not in subset]
+          assert len(a)==91
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:f.write("matrix="+json.dumps(a)+"\n")
+          PY
+  validate:
+    runs-on: ubuntu-latest
+    env:
+      PYTHONPATH: src:scripts
+      NUMBA_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' cvxpy threadpoolctl
+      - run: python -m py_compile scripts/experiment056*.py && python -u scripts/experiment056_ten_million.py --test
+  compute:
+    needs: [plan, validate]
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 720
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - name: Guard physical runner and isolate workspace
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_NAME -ine 'action-runner-maxkut' -or $env:COMPUTERNAME -ine 'PCAG103A-15') { throw 'Wrong runner' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345]' }
+          if ($active) { throw 'Other research process active' }
+          $out=Join-Path $env:RUNNER_TEMP "e056-10m-out-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}-${{ matrix.method }}"
+          $src="e056-10m-src-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}-${{ matrix.method }}"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E056_OUT=$out"
+          Add-Content $env:GITHUB_ENV "E056_SRC=$src"
+      - uses: actions/checkout@v4
+        with:
+          path: ${{ env.E056_SRC }}
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /data/${{ matrix.graph }}.txt
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/graphs/${{ matrix.graph }}/manifest.json
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/graphs/${{ matrix.graph }}/eva.npz
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/graphs/${{ matrix.graph }}/per_start_policy.csv
+          sparse-checkout-cone-mode: false
+      - name: Run budgeted search on pinned factor
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference='Stop'
+          Set-Location (Join-Path $env:GITHUB_WORKSPACE $env:E056_SRC)
+          $prefix=$null
+          foreach ($root in @("$env:LOCALAPPDATA\miniconda3","$env:USERPROFILE\miniconda3",'C:\ProgramData\miniconda3','C:\Miniconda3',"$env:USERPROFILE\miniforge3")) {
+            foreach ($name in @('maxkcut-eva047','maxkcut')) {
+              $candidate=Join-Path $root "envs\$name"
+              if (Test-Path (Join-Path $candidate 'python.exe')) { $prefix=$candidate; break }
+            }
+            if ($prefix) { break }
+          }
+          if (-not $prefix) { throw 'Existing research environment not found' }
+          $python=Join-Path $prefix 'python.exe';$env:CONDA_PREFIX=$prefix
+          foreach ($part in @('Library\mingw-w64\bin','Library\usr\bin','Library\bin','Scripts','')) {
+            $p=Join-Path $prefix $part
+            if (Test-Path $p) { $env:PATH="$p;$env:PATH" }
+          }
+          $env:PYTHONPATH="$PWD\src;$PWD\scripts"
+          $env:NUMBA_NUM_THREADS=[string][Math]::Min(32,[Environment]::ProcessorCount)
+          $env:OPENBLAS_NUM_THREADS='1';$env:MKL_NUM_THREADS='1';$env:OMP_NUM_THREADS='1'
+          $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment056\ten-million-v1'
+          if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) { & nvidia-smi }
+          & $python -u scripts/experiment056_ten_million.py --test
+          if ($LASTEXITCODE -ne 0) { throw 'Preflight failed' }
+          & $python -u scripts/experiment056_ten_million.py --graph '${{ matrix.graph }}' --method '${{ matrix.method }}' --out $env:E056_OUT --archive $archive
+          if ($LASTEXITCODE -ne 0) { throw 'Numerical run interrupted; checkpoints retained' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E056_OUT != '' }}
+        with:
+          name: e056-10m-${{ matrix.graph }}-${{ matrix.method }}
+          path: ${{ env.E056_OUT }}/
+          if-no-files-found: warn
+          retention-days: 90
+  report:
+    needs: [plan,compute]
+    if: ${{ always() && !cancelled() && needs.plan.result == 'success' && (needs.compute.result == 'success' || needs.compute.result == 'failure') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment056-extreme-budget
+          lfs: false
+          sparse-checkout: |
+            /scripts/experiment056_report.py
+            /scripts/experiment056_ten_million_report.py
+            /results/gset/experiment056-extreme-budget/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy matplotlib pypdf
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e056-10m-*
+          path: ${{ runner.temp }}/e056
+      - name: Build extended dashboard and publish audited paths
+        run: |
+          set -euo pipefail
+          target="results/gset/experiment056-extreme-budget/ten-million/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          python scripts/experiment056_ten_million_report.py --artifacts "$RUNNER_TEMP/e056" --output "$target"
+          mkdir -p "$target/graphs"
+          for d in "$RUNNER_TEMP"/e056/e056-10m-*; do
+            cp -a "$d" "$target/graphs/$(basename "$d" | sed 's/^e056-10m-//')"
+          done
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive Experiment056 ten-million paths and dashboards"
+          git push origin HEAD:experiment056-extreme-budget
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e056-10m-report
+          path: results/gset/experiment056-extreme-budget/ten-million/run-${{ github.run_id }}-${{ github.run_attempt }}/

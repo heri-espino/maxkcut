@@ -1,3 +1,5 @@
+**Experiment056 — 10M continuation:** [protocol](notes/experiments/experiment056-extreme-budget.md#ten-million-continuation--2026-12-12). Full GW 71x30; matched PHS32/PHS96 10x3 each; no elapsed cap; 32 CPU threads, optional validated GPU projection; durable checkpoints, no merge. Execution pending.
+
 **Experiment056 — extreme-budget GW-equivalent search:** [protocol](notes/experiments/experiment056-extreme-budget.md). Reuse pinned fresh E038 factors; launch 3-graph x 3-start calibration only, six methods, 100k direction/30s cap, batched GW correctness and throughput, independent proposal stream, durable checkpoints, right-censored targets and extended dashboards. PCAG103A-15 only; other workflows unchanged. Full stages selectable after calibration; no merge. Execution pending.
 
 **Experiment038 — full G-set Parallel HS96 continuation:** remaining 61 graphs, exclusive PCAG103A-15, same fresh-EVA six-method protocol, 30 paired starts. Preserve G1–G10 and generate consolidated 71-graph coverage report. [Protocol](notes/experiments/experiment038-parallel-hs96-full.md). No merge; execution pending.
