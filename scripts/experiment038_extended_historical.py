@@ -8,6 +8,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
+from matplotlib.transforms import Bbox
 from experiment037_report import style,save,verify_page,labels,reference
 
 LEGACY="12b80497bcfd3e2dbca482b746c610df5e45146b"
@@ -130,7 +131,7 @@ def legend(fig):
 def emit(fig,path):
     # Match the old 7 x 9.1 inch page, reserving room for the shared legend.
     fig.tight_layout(pad=1.15,rect=(.03,.13,.98,.92))
-    fig.savefig(path,bbox_inches=None)
+    fig.savefig(path,bbox_inches=Bbox.from_bounds(0,0,*fig.get_size_inches()))
     plt.close(fig)
     with fitz.open(path) as doc:
         assert len(doc)==1;verify_page(doc[0],path.name)
