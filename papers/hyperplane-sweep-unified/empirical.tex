@@ -1,82 +1,87 @@
 \section{Computational results}
 \input{small-exact}
 \subsection{G-set benchmark results}
-The completed study includes 71 graphs with 30 paired starts, or 2,130 trajectories per method (8,520 total). The common initial mean reference quality is 91.361\%. Table~\ref{tab:terminal} summarizes the terminal results. CHS achieves the largest graph-equal mean, median and best-of-30 quality. HS exceeds repeated GW in mean quality by 1.509 percentage points. CHS exceeds GW by 1.637 points (paired 95\% graph-bootstrap interval 1.397--1.894) and HS by 0.128 points (0.084--0.176); CHS beats HS on 61 graphwise means, ties on three, and loses on seven. Relative to both GW and KMeansNM, CHS wins on 69 graphs and ties on two. These are differences in reference-normalized quality, not relative improvements in raw cut weight.
+The controlled comparison comprises all 71 graphs, 30 paired starts per graph and six rounding policies (2,130 trajectories per method; 12,780 in total). The common initial graph-equal mean reference quality is 91.361\%. Table~\ref{tab:terminal} reports terminal quality and search effort. The two batched methods improve upon both serial sweeps in the graph-equal mean, median and best-of-30 summaries, with PHS-96 attaining the largest values in all three summaries. These are reference-normalized quality scores, not certified approximation ratios.
 
 \begin{table}[htbp]
 \centering
 \small
-\caption{Terminal G-set quality (\% of reference), mean elapsed search seconds and mean attempts. The interval is a 95\% graph-bootstrap confidence interval for the mean; Best denotes the graph-equal mean of the best of 30 starts.}
+\caption{Terminal G-set reference quality (\%), mean elapsed search seconds and mean completed attempts. The interval is a pointwise 95\% graph-bootstrap interval for the mean. Best denotes the graph-equal mean of the best of 30 starts; a PHS attempt is a complete batch.}
 \label{tab:terminal}
 \setlength{\tabcolsep}{3pt}
 \begin{tabular}{lrrrrrr}
 \toprule
 Method & Mean & 95\% CI & Median & Best & Seconds & Attempts\\
 \midrule
-GW & 93.877 & [92.99, 94.74] & 95.189 & 94.531 & 0.1592 & 505.10 \\
-HS & 95.386 & [94.69, 96.07] & 96.681 & 96.235 & 1.2525 & 586.64 \\
-KMeansNM & 93.824 & [92.93, 94.70] & 94.065 & 94.609 & 0.0536 & 23.45 \\
-CHS & 95.514 & [94.84, 96.18] & 96.763 & 96.320 & 1.3157 & 587.05 \\
+GW & 93.877 & [92.99, 94.74] & 95.189 & 94.531 & 0.0737 & 505.10 \\
+KMeansNM & 93.824 & [92.93, 94.70] & 94.065 & 94.609 & 0.0199 & 23.45 \\
+HS & 95.386 & [94.69, 96.07] & 96.681 & 96.235 & 0.5928 & 586.64 \\
+CHS & 95.514 & [94.84, 96.18] & 96.763 & 96.320 & 0.6237 & 587.05 \\
+PHS-32 & 95.825 & [95.17, 96.46] & 97.031 & 96.564 & 1.2842 & 457.28 \\
+PHS-96 & 95.952 & [95.31, 96.58] & 97.062 & 96.648 & 3.4462 & 445.29 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Comparison at common elapsed times}
-One sweep explores up to \(n+1\) intervals, whereas a random GW proposal or a Lloyd assignment scores one new cut. Thus equal iteration counts do not correspond to equal work. Terminal stopping policies also differ in time consumed. Figures~\ref{fig:seconds-mean} and \ref{fig:seconds-median} and Table~\ref{tab:elapsed} show incumbent quality at common observed time points. At approximately 1 ms, KMeansNM leads; by approximately 10 ms, HS and CHS lead. At approximately 1 s, CHS reaches 95.467\% versus 93.876\% for repeated GW. This is a platform- and protocol-conditional comparison, not a universal speedup claim.
+Table~\ref{tab:paired-six} reports selected paired contrasts. PHS-96 improves upon repeated GW by 2.075 percentage points and upon serial HS by 0.566 points. Increasing the batch size from 32 to 96 yields a smaller additional gain of 0.127 points, with 66 graphwise wins, three ties and two losses. CHS improves upon HS by 0.128 points. Although the graphwise mean advantages of PHS-96 over HS and CHS are positive on 68 graphs with three ties, individual starts can favor the serial method. Thus aggregate superiority does not imply pathwise dominance. All intervals are descriptive paired graph-bootstrap intervals; no adjustment for simultaneous inference is made.
 
 \begin{table}[htbp]
 \centering
-\caption{Mean reference-normalized quality (\%) at selected common elapsed-time grid points.}
-\label{tab:elapsed}
 \small
-\begin{tabular}{rrrrr}
+\caption{Selected paired contrasts of terminal reference quality in percentage points. Wins, ties and losses compare graphwise means, not individual starts.}
+\label{tab:paired-six}
+\begin{tabular}{lrrr}
 \toprule
-Seconds & GW & HS & KMeansNM & CHS\\
+Contrast & Difference & 95\% CI & W/T/L\\
 \midrule
-0.0009701 & 92.444 & 91.910 & 92.671 & 91.949 \\
-0.009968 & 93.332 & 93.960 & 93.595 & 94.114 \\
-0.09865 & 93.820 & 94.953 & 93.803 & 95.047 \\
-0.9763 & 93.876 & 95.351 & 93.823 & 95.467 \\
-9.841 & 93.877 & 95.386 & 93.824 & 95.514 \\
+HS--GW & 1.509 & [1.283, 1.749] & 69/2/0\\
+CHS--HS & 0.128 & [0.084, 0.176] & 61/3/7\\
+PHS-32--HS & 0.439 & [0.373, 0.509] & 68/3/0\\
+PHS-96--HS & 0.566 & [0.485, 0.651] & 68/3/0\\
+PHS-96--CHS & 0.438 & [0.362, 0.518] & 68/3/0\\
+PHS-96--PHS-32 & 0.127 & [0.101, 0.155] & 66/3/2\\
+PHS-96--GW & 2.075 & [1.775, 2.390] & 69/2/0\\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Convergence profiles}
-The four profiles in Figures~\ref{fig:attempt-mean}--\ref{fig:seconds-median} cover the entire archived observation horizon: 1,850 post-initial attempts and 23.8098791 seconds. In the iteration analysis, we recover the full integer grid and the graphwise mean and median arrays from the four-method archive. The mean band is recomputed at every integer attempt using the original common 10,000 graph-bootstrap draws (seed 3801) and checked at the originally published confidence-grid indices. The median band is the IQR across the 71 graphwise medians. In the elapsed-time analysis, the archived controlled replay provides 500 common reporting points including zero and the latest completed attempt. The elapsed axis is symmetric logarithmic with a linear region near zero; no time is discarded. The profiles retain the colors of the original dashboards. No new optimization or interpolation of unobserved candidate cuts is performed.
+\subsection{Search effort and stopping sensitivity}
+An HS attempt explores up to \(n+1\) intervals, whereas a random GW proposal or a Lloyd assignment scores one new cut. A PHS attempt explores 32 or 96 directions before the incumbent is updated. Therefore neither an equal number of attempts nor an equal patience threshold implies an equal computational budget. Although PHS-96 uses fewer completed attempts on average than HS, it has a mean elapsed search duration of 3.4462 seconds versus 0.5928 seconds for HS and 1.2842 seconds for PHS-32. The additional terminal quality of PHS-96 relative to PHS-32 is obtained at approximately 2.68 times the mean elapsed search duration, not as a measured parallel speedup.
 
-The initial cut is common to all methods, so the curves coincide at zero within each statistic. The median and mean are different functionals of graphwise quality, and the median IQR reflects the heterogeneity of graph difficulty rather than uncertainty in the estimated median. Repeated GW and KMeansNM stabilize at lower aggregate quality than the sweep methods. At attempt 99, the graph-equal mean reference qualities are 93.488, 95.048, 93.823 and 95.189\% for GW, HS, KMeansNM and CHS, respectively. At attempt 999, the corresponding means are 93.877, 95.385, 93.824 and 95.513\%. Thus, to three decimal places, each method is within 0.001 percentage points of its terminal mean by that reporting point, even though some individual trajectories continue for substantially longer. The flat portions of the curves reflect both stagnation and carry-forward of stopped trajectories; they do not establish mathematical convergence. The horizontal iteration axis counts completed algorithm-specific attempts, not equal amounts of computational work. Consequently, the elapsed-time analysis is necessary alongside the iteration analysis.
+The archived stopping-sensitivity analysis evaluates nine patience thresholds from 5 to 300 on the retained trajectories. At patience 5, PHS-96 already achieves a graph-equal mean quality of 95.638\%, compared with 95.386\% for serial HS at patience 300. The corresponding mean elapsed durations are 0.1230 and 0.5928 seconds, respectively. This contrast illustrates the potential benefit of earlier stopping with a larger batch, but compares different stopping policies rather than equal-budget executions. At patience 100 the PHS-96 mean reaches 95.870\%; the additional gain to patience 300 is only 0.082 percentage points, while mean elapsed duration rises from 1.229 to 3.446 seconds. These observations motivate treating batch size and stopping patience as coupled algorithmic parameters rather than increasing either unconditionally. Full stopping-sensitivity and pairwise comparisons are provided in the supplementary report \citep{dashcomparisons}.
+
+\subsection{Convergence profiles}
+Figures~\ref{fig:attempt-mean}--\ref{fig:seconds-median} summarize the complete controlled six-method archive over 1,850 post-initial attempts and 51.7643235 elapsed search seconds. The attempt axis includes all integer points; the elapsed-time axis uses 500 shared reporting points, including zero and the latest recorded completion. Each curve records the retained incumbent and remains constant after termination. The mean bands are pointwise 95\% paired graph-bootstrap intervals using 10,000 common resamples; the median bands are interquartile ranges across the 71 graphwise medians. These bands have different statistical meanings. All curves share the same initial cut within each start. Flat sections may reflect stagnation or retention after stopping, not a certificate of convergence. The elapsed-time profiles account for the greater cost of batched attempts and are conditional on the observed implementation and execution environment.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\linewidth]{figures/attempt-mean.pdf}
-\caption{Graph-equal mean best-so-far reference quality versus post-initial attempts. Shading: pointwise 95\% graph-bootstrap confidence intervals, 10,000 paired resamples. Full observed horizon, 0--1,850 attempts.}
+\includegraphics[width=\linewidth]{figures/six-attempt-mean.pdf}
+\caption{Graph-equal mean incumbent reference quality versus completed attempts (batches for PHS). Shading: pointwise 95\% paired graph-bootstrap intervals.}
 \label{fig:attempt-mean}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\linewidth]{figures/attempt-median.pdf}
-\caption{Median of the 71 graphwise medians versus post-initial attempts. Shading: interquartile ranges across graphwise medians. Full observed horizon, 0--1,850 attempts.}
+\includegraphics[width=\linewidth]{figures/six-attempt-median.pdf}
+\caption{Median of graphwise medians versus completed attempts. Shading: interquartile range across graphwise medians.}
 \label{fig:attempt-median}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\linewidth]{figures/seconds-mean.pdf}
-\caption{Graph-equal mean best-so-far reference quality versus controlled elapsed search seconds. Shading: pointwise 95\% graph-bootstrap confidence intervals. Symmetric logarithmic time axis includes zero and extends to the longest recorded trajectory.}
+\includegraphics[width=\linewidth]{figures/six-seconds-mean.pdf}
+\caption{Graph-equal mean incumbent reference quality versus elapsed search time. Shading: pointwise 95\% paired graph-bootstrap intervals. Symmetric logarithmic axis includes zero.}
 \label{fig:seconds-mean}
 \end{figure}
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=\linewidth]{figures/seconds-median.pdf}
-\caption{Median of graphwise medians versus controlled elapsed search seconds. Shading: interquartile ranges across graphwise medians. The time grid and measurement scope are identical to Figure~\ref{fig:seconds-mean}.}
+\includegraphics[width=\linewidth]{figures/six-seconds-median.pdf}
+\caption{Median of graphwise medians versus elapsed search time. Shading: interquartile range across graphwise medians.}
 \label{fig:seconds-median}
 \end{figure}
 
-The original iteration-mean and four-method median dashboards are available in \citep{dashitermean,dashitermedian}. The original runtime dashboard \citep{dashruntimeold} documents the historical elapsed-time comparison; the controlled timing profiles in this paper use the later elapsed-mean and elapsed-median dashboards \citep{dashsecondsmean,dashsecondsmedian}, rather than mixing the historical and controlled clocks. The complete reports include graph-specific diagnostics and individual benchmark comparisons. Their repository snapshot is fixed for reproducibility.
-
+The supplementary convergence reports provide the benchmark aggregates and all 71 graph-specific panels for attempt-indexed means and medians \citep{dashitermean,dashitermedian} and elapsed-time means and medians \citep{dashsecondsmean,dashsecondsmedian}. Additional graphwise comparisons, empirical distributions, paired contrasts and stopping sensitivity are available in \citep{dashcomparisons}. For historical continuity, separate descriptive overlays retain the original GW, HS and KMeansNM trajectories and append CHS, PHS-32 and PHS-96 \citep{dashhistoricalmean,dashhistoricalmedian}. These overlays mix historical and newly computed factors and potentially different starts; they are not used for the paired contrasts or the controlled timing conclusions in this paper. Their dotted continuations represent retained terminal incumbents, and the stopping markers distinguish the median and last observed stopping attempts. All supplementary links point to fixed repository snapshots.
 
 \subsection{Instance-specific quality bounds}
 In the spirit of \citet{rodriguez2020}, a certified upper bound \(U\ge\OPT(G)\) gives a lower bound on the shifted approximation ratio:
@@ -87,5 +92,5 @@ In the spirit of \citet{rodriguez2020}, a certified upper bound \(U\ge\OPT(G)\) 
 \]
 The numerical EVA primal objective is not automatically a certified upper bound. A feasible best-known cut is instead a lower bound on the optimum. Consequently, the reference percentages in our tables are descriptive quality scores, not guaranteed approximation ratios.
 
-\subsection{SNAP/DIMACS10 and large-graph parallel sweep results (pending)}
-Final large-graph and large-graph PHS results are pending. The small-instance PHS results in Section~\ref{sec:small-exact} do not establish large-graph superiority; PHS was not an arm of the completed G-set comparison. The final large-graph report will include factor diagnostics and construction time, verified reference quality, mean and confidence intervals, median and IQR, elapsed and CPU time, completed rounds, proposals, intervals, stopping reasons and coverage.
+\subsection{Larger network benchmarks}
+The SNAP/DIMACS10 evaluation remains pending and is distinct from the completed six-method G-set comparison. No inference about those larger network instances is drawn from the current results. The final large-graph report will include factor diagnostics and construction time, verified reference quality, mean and confidence intervals, median and IQR, elapsed and CPU time, completed rounds, proposals, intervals, stopping reasons and coverage.

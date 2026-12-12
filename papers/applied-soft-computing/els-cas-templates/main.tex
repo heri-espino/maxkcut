@@ -1,0 +1,55 @@
+\documentclass[a4paper,fleqn,longmktitle]{cas-sc}
+\usepackage{mathtools,amsthm}
+\usepackage{microtype,enumitem,algorithm,algpseudocode,xurl}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\makeatletter
+\def\input@path{{../../hyperplane-sweep-unified/}}
+\providecommand*{\theHALG@line}{}
+\renewcommand*{\theHALG@line}{\thealgorithm.\arabic{ALG@line}}
+\makeatother
+\graphicspath{{../../hyperplane-sweep-unified/}}
+\setlength{\emergencystretch}{2em}
+\allowdisplaybreaks
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\SDPval}{SDP}
+\DeclareMathOperator{\Proj}{Proj}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\SSph}{\mathbb{S}}
+\newcommand{\cut}{\mathcal{C}}
+\newcommand{\Hfam}{\mathcal{H}_Y}
+\newcommand{\sgnplus}{\operatorname{sgn}_{+}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\inner}[2]{\left\langle #1,#2\right\rangle}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\OPT}{\operatorname{OPT}}
+\newcommand{\Wneg}{W_{-}}
+\newcommand{\ind}{\mathbf{1}}
+\begin{document}
+\let\WriteBookmarks\relax
+\shorttitle{Event-Driven Hyperplane Sweeps for Max-Cut}
+\shortauthors{Anonymous submission}
+\title[mode=title]{Event-Driven Hyperplane Sweeps for Max-Cut: Exact Arc Search, Monotone Rounding, and Parallel Directional Exploration}
+\author{Anonymous submission}
+\begin{abstract}
+\input{abstract}
+\end{abstract}
+\begin{keywords}
+Max-Cut \sep semidefinite programming \sep hyperplane rounding \sep event-driven algorithms \sep spherical geometry \sep signed graphs \sep parallel search
+\end{keywords}
+\maketitle
+\input{theory}
+\section*{Data and code availability}
+The supplementary numerical reports and repository snapshots cited in the text contain the benchmark summaries and source provenance.
+\bibliographystyle{cas-model2-names}
+\bibliography{../../hyperplane-sweep-unified/references}
+\end{document}
