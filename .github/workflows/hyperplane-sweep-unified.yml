@@ -2,7 +2,7 @@ name: Compile unified hyperplane-sweep manuscript
 
 on:
   push:
-    branches: ["paper/hyperplane-sweep-unified", "paper/applied-soft-computing-draft"]
+    branches: ["paper/hyperplane-sweep-unified"]
     paths:
       - "papers/hyperplane-sweep-unified/**"
       - ".github/workflows/hyperplane-sweep-unified.yml"
@@ -76,7 +76,7 @@ jobs:
           pdftoppm -r 90 -png main.pdf rendered/page
 
       - name: Commit compiled PDF to manuscript branch
-        if: github.event_name == 'push' && (github.ref == 'refs/heads/paper/hyperplane-sweep-unified' || github.ref == 'refs/heads/paper/applied-soft-computing-draft')
+        if: github.event_name == 'push' && github.ref == 'refs/heads/paper/hyperplane-sweep-unified'
         shell: bash
         run: |
           git config user.name 'github-actions[bot]'
