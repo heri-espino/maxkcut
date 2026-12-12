@@ -1,0 +1,191 @@
+%%
+%% Adapted from cas-dc-template.tex, CAS Bundle v2.4.
+%% Copyright 2019-2024 Elsevier Ltd; original template under LPPL 1.3c.
+%% Original template retained unchanged in els-cas-templates/.
+%%
+\documentclass[a4paper,fleqn]{cas-dc}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\newtheorem{proposition}{Proposition}
+\newcommand{\cut}{C}
+\newcommand{\norm}[1]{\lVert#1\rVert}
+\begin{document}
+\let\WriteBookmarks\relax
+\shorttitle{Hyperplane sweep rounding for Max-Cut}
+\shortauthors{Anonymous authors}
+\title[mode=title]{Hyperplane sweep rounding for the maximum cut problem}
+% Confirm author order, affiliations, correspondence and review policy.
+\author{Anonymous authors}
+\begin{abstract}
+Rounding a semidefinite relaxation of the maximum cut problem requires converting a vector embedding into a binary partition. We propose a search procedure that rotates a hyperplane while keeping the embedding fixed. In a selected two-dimensional subspace, the partition changes at finitely many crossing events. Sorting these events and updating the signed cut incrementally gives an exact maximizer over the open intervals of a selected rotation in \(O(nd+m+n\log n)\) operations for \(n\) vertices, \(m\) edges and embedding dimension \(d\). We investigate random and centroid-guided direction selection and formulate a synchronous parallel extension. On 71 G-set instances with 30 paired initializations, repeated Goemans--Williamson rounding, spherical two-means, random hyperplane sweeps and centroid-guided sweeps attain mean terminal cut values of 93.877\%, 93.824\%, 95.386\% and 95.514\% of the reference cuts, respectively. The sweep methods also improve quality at several common elapsed search times. These results concern sequential rounding with fixed embeddings, not end-to-end optimization or a stronger worst-case approximation guarantee. Parallel validation remains pending.
+\end{abstract}
+\begin{highlights}
+\item Geometric search improves rounding of fixed Max-Cut SDP factors.
+\item Each sweep optimizes the cut over open intervals of a rotation.
+\item Signed cut updates avoid rescoring all edges at every event.
+\item Paired experiments compare methods on all 71 G-set graphs.
+\end{highlights}
+\begin{keywords}
+Maximum cut \sep Semidefinite programming \sep Hyperplane rounding \sep
+Combinatorial optimization \sep Hybrid optimization
+\end{keywords}
+\maketitle
+\section{Introduction}
+Maximum cut (Max-Cut) seeks a bipartition of the vertices of a weighted graph that maximizes the weight of the edges between the two parts. Goemans--Williamson (GW) rounding \citep{gw} constructs a discrete solution from a semidefinite programming (SDP) relaxation by sampling a random hyperplane. Repeating this procedure explores individual partitions without explicitly exploiting the arrangement of hyperplanes induced by the embedding.
+
+Hybrid optimization combines mathematical and heuristic components to exploit problem structure \citep{blum,ngoo}. The tabu-search evolutionary algorithm of \citet{wu} demonstrates the importance of problem-specific search for Max-Cut. Here we address a narrower problem: improving the rounding of an existing relaxation factor, without solving the SDP again or searching unrestricted binary partitions.
+
+We develop an event-driven search operator that evaluates all open intervals of a selected great semicircle, use it in random and centroid-guided directional searches, and describe a synchronous parallel extension. The completed experiments compare four rounding methods on a shared factor and paired initial partitions, accounting for both attempts and elapsed time.
+
+\section{Related work}
+The angular enumeration in the rank-two Procedure-CUT of Burer, Monteiro and Zhang \citep{bmz} is a direct predecessor of the sweep. Our outer search instead repeatedly selects two-dimensional sections of a fixed, potentially high-dimensional factor. The contribution is not the angular enumeration principle alone. Clustering-based rounding \citep{rodriguez} uses the geometry of the relaxation to guide partitions; our centroid-guided variant uses cluster information to choose a search plane but maximizes the graph objective rather than a distortion criterion. Iterated SDP optimization for Max-\(k\)-Cut rounding \citep{felzenszwalb} changes the relaxation iteratively, unlike the fixed-factor procedure studied here.
+
+Continuous optimization for discrete graph partitioning has also been considered by \citet{datta} and \citet{mehrizi}. These methods address different objectives and constraints; they motivate the continuous-to-discrete perspective, not a direct empirical ranking of Max-Cut rounding methods. Discrete evolutionary and tabu search \citep{wu} provide relevant end-to-end baselines for future experiments with post-refinement.
+
+\section{Problem formulation and proposed method}
+\subsection{Relaxation and rounding}
+Let \(G=(V,E,w)\) be an undirected graph without loops, with \(n=|V|\), \(m=|E|\) and real edge weights. For \(x\in\{-1,1\}^n\), define
+\begin{equation}
+ \cut(x)=\frac12\sum_{\{i,j\}\in E}w_{ij}(1-x_ix_j).
+\end{equation}
+The SDP relaxation maximizes
+\begin{equation}
+ S(X)=\frac12\sum_{\{i,j\}\in E}w_{ij}(1-X_{ij})
+\end{equation}
+subject to \(X\succeq0\) and \(X_{ii}=1\).
+Write \(X=YY^\top\), with \(Y\in\mathbb R^{n\times d}\) and unit rows \(y_i^\top\). Numerical factors in the experiment are obtained using EVA \citep{eva}; they are not assumed to be SDP-optimal.
+
+For a unit normal \(r\), let \(x_i(r)=1\) if \(y_i^\top r>0\), and \(-1\) otherwise. The objective \(F_Y(r)=\cut(x(r))\) is constant on every open cell of the central hyperplane arrangement \(y_i^\top r=0\). Away from ties, opposite normals represent the same unordered cut.
+
+\subsection{Event-driven sweep}
+For \(d\geq2\), let \(u\) be a unit vector perpendicular to \(r\). Along
+\begin{equation}
+ r(\theta)=r\cos\theta+u\sin\theta,\quad 0\leq\theta\leq\pi,
+\end{equation}
+the sign of vertex \(i\) changes at an interior root of \(a_i\cos\theta+b_i\sin\theta\), with \(a_i=y_i^\top r\) and \(b_i=y_i^\top u\). When \((a_i,b_i)\ne(0,0)\) there is one root modulo \(\pi\):
+\begin{equation}
+ \theta_i=\operatorname{atan2}(-a_i,b_i)\pmod{\pi}.
+\end{equation}
+Rows with both projections zero retain the tie label. Initialize the first open interval using the sign of \(a_i\), or of \(b_i\) if \(a_i=0\). Group simultaneous interior roots; exclude boundary-only partitions from the arc optimum and retain the initial incumbent separately.
+
+Let \(g_i=x_i\sum_{j:\{i,j\}\in E}w_{ij}x_j\).
+Flipping \(i\) increases the cut by \(g_i\), negates \(g_i\), and changes the gain of each neighbor \(j\) by \(-2w_{ij}x_ix_j\), using the pre-flip signs. The entire group of coincident events must be processed before comparing objective values.
+
+\begin{proposition}
+In exact arithmetic the sweep finds the best cut over the open intervals of its selected arc, together with the incumbent, in \(O(nd+m+n\log n)\) operations.
+\end{proposition}
+\begin{proof}
+Between consecutive roots the sign vector is constant. The gain update equals the change in the signed objective, so scoring after each complete group evaluates every open interval. The projections require \(O(nd)\) work; initialization takes \(O(n+m)\); sorting at most \(n\) roots takes \(O(n\log n)\). Each vertex flips at most once and the total adjacency-list work is at most \(2m\). Record the index of the best interval and reconstruct its partition only once, rather than copying labels at every event. The final reconstruction costs at most \(O(nd+n)\).
+\end{proof}
+
+\begin{algorithm}[t]
+\caption{Event-driven hyperplane sweep}
+\begin{algorithmic}[1]
+\Require Factor \(Y\), graph \(G\), normal \(r\), tangent \(u\)
+\State Form and sort interior crossing events
+\State Initialize cut and gains on first interval
+\State Record best of first interval and incumbent
+\For{each group of simultaneous events}
+  \For{each vertex in the group}
+    \State Update cut, gains and label
+  \EndFor
+  \State Compare cut with best recorded value
+\EndFor
+\State Recover best normal or retain incumbent
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Directional policies}
+Random hyperplane sweep (HS) projects an isotropic Gaussian \(z\) into the tangent space:
+\begin{equation}
+ P_r=I_d-rr^\top,\qquad u=P_rz/\norm{P_rz}.
+\end{equation}
+The direction is uniform on the tangent unit sphere. Each sweep accepts a strict increase of the cut. Centroid hyperplane sweep (CHS) uses the normalized cluster sums
+\begin{equation}
+ c_\pm=\frac{\sum_{i\in A_\pm}y_i}{\norm{\sum_{i\in A_\pm}y_i}},
+ \quad A_\pm=\{i:x_i(r)=\pm1\}.
+\end{equation}
+After a successful attempt, it projects \(c_+-c_-\) onto the tangent space and normalizes the projection. It uses a random tangent on the first attempt, after rejection or when the centroid direction is undefined. The arc objective remains the graph cut.
+
+Parallel hyperplane sweep (PHS) evaluates \(B\) independent random tangents from one frozen incumbent, then accepts at most one best candidate. If \(p(r)\) is the conditional probability that an individual direction improves the cut, the probability of a successful batch is \(1-(1-p(r))^B\). Actual speedup must be measured; a larger proposal budget is not free.
+
+\subsection{Guarantees}
+Incumbent retention gives monotonic cut values and finitely many strict improvements. Exhaustive search over all tangent directions from an interior normal reaches every open-cell cut up to complementation, but finite sampling does not certify the best hyperplane-realizable cut or the unrestricted optimum.
+
+With \(W_-=\sum_{\{i,j\}\in E}\min(w_{ij},0)\), a uniform initial GW normal and pathwise retention of its cut give the shifted bound
+\begin{equation}
+ \mathbb E[\cut(x_{\rm out})-W_-]
+ \geq \alpha_{\rm GW}[S(YY^\top)-W_-].
+\end{equation}
+This follows by applying the GW edge inequality to the angle for positive edges and its complement for negative edges. A bound against the unrestricted optimum follows when the factor is SDP-optimal, not for an arbitrary feasible factor. The raw signed objective does not inherit a multiplicative guarantee.
+
+\section{Computational experiments}
+\subsection{Experimental design}
+The completed benchmark includes all 71 G-set graphs \citep{gset}, with 800--20,000 vertices and positive or signed unit weights. Each graph has one frozen EVA factor and 30 paired Gaussian starting normals. The four methods are repeated GW, spherical two-means initialized with opposite centroids (KMeansNM), HS and CHS. No discrete post-refinement is used. GW, HS and CHS use 300 consecutive nonimproving attempts, a 5,000-attempt cap and improvement tolerance \(10^{-8}\); KMeansNM also stops at stable assignments.
+
+The controlled timing replay used a Windows x64 university machine with 32 reported logical processors, 16 concurrent graph workers and one numerical-library thread per worker. All 8,520 replayed paths were checked against the archived trajectories. Elapsed search time includes proposals, centroid updates, scoring, acceptance and stopping, excluding factor loading, common setup, compilation warm-up, external auditing and I/O. The CPU model and RAM remain to be confirmed.
+
+Define \(Q_{gsh}(t)=100B_{gsh}(t)/R_g\), where \(B_{gsh}(t)\) is the incumbent cut of graph \(g\), start \(s\), method \(h\) at time \(t\), and \(R_g>0\) is its frozen reference cut. The graph-equal mean is
+\begin{equation}
+ \overline Q_h(t)=\frac1{71}\sum_g\frac1{30}\sum_s Q_{gsh}(t).
+\end{equation}
+Reference cuts are feasible, not necessarily optimal; these scores are not certified approximation ratios. Pointwise mean and paired difference intervals use 10,000 paired graph-bootstrap draws. Median curves report the median of graphwise medians, with IQR across graphs. Final incumbents carry forward and only completed attempts count. We distinguish statistical evidence from practical relevance \citep{eftimov}.
+
+\subsection{Results and discussion}
+Table~\ref{tab:quality} reports terminal scores. From a common initial mean of 91.361\%, CHS attains the highest mean. Its advantage over GW is 1.637 percentage points (paired 95\% graph-bootstrap interval 1.397--1.894); its advantage over HS is 0.128 points (0.084--0.176). CHS wins on 61 graphwise means relative to HS, ties on three and loses on seven.
+
+\begin{table*}[t]
+\centering
+\caption{Terminal reference quality (\%), elapsed search seconds and attempts. Best is the graph-equal mean of best-of-30 cuts.}
+\label{tab:quality}
+\begin{tabular}{lrrrrrr}
+\toprule
+Method & Mean & 95\% CI & Median & Best & Seconds & Attempts\\
+\midrule
+GW &93.877 &[92.99,94.74]&95.189&94.531&0.1592&505.10\\
+KMeansNM &93.824 &[92.93,94.70]&94.065&94.609&0.0536&23.45\\
+HS &95.386 &[94.69,96.07]&96.681&96.235&1.2525&586.64\\
+CHS &95.514 &[94.84,96.18]&96.763&96.320&1.3157&587.05\\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+A sweep can examine up to \(n+1\) intervals, so equal attempt counts do not imply equal work. Figures~\ref{fig:mean} and \ref{fig:median} compare quality over attempts and time. KMeansNM leads near one millisecond; the sweep methods lead at the observed point near ten milliseconds. At 0.9763 seconds, GW, KMeansNM, HS and CHS attain 93.876\%, 93.823\%, 95.351\% and 95.467\%, respectively. The results depend on the fixed factors and timing protocol and do not imply universal speedups. The modest CHS advantage does not establish practical superiority on every graph.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.48\textwidth]{figures/attempt-mean.pdf}\hfill
+\includegraphics[width=.48\textwidth]{figures/seconds-mean.pdf}
+\caption{Graph-equal mean incumbent quality versus attempts (left) and elapsed search time (right). Pointwise 95\% graph-bootstrap intervals.}
+\label{fig:mean}
+\end{figure*}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.48\textwidth]{figures/attempt-median.pdf}\hfill
+\includegraphics[width=.48\textwidth]{figures/seconds-median.pdf}
+\caption{Median of graphwise medians versus attempts (left) and elapsed search time (right). Bands are interquartile ranges across graphwise medians.}
+\label{fig:median}
+\end{figure*}
+
+% Add audited parallel and large-network results, factor sensitivity,
+% matched resource controls and discrete refinement before submission.
+
+\section{Conclusions}
+Event-driven angular search exploits the geometry of a fixed Max-Cut relaxation to improve the rounded cut. On the completed G-set study, random and centroid-guided sweeps improve terminal reference quality and lead at several common elapsed search times. Exactness is restricted to each selected arc. The current evidence does not establish a stronger worst-case approximation constant, global optimality or competitiveness with end-to-end discrete optimizers. Parallel directional exploration, independently constructed factors and matched post-refinement require additional evaluation.
+
+\section*{CRediT authorship contribution statement}
+To be confirmed by the authors.
+\section*{Declaration of competing interest}
+To be confirmed by the authors.
+\section*{Funding}
+To be confirmed by the authors.
+\section*{Data availability}
+Frozen benchmark provenance is documented in the repository. The permanent archive and raw-data access conditions remain to be confirmed.
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+ChatGPT was used to assist with manuscript drafting and organization. The authors must review the text and verify the citations, proofs and numerical claims, and approve the final disclosure.
+% Activate \printcredits with confirmed \credit entries in the front matter.
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+\end{document}
