@@ -40,7 +40,7 @@ jobs:
         run: |
           set -euo pipefail
           latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
-          if grep -E 'Overfull \\\\hbox|Overfull \\\\vbox|undefined references|undefined citations' main.log; then exit 1; fi
+          if grep -F -e 'Overfull \hbox' -e 'Overfull \vbox' -e 'undefined references' -e 'undefined citations' main.log; then exit 1; fi
           pdffonts main.pdf | tee fonts.txt
           grep -i stix fonts.txt
           python - <<'PY'
@@ -69,6 +69,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -- "$target/Experiment038_HS96_Numerical_Appendix.pdf" "$target/latex/figures/" "$target/latex/"*.csv "$target/latex/"*_rows.tex "$target/latex/findings.tex" "$target/latex/fonts.txt"
+          git add -f -- "$target/latex/main.pdf"
           git diff --cached --quiet && exit 0
           git commit -m "Publish Experiment038 HS96 numerical appendix and reproducible figures"
           git push origin HEAD:main

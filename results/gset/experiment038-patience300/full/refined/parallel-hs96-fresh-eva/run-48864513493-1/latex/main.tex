@@ -2,6 +2,10 @@
 \newcommand{\ExperimentNumber}{038 / HS96}
 \newcommand{\AppendixFooter}{G1--G10 / fresh EVA / matched starts}
 \usepackage{maxcut-appendix}
+% Primitive input is alignment-safe before booktabs rules.
+\makeatletter
+\let\tableinput\@@input
+\makeatother
 \begin{document}
 \appendixheading{Numerical study}{Computational efficiency of batched hyperplane sweep}{Experiment038 extension: G1--G10, PCAG103A-15, 30 paired starts, six rounding methods}
 \section{Main findings}
@@ -11,7 +15,7 @@
 \toprule
 Method & Mean (\%) & Best (\%) & Wall (s) & CPU (s) & Dir./s\\
 \midrule
-\input{summary_rows}
+\tableinput summary_rows.tex
 \bottomrule
 \end{tabular}
 \end{center}
@@ -48,7 +52,7 @@ Patience is 300 consecutive nonrecords, with a 5000-attempt cap. At stall this i
 \toprule
 Seconds & PHS32 (\%) & PHS96 (\%) & Diff. (pp) & 95\% interval\\
 \midrule
-\input{time_rows}
+\tableinput time_rows.tex
 \bottomrule
 \end{tabular}
 \end{center}
@@ -74,7 +78,7 @@ The differences are paired within graph and start, followed by a graph-level boo
 \begin{tabular}{lrrlrr}
 \toprule Graph & Objective & Sweeps & Conv. & Max angle & Seconds\\
 \midrule
-\input{eva_rows}
+\tableinput eva_rows.tex
 \bottomrule
 \end{tabular}
 \end{center}
