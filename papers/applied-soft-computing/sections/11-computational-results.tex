@@ -88,5 +88,65 @@ The numerical EVA primal objective is not automatically a certified upper bound.
 
 \subsection{SNAP/DIMACS10 and parallel sweep results (pending)}
 Final large-graph and PHS results are pending. No numerical superiority is claimed for PHS, which was not an arm of the completed G-set comparison. The final large-graph report will include factor diagnostics and construction time, verified reference quality, mean and confidence intervals, median and IQR, elapsed and CPU time, completed rounds, proposals, intervals, stopping reasons and coverage.
+
+\subsection{Historical frozen-factor extension: PHS32}
+\label{sec:parallel-historical}
+The completed Experiment038 extension \citep{e038phs32} uses the 71 original frozen factors and 30 matched archived starts. PHS32 evaluates 32 directions per batch from a common incumbent, stopping after 300 consecutive nonimproving batches (9,600 directions) or 5,000 batches. The sequential comparators retain their original stopping rules, so the terminal comparison is not equal-direction or equal-resource. The extension used eight graph workers with four Numba threads each on PCAG103A-13; the original controlled serial replay used a different concurrency configuration. We therefore do not interpret historical clock differences as a controlled parallel speedup.
+
+PHS32 attained a graph-equal terminal mean of 95.825\%, a median of graphwise medians of 97.031\%, and a mean best-of-30 of 96.564\%. The paired graph-bootstrap difference from HS was 0.439 percentage points (95\% interval 0.373--0.509; 68 wins, three ties and no losses); from CHS it was 0.311 points (0.251--0.373; 66 wins, three ties and two losses). PHS32 completed a mean of 457.284 batches, or 14,633.074 individual directions, per trajectory. The extension reports mean elapsed search time of 4.017 s, measured in its own environment. The separate 100-second/48-start budget study is not pooled with this patience-based comparison.
+
+\subsection{Six-method comparison with newly constructed factors}
+\label{sec:parallel-six}
+The subsequent Experiment038 fresh-EVA protocol \citep{e038phs96} includes GW, KMeansNM, HS, CHS, PHS32 and PHS96. The first report covers G1--G10 and the final combined report covers all 71 graphs with 30 starts each (12,780 method trajectories). The source manifests identify PCAG103A-15 and record new factors, including distinct historical and current factor hashes for the inspected cases. Within each graph and start, the six methods use the same newly constructed factor and initial partition. The serial methods use patience 300 attempts; parallel methods use patience 300 batches and the 5,000-round cap. Thus a failed patience window represents 9,600 directions for PHS32 and 28,800 for PHS96. The recorded configuration uses 32 Numba threads and does not imply 96 simultaneous workers. The archive's per-graph table and coverage record are retained as source evidence; the terminal summaries below are recomputed from that table. The earlier four-method controlled replay remains a separate study, even when numerical summaries coincide.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Fresh-EVA six-method terminal comparison on 71 G-set graphs, 30 paired starts. Mean, median and best are percentages of the feasible reference cut. The 95\% interval is a graph-bootstrap interval for the graph-equal mean. Wall and CPU are medians of the 71 graphwise median search times (seconds), not means or matched-resource speedups. Directions are medians of graphwise median individual proposal counts; Lloyd assignments are not directional proposals.}
+\label{tab:six-method-terminal}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrrr}
+\toprule
+Method & Mean & 95\% CI & Median & Best & Wall & CPU & Directions\\
+\midrule
+GW & 93.877 & [92.996, 94.753] & 95.189 & 94.531 & 0.0617 & 0.0625 & 470.0 \\
+KMeansNM & 93.824 & [92.928, 94.712] & 94.065 & 94.609 & 0.0039 & 0.0000 & -- \\
+HS & 95.386 & [94.683, 96.076] & 96.681 & 96.235 & 0.4481 & 0.4453 & 561.5 \\
+CHS & 95.514 & [94.828, 96.185] & 96.763 & 96.320 & 0.4365 & 0.4375 & 542.5 \\
+PHS32 & 95.825 & [95.171, 96.462] & 97.031 & 96.564 & 0.5735 & 8.2891 & 13216.0 \\
+PHS96 & 95.952 & [95.310, 96.576] & 97.062 & 96.648 & 1.7409 & 19.7422 & 38736.0 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[t]
+\centering
+\small
+\caption{PHS96 minus each baseline: graph-equal terminal differences in percentage points, paired graph-bootstrap 95\% intervals and graphwise wins/ties/losses.}
+\label{tab:phs96-differences}
+\begin{tabular}{lrrr}
+\toprule
+Baseline & Gain & 95\% CI & W/T/L\\
+\midrule
+GW & 2.075 & [1.764, 2.393] & 69/2/0 \\
+KMeansNM & 2.129 & [1.772, 2.495] & 69/2/0 \\
+HS & 0.566 & [0.483, 0.650] & 68/3/0 \\
+CHS & 0.438 & [0.361, 0.520] & 68/3/0 \\
+PHS32 & 0.127 & [0.100, 0.155] & 66/3/2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The graph-equal mean for PHS96 is 95.952\%, exceeding PHS32 by 0.127 percentage points and CHS by 0.438 points. PHS96 exceeds PHS32 on 66 graphwise means, ties on three, and loses on two. Its mean best-of-30 quality is 96.648\%. These are reference-normalized differences, not approximation certificates. The comparison in Table~\ref{tab:phs96-differences} uses 10,000 common graph resamples of the graphwise paired mean differences (seed 3801, explicitly specified reproducible generator in the accompanying analysis). This inference conditions on the graph set and on one newly constructed factor per graph.
+
+The median of graphwise median elapsed times is 0.573 s for PHS32 and 1.741 s for PHS96; the corresponding process CPU times are 8.289 and 19.742 s. The median individual direction counts are 13,216 and 38,736. The larger batch improves terminal quality modestly while requiring substantially more directional evaluations. These medians describe separate distributions and are not paired speedup ratios. CPU clocks include worker-thread time and can be quantized. A zero median for KMeansNM reflects the clock's limited resolution, not zero computation. Since patience is measured in batches, neither the quality difference nor the timing difference establishes the advantage of width 96 under equal computational budgets. A common-time comparison using the archived trajectories and a controlled equal-direction or CPU-budget analysis are still required.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.92\textwidth]{figures/hs96-mean-quality.pdf}
+\caption{Archived per-graph mean reference-normalized quality for the six fresh-EVA rounding methods. The report covers all 71 graphs and 30 starts; this figure is reproduced from the pinned numerical report, not the earlier four-arm timing replay.}
+\label{fig:hs96-pergraph}
+\end{figure*}
+
 \subsection{Pending comparative analyses}
-No outcomes are assigned to the following experiments until their numerical archives and execution protocols are verified: batch sizes 32 and 96, larger SNAP/DIMACS10 instances, factor-rank and solver-seed sensitivity, independent random-plane controls, and common post-refinement. A final parallel comparison should report matched wall-clock budgets and individual proposal counts separately; total CPU resource consumption and actual concurrency must also be recorded. The same initial cut and factor must be used when the purpose is to isolate rounding effects.
+Larger SNAP/DIMACS10 instances, factor-rank and solver-seed sensitivity, independent random-plane controls, common post-refinement, and controlled common-resource comparisons of the batch widths remain to be integrated. The six-method results above are terminal patience-based comparisons, not equal-resource convergence curves.
