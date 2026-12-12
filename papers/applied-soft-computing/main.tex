@@ -28,21 +28,21 @@ Rounding a semidefinite relaxation of the maximum cut problem requires convertin
 \item Paired experiments compare methods on all 71 G-set graphs.
 \end{highlights}
 \begin{keywords}
-Maximum cut \sep Semidefinite programming \sep Hyperplane rounding \sep
-Combinatorial optimization \sep Hybrid optimization
+Max-Cut \sep SDP \sep Hyperplane rounding \sep
+Combinatorial optimization \sep Hybrid search
 \end{keywords}
 \maketitle
 \section{Introduction}
 Maximum cut (Max-Cut) seeks a bipartition of the vertices of a weighted graph that maximizes the weight of the edges between the two parts. Goemans--Williamson (GW) rounding \citep{gw} constructs a discrete solution from a semidefinite programming (SDP) relaxation by sampling a random hyperplane. Repeating this procedure explores individual partitions without explicitly exploiting the arrangement of hyperplanes induced by the embedding.
 
-Hybrid optimization combines mathematical and heuristic components to exploit problem structure \citep{blum,ngoo}. The tabu-search evolutionary algorithm of \citet{wu} demonstrates the importance of problem-specific search for Max-Cut. Here we address a narrower problem: improving the rounding of an existing relaxation factor, without solving the SDP again or searching unrestricted binary partitions.
+Hybrid optimization combines mathematical and heuristic components to exploit problem structure \citep{blum,ngoo}. The tabu-search evolutionary algorithm of Wu et al. \citep{wu} demonstrates the importance of problem-specific search for Max-Cut. Here we address a narrower problem: improving the rounding of an existing relaxation factor, without solving the SDP again or searching unrestricted binary partitions.
 
 We develop an event-driven search operator that evaluates all open intervals of a selected great semicircle, use it in random and centroid-guided directional searches, and describe a synchronous parallel extension. The completed experiments compare four rounding methods on a shared factor and paired initial partitions, accounting for both attempts and elapsed time.
 
 \section{Related work}
-The angular enumeration in the rank-two Procedure-CUT of Burer, Monteiro and Zhang \citep{bmz} is a direct predecessor of the sweep. Our outer search instead repeatedly selects two-dimensional sections of a fixed, potentially high-dimensional factor. The contribution is not the angular enumeration principle alone. Clustering-based rounding \citep{rodriguez} uses the geometry of the relaxation to guide partitions; our centroid-guided variant uses cluster information to choose a search plane but maximizes the graph objective rather than a distortion criterion. Iterated SDP optimization for Max-\(k\)-Cut rounding \citep{felzenszwalb} changes the relaxation iteratively, unlike the fixed-factor procedure studied here.
+The angular enumeration in the rank-two Procedure-CUT of Burer, Monteiro and Zhang \citep{bmz} is a direct predecessor of the sweep. Our outer search instead repeatedly selects two-dimensional sections of a fixed factor that may have high dimension. The contribution is not the angular enumeration principle alone. Clustering-based rounding \citep{rodriguez} uses the geometry of the relaxation to guide partitions; our centroid-guided variant uses cluster information to choose a search plane but maximizes the graph objective rather than a distortion criterion. Iterated SDP optimization for Max-\(k\)-Cut rounding \citep{felzenszwalb} changes the relaxation iteratively, unlike the fixed-factor procedure studied here.
 
-Continuous optimization for discrete graph partitioning has also been considered by \citet{datta} and \citet{mehrizi}. These methods address different objectives and constraints; they motivate the continuous-to-discrete perspective, not a direct empirical ranking of Max-Cut rounding methods. Discrete evolutionary and tabu search \citep{wu} provide relevant end-to-end baselines for future experiments with post-refinement.
+Continuous optimization for discrete graph partitioning has also been considered by Datta and Figueira \citep{datta} and Mehrizi et al. \citep{mehrizi}. These methods address different objectives and constraints; they motivate the continuous-to-discrete perspective, not a direct empirical ranking of Max-Cut rounding methods. Discrete evolutionary and tabu search \citep{wu} provide relevant end-to-end baselines for future experiments with post-refinement.
 
 \section{Problem formulation and proposed method}
 \subsection{Relaxation and rounding}
@@ -98,7 +98,7 @@ Between consecutive roots the sign vector is constant. The gain update equals th
 \end{algorithm}
 
 \subsection{Directional policies}
-Random hyperplane sweep (HS) projects an isotropic Gaussian \(z\) into the tangent space:
+Random hyperplane sweep (HS) projects an isotropic Gaussian into the tangent space. For a draw \(z\),
 \begin{equation}
  P_r=I_d-rr^\top,\qquad u=P_rz/\norm{P_rz}.
 \end{equation}
