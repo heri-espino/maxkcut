@@ -1,0 +1,64 @@
+name: Experiment038 - extended historical convergence (plot only)
+on:
+  push:
+    branches: [report/experiment038-extended-historical]
+    paths: ['.github/workflows/experiment038-extended-historical.yml','scripts/experiment038_extended_historical.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment038-extended-historical
+  cancel-in-progress: false
+jobs:
+  plot:
+    if: github.ref == 'refs/heads/report/experiment038-extended-historical'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/experiment038_extended_historical.py
+            /scripts/experiment037_report.py
+            /results/gset/experiment038-patience300/full/data/
+            /results/gset/experiment038-patience300/full/extended/
+      - uses: actions/checkout@v4
+        with:
+          ref: 082aa6f7c0db6e09329ff7c4197918b9d9532ef3
+          path: fresh-source
+          lfs: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/coverage.json
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/graphs/*/manifest.json
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/graphs/*/per_start_policy.csv
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/graphs/*/trajectories.npz
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install pinned report dependencies
+        run: python -m pip install 'numpy==2.2.6' 'matplotlib==3.10.8' 'pymupdf==1.26.5' 'awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def'
+      - name: Validate source archives and create extended convergence PDFs
+        run: |
+          test "$(git -C fresh-source rev-parse HEAD)" = 082aa6f7c0db6e09329ff7c4197918b9d9532ef3
+          git diff --exit-code 12b80497bcfd3e2dbca482b746c610df5e45146b -- results/gset/experiment038-patience300/full/data
+          python -u scripts/experiment038_extended_historical.py --old results/gset/experiment038-patience300/full/data --fresh fresh-source/results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1 --output results/gset/experiment038-patience300/full/extended
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment038-extended-historical
+          path: results/gset/experiment038-patience300/full/extended/
+          if-no-files-found: error
+      - name: Commit verified plot-only outputs
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin "$GITHUB_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git add -- results/gset/experiment038-patience300/full/extended
+          git diff --cached --quiet || git commit -m "Publish extended historical six-method convergence plots"
+          git push origin "HEAD:$GITHUB_REF"
