@@ -1,0 +1,105 @@
+name: Experiment055 - exhaustive hyperplane partitions
+on:
+  push:
+    branches: [experiment055-exhaustive-hyperplanes]
+    paths: ['.github/workflows/experiment055-exhaustive-hyperplanes.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment055-exhaustive-hyperplanes
+  cancel-in-progress: false
+jobs:
+  compute:
+    runs-on: [self-hosted, Windows, X64, pcag103a-13]
+    timeout-minutes: 180
+    steps:
+      - name: Guard designated runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_NAME -ine 'PCAG103A-13' -or $env:COMPUTERNAME -ine 'PCAG103A-13') { throw 'Wrong runner' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing research checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345]' }
+          if ($active) { throw 'Another research process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /scripts/experiment055_exhaustive_hyperplanes.py
+            /results/small/experiment054-small-exact-rounding/windows-run-48932437161-1/
+          sparse-checkout-cone-mode: false
+      - name: Scan every sign pattern on the original Windows factors
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $prefix=$null
+          $candidates=@($env:MAXKCUT_CONDA_PREFIX,$env:CONDA_PREFIX,"$env:LOCALAPPDATA\miniconda3\envs\maxkcut","$env:USERPROFILE\miniconda3\envs\maxkcut",'C:\ProgramData\miniconda3\envs\maxkcut',"$env:USERPROFILE\miniforge3\envs\maxkcut")
+          if (Get-Command conda -ErrorAction SilentlyContinue) {
+            $candidates+=@((& conda env list --json | Out-String | ConvertFrom-Json).envs)
+          }
+          foreach ($p in $candidates) {
+            if ($p -and (Split-Path $p -Leaf) -in @('maxkcut','maxkcut-eva047') -and (Test-Path (Join-Path $p 'python.exe'))) { $prefix=$p;break }
+          }
+          if (-not $prefix) { throw 'Existing Conda environment unavailable' }
+          $env:CONDA_PREFIX=$prefix
+          foreach ($part in @('Library\mingw-w64\bin','Library\usr\bin','Library\bin','Scripts','')) {
+            $p=Join-Path $prefix $part
+            if (Test-Path $p) { $env:PATH="$p;$env:PATH" }
+          }
+          $env:OPENBLAS_NUM_THREADS='1';$env:MKL_NUM_THREADS='1';$env:OMP_NUM_THREADS='1'
+          $archive=Join-Path $env:USERPROFILE "maxkcut-archives\experiment055\run-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $out=Join-Path $archive 'results';$raw=Join-Path $archive 'chunks'
+          New-Item -ItemType Directory -Force -Path $out,$raw | Out-Null
+          Add-Content $env:GITHUB_ENV "E055_OUT=$out"
+          $python=Join-Path $prefix 'python.exe'
+          $workers=[Math]::Min(16,[Environment]::ProcessorCount)
+          & $python -u scripts/experiment055_exhaustive_hyperplanes.py --test
+          if ($LASTEXITCODE -ne 0) { throw 'Preflight failed' }
+          & $python -u scripts/experiment055_exhaustive_hyperplanes.py --smoke --workers $workers --out (Join-Path $archive 'smoke') --archive (Join-Path $archive 'smoke-chunks')
+          if ($LASTEXITCODE -ne 0) { throw 'Smoke failed' }
+          & $python -u scripts/experiment055_exhaustive_hyperplanes.py --workers $workers --chunk 1024 --out $out --archive $raw
+          if ($LASTEXITCODE -ne 0) { throw 'Numerical run incomplete; durable chunks retained' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E055_OUT != '' }}
+        with:
+          name: e055-full-patterns
+          path: ${{ env.E055_OUT }}/
+          retention-days: 90
+          if-no-files-found: warn
+  publish:
+    needs: compute
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment055-exhaustive-hyperplanes
+          lfs: false
+          sparse-checkout: |
+            /results/small/experiment055-exhaustive-hyperplanes/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: e055-full-patterns
+          path: ${{ runner.temp }}/e055
+      - name: Check coverage and publish
+        run: |
+          python - <<'PY'
+          import csv,json,os,pathlib
+          p=pathlib.Path(os.environ["RUNNER_TEMP"])/"e055"
+          j=json.loads((p/"manifest.json").read_text())
+          assert j["complete"] and not j["smoke"] and len(j["graphs"])==13
+          assert j["machine"].upper()=="PCAG103A-13"
+          assert sum(x["patterns_checked"] for x in j["graphs"])==2165248
+          assert all(x["exact_maximum_certified"] and x["patterns_checked"]==x["verified_strict"]+x["numerical_small_or_zero"]+x["unresolved"] for x in j["graphs"])
+          assert len(list(csv.DictReader((p/"comparison.csv").open())))==104
+          PY
+          set -euo pipefail
+          target="results/small/experiment055-exhaustive-hyperplanes/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$target"
+          cp -a "$RUNNER_TEMP/e055/." "$target/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive E055 all sign patterns and eight-way comparison"
+          git push origin HEAD:experiment055-exhaustive-hyperplanes
