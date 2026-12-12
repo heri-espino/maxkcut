@@ -1,0 +1,66 @@
+{
+  "identity": {
+    "graph": "G1",
+    "stage": "calibration",
+    "factor_sha256": "38de3f0ed18e1fb853e3b4a1eeca49fdf72b3a68a008a587d30da350ab598d1c",
+    "graph_sha256": "30b23f03a49847bae92587100762ebf46d37c78071427fb707dc4b125c91d7fb",
+    "source_commit": "082aa6f7c0db6e09329ff7c4197918b9d9532ef3",
+    "script_sha256": "292bd680d63c9267a240f7020f1d13c9fba3dd773655b3280c60c6c598de2695",
+    "machine": "PCAG103A-15",
+    "threads": 32,
+    "blas_threads_gw": 8,
+    "numpy": "2.3.5",
+    "numba": "0.68.1",
+    "scipy": "1.18.1",
+    "starts": 3,
+    "direction_cap": 100000,
+    "elapsed_cap_s": 30
+  },
+  "batch": 1024,
+  "trials": [
+    {
+      "batch": 64,
+      "trial": 1,
+      "directions": 4096,
+      "seconds": 0.033520500059239566,
+      "per_second": 122193.8811402362
+    },
+    {
+      "batch": 64,
+      "trial": 2,
+      "directions": 4096,
+      "seconds": 0.023763200035318732,
+      "per_second": 172367.3576754058
+    },
+    {
+      "batch": 256,
+      "trial": 1,
+      "directions": 4096,
+      "seconds": 0.022485699970275164,
+      "per_second": 182160.21762340877
+    },
+    {
+      "batch": 256,
+      "trial": 2,
+      "directions": 4096,
+      "seconds": 0.02021520002745092,
+      "per_second": 202619.81056026652
+    },
+    {
+      "batch": 1024,
+      "trial": 1,
+      "directions": 4096,
+      "seconds": 0.021285800030454993,
+      "per_second": 192428.7550451279
+    },
+    {
+      "batch": 1024,
+      "trial": 2,
+      "directions": 4096,
+      "seconds": 0.021061499952338636,
+      "per_second": 194478.07655053487
+    }
+  ],
+  "calibration_seed": 56001,
+  "note": "Calibration uses identical separate draws, not benchmark samples."
+}
