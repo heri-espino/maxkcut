@@ -1,0 +1,268 @@
+name: Experiment038 - Parallel HS32 full G-set extension
+on:
+  push:
+    branches: [experiment038-parallel-hs-extension]
+    paths: ['.github/workflows/experiment038-parallel-hs-extension.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: experiment038-parallel-hs-extension
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src:scripts
+      NUMBA_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'numpy>=1.26,<3' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl
+      - run: python -m py_compile scripts/experiment038_parallel*.py
+      - run: python scripts/experiment038_parallel_preflight.py
+      - run: python scripts/experiment038_parallel_patience.py --test
+      - run: python scripts/experiment038_parallel_budget.py --test
+  patience:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64, pcag103a-13]
+    timeout-minutes: 720
+    steps:
+      - name: Confirm idle named VM
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw 'Wrong runner; no archive access' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active research checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[2345][0-9]' }
+          if ($active) { throw 'Another research process is active' }
+      - name: Checkout only required immutable inputs into isolated workspace
+        uses: actions/checkout@v4
+        with:
+          path: e038-phs-${{ github.run_id }}-${{ github.run_attempt }}
+          clean: false
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            data
+            documents/presentations/data
+            results/gset/experiment002-eva/factors
+            results/gset/experiment002-eva/cases
+            results/gset/experiment003-eva-numba/factors
+            results/gset/experiment003-eva-numba/cases
+            results/gset/experiment021-complete-71-gset/eva-numba/factors
+            results/gset/experiment021-complete-71-gset/eva-numba/cases
+            results/gset/experiment037-best-known-dashboards/full/data
+            results/gset/experiment038-patience300/full/data
+          sparse-checkout-cone-mode: true
+      - name: Search and checkpoint
+        working-directory: e038-phs-${{ github.run_id }}-${{ github.run_attempt }}
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $prefix=$null
+          if ($env:MAXKCUT_CONDA_PREFIX -and (Split-Path $env:MAXKCUT_CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:MAXKCUT_CONDA_PREFIX }
+          if (-not $prefix -and $env:CONDA_PREFIX -and (Split-Path $env:CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:CONDA_PREFIX }
+          if (-not $prefix -and (Get-Command conda -ErrorAction SilentlyContinue)) {
+            $json=(& conda env list --json | Out-String | ConvertFrom-Json)
+            foreach ($e in @($json.envs)) { if ((Split-Path $e -Leaf) -ieq 'maxkcut' -and (Test-Path (Join-Path $e 'python.exe'))) { $prefix=$e; break } }
+          }
+          if (-not $prefix) {
+            foreach ($candidate in @("$env:LOCALAPPDATA\miniconda3\envs\maxkcut","$env:USERPROFILE\miniconda3\envs\maxkcut",'C:\ProgramData\miniconda3\envs\maxkcut')) {
+              if (Test-Path (Join-Path $candidate 'python.exe')) { $prefix=$candidate; break }
+            }
+          }
+          if (-not $prefix -or -not (Test-Path (Join-Path $prefix 'python.exe'))) { throw 'Existing Conda unavailable' }
+          $env:CONDA_PREFIX=$prefix; $env:CONDA_DEFAULT_ENV='maxkcut'
+          foreach ($part in @('Library\mingw-w64\bin','Library\usr\bin','Library\bin','Scripts','')) {
+            $p=Join-Path $prefix $part; if (Test-Path $p) { $env:PATH="$p;$env:PATH" }
+          }
+          $env:PYTHONPATH=(Join-Path (Get-Location).Path 'src')+';'+(Join-Path (Get-Location).Path 'scripts')
+          $env:NUMBA_NUM_THREADS='4'; $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
+          if ((& git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Isolated checkout has wrong commit' }
+          $archiveRoot='C:\Users\175199\maxkcut-archives\experiment038'
+          $source=Join-Path (Split-Path $archiveRoot -Parent) 'experiment037\run-46065620135'
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_parallel_preflight.py --archive-root $archiveRoot --source $source
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated archive preflight failed; no search started' }
+          $archive=Join-Path $archiveRoot 'parallel-hs32-patience-v1'
+          $output=Join-Path $env:RUNNER_TEMP "e038-phs-patience-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          Add-Content $env:GITHUB_ENV "E038_OUTPUT=$output"
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_parallel_patience.py --test
+          if ($LASTEXITCODE -ne 0) { throw 'VM synthetic gate failed' }
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_parallel_patience.py --data 'results/gset/experiment038-patience300/full/data' --archive $archive --output $output --workers 8 --source $source
+          if ($LASTEXITCODE -ne 0) { throw 'Search failed; verified checkpoint files retained' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e038-phs-patience
+          path: ${{ env.E038_OUTPUT }}/
+          if-no-files-found: error
+          retention-days: 90
+  budget:
+    needs: patience
+    runs-on: [self-hosted, Windows, X64, pcag103a-13]
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - name: Confirm idle named VM
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_NAME -ne 'PCAG103A-13') { throw 'Wrong runner; no archive access' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing active research checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'python.exe' -and $_.CommandLine -match 'maxkcut|experiment0[2345][0-9]' }
+          if ($active) { throw 'Another research process is active' }
+      - name: Checkout only required immutable inputs into isolated workspace
+        uses: actions/checkout@v4
+        with:
+          path: e038-phs-${{ github.run_id }}-${{ github.run_attempt }}
+          clean: false
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            src
+            scripts
+            data
+            documents/presentations/data
+            results/gset/experiment002-eva/factors
+            results/gset/experiment002-eva/cases
+            results/gset/experiment003-eva-numba/factors
+            results/gset/experiment003-eva-numba/cases
+            results/gset/experiment021-complete-71-gset/eva-numba/factors
+            results/gset/experiment021-complete-71-gset/eva-numba/cases
+            results/gset/experiment037-best-known-dashboards/full/data
+            results/gset/experiment038-patience300/full/data
+          sparse-checkout-cone-mode: true
+      - name: Search and checkpoint
+        working-directory: e038-phs-${{ github.run_id }}-${{ github.run_attempt }}
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $prefix=$null
+          if ($env:MAXKCUT_CONDA_PREFIX -and (Split-Path $env:MAXKCUT_CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:MAXKCUT_CONDA_PREFIX }
+          if (-not $prefix -and $env:CONDA_PREFIX -and (Split-Path $env:CONDA_PREFIX -Leaf) -ieq 'maxkcut') { $prefix=$env:CONDA_PREFIX }
+          if (-not $prefix -and (Get-Command conda -ErrorAction SilentlyContinue)) {
+            $json=(& conda env list --json | Out-String | ConvertFrom-Json)
+            foreach ($e in @($json.envs)) { if ((Split-Path $e -Leaf) -ieq 'maxkcut' -and (Test-Path (Join-Path $e 'python.exe'))) { $prefix=$e; break } }
+          }
+          if (-not $prefix) {
+            foreach ($candidate in @("$env:LOCALAPPDATA\miniconda3\envs\maxkcut","$env:USERPROFILE\miniconda3\envs\maxkcut",'C:\ProgramData\miniconda3\envs\maxkcut')) {
+              if (Test-Path (Join-Path $candidate 'python.exe')) { $prefix=$candidate; break }
+            }
+          }
+          if (-not $prefix -or -not (Test-Path (Join-Path $prefix 'python.exe'))) { throw 'Existing Conda unavailable' }
+          $env:CONDA_PREFIX=$prefix; $env:CONDA_DEFAULT_ENV='maxkcut'
+          foreach ($part in @('Library\mingw-w64\bin','Library\usr\bin','Library\bin','Scripts','')) {
+            $p=Join-Path $prefix $part; if (Test-Path $p) { $env:PATH="$p;$env:PATH" }
+          }
+          $env:PYTHONPATH=(Join-Path (Get-Location).Path 'src')+';'+(Join-Path (Get-Location).Path 'scripts')
+          $env:NUMBA_NUM_THREADS='4'; $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
+          if ((& git rev-parse HEAD).Trim() -ne $env:GITHUB_SHA) { throw 'Isolated checkout has wrong commit' }
+          $archiveRoot='C:\Users\175199\maxkcut-archives\experiment038'
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_parallel_preflight.py --archive-root $archiveRoot
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated archive preflight failed; no search started' }
+          $archive=Join-Path $archiveRoot 'parallel-hs32-budget-v1'
+          $output=Join-Path $env:RUNNER_TEMP "e038-phs-budget-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.shard }}"
+          Add-Content $env:GITHUB_ENV "E038_OUTPUT=$output"
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_parallel_budget.py --test
+          if ($LASTEXITCODE -ne 0) { throw 'VM synthetic gate failed' }
+          & (Join-Path $prefix 'python.exe') -u scripts/experiment038_parallel_budget.py --data 'results/gset/experiment038-patience300/full/data' --archive $archive --output $output --workers 8 --shard ${{ matrix.shard }}
+          if ($LASTEXITCODE -ne 0) { throw 'Search failed; verified checkpoint files retained' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e038-phs-budget-${{ matrix.shard }}
+          path: ${{ env.E038_OUTPUT }}/
+          if-no-files-found: error
+          retention-days: 90
+  report_patience:
+    needs: patience
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: experiment038-centroid-baselines
+          run-id: 46548965648
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/e038-base
+      - uses: actions/download-artifact@v4
+        with:
+          name: e038-phs-patience
+          path: ${{ runner.temp }}/e038-phs
+      - name: Generate five-method patience and runtime plots
+        run: |
+          python -m pip install 'numpy>=1.26,<3' 'matplotlib==3.10.8' 'pymupdf==1.26.5' 'awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def'
+          old=results/gset/experiment038-patience300/full
+          python scripts/experiment038_parallel_report.py --data "$old/data" --baseline "$RUNNER_TEMP/e038-base" --centroid "$old/refined" --parallel "$RUNNER_TEMP/e038-phs" --output "$RUNNER_TEMP/e038-report"
+          for clock in seconds cpu; do
+            python scripts/experiment038_parallel_runtime_report.py --data "$old/data" --baseline "$RUNNER_TEMP/e038-base" --centroid "$old/refined" --cpu "$old/refined/runtime/fair_measurements" --parallel "$RUNNER_TEMP/e038-phs" --output "$RUNNER_TEMP/e038-report/runtime" --clock "$clock"
+          done
+          cp -a "$RUNNER_TEMP/e038-phs/." "$RUNNER_TEMP/e038-report/"
+          cp notes/experiments/experiment038-parallel-hs-extension.md "$RUNNER_TEMP/e038-report/README.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e038-phs-patience-reports
+          path: ${{ runner.temp }}/e038-report/
+          if-no-files-found: error
+      - run: |
+          mv "$RUNNER_TEMP/e038-report/full_dashboard" "$RUNNER_TEMP/e038-full"
+          bash scripts/experiment038_parallel_publish.sh "$RUNNER_TEMP/e038-full" results/gset/experiment038-patience300/full/parallel-hs32
+          bash scripts/experiment038_parallel_publish.sh "$RUNNER_TEMP/e038-report" results/gset/experiment038-patience300/full/refined/parallel-hs32
+  report_budget:
+    needs: budget
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e038-phs-budget-*
+          path: ${{ runner.temp }}/e038-budget
+      - name: Merge archived compact paths and generate five-method budget plots
+        run: |
+          python -m pip install 'numpy>=1.26,<3' 'matplotlib==3.10.8' 'pymupdf==1.26.5' 'awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def'
+          for f in results/gset/experiment038-patience300/full/refined/runtime/budget100s-48starts/data/*.zip; do
+            unzip -q "$f" -d "$RUNNER_TEMP/e038-budget/$(basename "$f" .zip)"
+          done
+          for clock in seconds cpu; do
+            python scripts/experiment038_parallel_budget_report.py --artifacts "$RUNNER_TEMP/e038-budget" --clock "$clock" --output "$RUNNER_TEMP/e038-report"
+          done
+          mkdir -p "$RUNNER_TEMP/e038-report/data"
+          for shard in "$RUNNER_TEMP/e038-budget"/e038-phs-budget-*; do
+            name=$(basename "$shard")
+            (cd "$shard" && zip -qr "$RUNNER_TEMP/e038-report/data/$name.zip" manifest.json events)
+          done
+          cp notes/experiments/experiment038-parallel-hs-extension.md "$RUNNER_TEMP/e038-report/README.md"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e038-phs-budget-reports
+          path: ${{ runner.temp }}/e038-report/
+          if-no-files-found: error
+      - run: bash scripts/experiment038_parallel_publish.sh "$RUNNER_TEMP/e038-report" results/gset/experiment038-patience300/full/refined/parallel-hs32/budget100s-48starts
