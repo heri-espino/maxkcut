@@ -36,6 +36,25 @@ jobs:
           OPENBLAS_NUM_THREADS: '2'
           OMP_NUM_THREADS: '2'
         run: python papers/applied-soft-computing/build_six_method_report.py
+      - name: Smoke-test generated LaTeX tables
+        working-directory: papers/applied-soft-computing
+        run: |
+          tmp="$(mktemp -d)"
+          cat > "$tmp/tables.tex" <<'TEX'
+          \documentclass[a4paper]{article}
+          \usepackage{booktabs}
+          \begin{document}
+          \input{generated/six-budgets.tex}
+          \par
+          \input{generated/six-quality.tex}
+          \par
+          \input{generated/six-pairs.tex}
+          \par
+          \input{generated/six-resources.tex}
+          \end{document}
+          TEX
+          pdflatex -interaction=nonstopmode -halt-on-error -file-line-error -output-directory="$tmp" "$tmp/tables.tex"
+          test -s "$tmp/tables.pdf"
       - name: Compile and render
         working-directory: papers/applied-soft-computing
         run: |

@@ -114,9 +114,21 @@ for b in range(len(weights)):
 def bootstrap(v):
     return np.quantile(weights@v,[.025,.975],axis=0)
 
-def tex_rows(name,rows):
-    (OUT/name).write_text("".join(" & ".join(map(str,r))+r" \\"+"\n" for r in rows),
-                          encoding="utf-8")
+def tex_table(name, rows, columns, header):
+    """Write a complete alignment, not a row fragment input inside tabular.
+
+    LaTeX's file-input machinery can leave tokens before booktabs' \noalign
+    when a row-only file ends just before \bottomrule in its caller.
+    Keeping the entire alignment in one file avoids that boundary.
+    """
+    assert len(header) == len(columns)
+    assert rows and all(len(row) == len(header) for row in rows)
+    lines = [r"\begin{tabular}{" + columns + "}", r"\toprule",
+             " & ".join(header) + r" \\", r"\midrule"]
+    lines.extend(" & ".join(map(str, row)) + r" \\" for row in rows)
+    lines.extend([r"\bottomrule", r"\end{tabular}"])
+    (OUT/name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+
 
 gmean=terminal.mean(axis=2)
 gmedian=np.median(terminal,axis=2)
@@ -137,8 +149,10 @@ for i,m in enumerate(METHODS):
     resource_rows.append([LABELS[i],f"{medcost['rounds'][i]:.1f}",
         f"{medcost['evaluations'][i]:.1f}",f"{medcost['wall'][i]:.6f}",
         f"{medcost['cpu'][i]:.6f}"])
-tex_rows("six-quality.tex",quality_rows)
-tex_rows("six-resources.tex",resource_rows)
+tex_table("six-quality.tex", quality_rows, "lrrrr",
+          ["Method", "Mean", r"95\% CI", "Median", "Best"])
+tex_table("six-resources.tex", resource_rows, "lrrrr",
+          ["Method", "Rounds", "Evaluations", "Wall", "CPU"])
 write_csv("six-quality.csv",["method","mean","ci95","median","best30"],quality_rows)
 write_csv("six-resources.csv",["method","rounds","evaluations","wall_s","cpu_s"],resource_rows)
 
@@ -152,7 +166,8 @@ for i,j in combinations(range(6),2):
     pair_rows.append([LABELS[i],LABELS[j],f"{d.mean():+.3f}",f"[{lo:+.3f}, {hi:+.3f}]",f"{w}/{t}/{l}"])
     pair_numeric.append([LABELS[i],LABELS[j],d.mean(),lo,hi,w,t,l])
 assert len(pair_rows)==15
-tex_rows("six-pairs.tex",pair_rows)
+tex_table("six-pairs.tex", pair_rows, "llrrr",
+          ["Method A", "Method B", "B minus A", r"95\% CI", "W/T/L"])
 write_csv("six-pairs.csv",["A","B","B_minus_A_pp","ci_low","ci_high","B_wins","ties","B_losses"],pair_numeric)
 
 plt.rcParams.update({"font.family":"STIXGeneral","mathtext.fontset":"stix",
@@ -235,7 +250,8 @@ for axis,points in [("evaluations",[1,10,32,96,100,300,1000,3000,10000,30000]),
             idx=np.searchsorted(grids[axis],v,side="right")-1
             assert grids[axis][idx]==v
             budget_rows.append([axis,f"{p:g}",*[f"{x:.3f}" for x in curves[axis][:,idx]]])
-tex_rows("six-budgets.tex",budget_rows)
+tex_table("six-budgets.tex", budget_rows, "llrrrrrr",
+          ["Axis", "Budget", *LABELS])
 write_csv("six-budgets.csv",["axis","budget",*LABELS],budget_rows)
 
 fig,ax=plt.subplots(figsize=(6.4,3.7),layout="constrained")

@@ -42,13 +42,7 @@ For each graph, start and method, the incumbent at a common budget is the maximu
 \caption{Graph-equal mean reference quality (\%) at common observed evaluation, elapsed-time and process-CPU budgets. Evaluations count directions or Lloyd assignments; clock budgets are in seconds. Stopped paths carry forward.}
 \label{tab:elapsed}
 \setlength{\tabcolsep}{4pt}
-\begin{tabular}{llrrrrrr}
-\toprule
-Axis & Budget & GW & KMeansNM & HS & CHS & PHS32 & PHS96\\
-\midrule
 \input{generated/six-budgets.tex}
-\bottomrule
-\end{tabular}
 \end{table*}
 
 \subsection{Terminal quality across all methods}
@@ -59,13 +53,7 @@ Table~\ref{tab:six-method-terminal} summarizes the patience-300 outcomes. The or
 \small
 \caption{Six-method terminal quality (\% of the feasible reference cut), 71 graphs and 30 paired starts. The interval is a 95\% graph-bootstrap interval for the graph-equal mean; median is the median of graphwise medians; best is the mean of graphwise best-of-30 values.}
 \label{tab:six-method-terminal}
-\begin{tabular}{lrrrr}
-\toprule
-Method & Mean & 95\% CI & Median & Best\\
-\midrule
 \input{generated/six-quality.tex}
-\bottomrule
-\end{tabular}
 \end{table*}
 
 \subsection{All pairwise comparisons}
@@ -76,13 +64,7 @@ The complete set of \(\binom{6}{2}=15\) contrasts is shown in Table~\ref{tab:all
 \small
 \caption{All 15 paired method contrasts in percentage points. Positive values favor method \(B\). The interval uses 10,000 common paired graph resamples; W/T/L counts graphwise wins, ties and losses for \(B\).}
 \label{tab:all-pairs}
-\begin{tabular}{llrrr}
-\toprule
-Method A & Method B & B minus A & 95\% CI & W/T/L\\
-\midrule
 \input{generated/six-pairs.tex}
-\bottomrule
-\end{tabular}
 \end{table*}
 
 \begin{figure*}[t]
@@ -100,13 +82,7 @@ The terminal stopping policies have different costs. In the parallel methods, 30
 \small
 \caption{Terminal resource summaries, all six methods. Each entry is the median across 71 graphwise medians. Rounds are attempts or complete batches; evaluations are individual directions or Lloyd assignments. Clocks are in seconds.}
 \label{tab:six-resources}
-\begin{tabular}{lrrrr}
-\toprule
-Method & Rounds & Evaluations & Wall & CPU\\
-\midrule
 \input{generated/six-resources.tex}
-\bottomrule
-\end{tabular}
 \end{table*}
 
 \begin{figure*}[t]
