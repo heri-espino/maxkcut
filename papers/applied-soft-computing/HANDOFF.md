@@ -7,3 +7,7 @@ Frozen evidence: original unified manuscript commit 2713fd1ebff0a39f278556b4dffd
 ## Expanded manuscript revision
 
 Restored the original unified mathematical results, full experimental methodology and findings into separate numbered section files, within the CAS template. Added GW, KMeansNM and CHS algorithm descriptions; retained the existing six target-journal citations. The historical five-section draft remains available at 08640cb7962ffb9e4174bdff03d096c629d4d40d. All 15 formal statement blocks checked against the pinned source; original data and figure blobs untouched. See DEVELOPMENT.md for pending studies and section-specific work. Rebuild PDF; inspect logs and all pages before actual submission.
+
+## CAS compilation recovery
+
+Run 48942877304 generated 18 pages but publication failed because eq:gw-edge-inequality was labeled inside an unnumbered display. All 28 citation keys were present and resolved in the final LaTeX pass. Number both the GW edge inequality and the similarly labeled arrangement bound, break the benchmark definition into two aligned lines, and preflight citations and common unnumbered-display labels before compiling. No mathematical claims, numerical data, or template files changed. The CAS front-matter overfull-box warning and visual review still need attention.
