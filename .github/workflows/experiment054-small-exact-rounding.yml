@@ -1,0 +1,61 @@
+name: Experiment054 - small exact rounding
+on:
+  push:
+    branches: [experiment054-small-exact-rounding]
+    paths: ['.github/workflows/experiment054-small-exact-rounding.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+# The initial replacement intentionally shares E053's group to cancel the
+# superseded run 48928476573 as requested. Later manual runs use E054's own group.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'experiment053-g1-global-hyperplane' || 'experiment054-small-exact-rounding' }}
+  cancel-in-progress: true
+jobs:
+  compute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONPATH: src:scripts
+      NUMBA_NUM_THREADS: '2'
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /papers/eva-rank-collapse/numerical_results.json
+            /results/small/experiment054-small-exact-rounding/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' cvxpy threadpoolctl
+      - run: python -u scripts/experiment054_small_exact.py --test
+      - run: python -u scripts/experiment054_small_exact.py --smoke --starts 1 --patience 5 --cap 20 --out "$RUNNER_TEMP/e054-smoke" --archive "$RUNNER_TEMP/e054-smoke-raw"
+      - name: Run full pilot
+        run: python -u scripts/experiment054_small_exact.py --out "$RUNNER_TEMP/e054" --archive "$RUNNER_TEMP/e054-raw"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e054-complete-trajectories
+          path: |
+            ${{ runner.temp }}/e054/
+            ${{ runner.temp }}/e054-raw/
+          retention-days: 90
+          if-no-files-found: warn
+      - name: Publish verified compact results on experiment branch
+        run: |
+          set -euo pipefail
+          target="results/small/experiment054-small-exact-rounding/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$target"
+          cp -a "$RUNNER_TEMP/e054/." "$target/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive E054 exhaustive and six-method small-graph results"
+          git push origin HEAD:experiment054-small-exact-rounding
