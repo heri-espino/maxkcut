@@ -1,3 +1,5 @@
+**Experiment054 Windows replication:** user requested all 13 small graphs on PCAG103A-13. Hosted run 48931638484 completed; preserve its results. Separate Windows timing and durable raw archive, 30 paired starts, exhaustive integer Max-Cut, identical protocol. Verify coverage before publication; no merge. [Protocol](notes/experiments/experiment054-small-exact-rounding.md).
+
 **Experiment054 — small exact rounding:** [protocol and handoff](notes/experiments/experiment054-small-exact-rounding.md). User requested replacement of E053 G1; initial workflow shares E053 concurrency group to cancel its active run. 13 small graphs, exhaustive integer optimum, fixed EVA rank rule, six paired methods, strict LP diagnostics, hosted runner. No merge.
 
 **Experiment053 — G1 fixed-factor global hyperplane pilot:** [protocol and handoff](notes/experiments/experiment053-g1-global-hyperplane.md). Original SHA-verified E002 factor, six paired E038 arms, global strict-margin MILP with explicit unresolved status and two-hour budget, PCAG103A-13 only. No G1 EVA solves, no exact certificate claim, no merge. Execution pending.

@@ -15,3 +15,6 @@ Python 3.12; install numpy>=1.26,<2.4 scipy>=1.12,<2 numba>=0.61,<0.69 cvxpy thr
 
 ## Handoff
 Execution prospective until workflow completes. Read manifest per graph and aggregate; check exact optima, LP statuses, all 2340 method/start rows, and cap counts before any publication claims. If strict optimum is not certified, keep unresolved status and consider rational LP certificates later. Do not restart E053 without authorization.
+
+## Windows full replication (user requested)
+Hosted pilot run 48931638484 completed successfully; all 13 graphs attained the exact combinatorial optimum with a verified strict separator. Preserve that immutable output. Reexecute the identical 13 graph seeds and 2340 trajectories on PCAG103A-13 using existing Conda, up to 16 Numba threads, single BLAS threads, serial trajectories. No new graph families or changes to patience, cap, solver or seeds. Persist raw and compact outputs under the runner user's maxkcut-archives/experiment054/run-ID-attempt; upload both, and publish a distinct windows-run-ID-attempt folder only after validating graph input equality, exact optima equality, machine identity, and complete coverage. Windows timing is separate from hosted timing. No merge. 180-minute workflow cap. The LP reference remains cut-descending for n>10; exact combinatorial enumeration is complete for every graph.

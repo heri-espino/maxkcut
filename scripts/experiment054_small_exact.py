@@ -194,7 +194,7 @@ def run(out,archive,starts,patience,cap,lp_limit,smoke=False):
             dump(out/"manifest.json",dict(graphs=graphs,complete=False,starts=starts,patience=patience,cap=cap,
                     lp_limit=lp_limit,threads=numba.get_num_threads()))
     dump(out/"manifest.json",dict(graphs=graphs,complete=True,starts=starts,patience=patience,cap=cap,
-        lp_limit=lp_limit,threads=numba.get_num_threads(),python=platform.python_version(),
+        lp_limit=lp_limit,threads=numba.get_num_threads(),machine=platform.node(),platform=platform.platform(),python=platform.python_version(),
         numpy=np.__version__,scipy=scipy.__version__,numba=numba.__version__,
         sources={str(p):hashlib.sha256(p.read_bytes()).hexdigest() for p in
                  [Path(__file__),Path(h.__file__),Path("scripts/experiment038_hs96_kernel.py")]}))
