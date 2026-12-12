@@ -1,0 +1,48 @@
+\section{Directional optimality and the induced fitness landscape}
+
+\subsection{The hyperplane-realizable landscape}
+
+The finite set \(\Hfam\) is the natural state space for rounding with a fixed factor. Equip it with the cut objective \(\cut\). A chosen tangent direction \(u\) induces an ordered path through the cells of \(\mathcal A(Y)\), and therefore an ordered finite sequence of cuts. A sweep selects the best cut on that path.
+
+When all event angles are distinct, consecutive interval sign vectors differ in exactly one coordinate. If several vertices cross at the same angle, the adjacent open intervals differ by the corresponding group of coordinates. Thus the path is related to the Hamming graph on sign vectors, but its transitions and neighborhoods are determined by the geometry of the fixed embedding rather than by arbitrary single-vertex proposals.
+
+This is a fitness-landscape viewpoint: configurations are cuts, the objective assigns a fitness value, and a neighborhood structure specifies which configurations can be reached by a move. The general language of configurations, neighborhoods, and local optima is standard in the study of fitness landscapes; see, for example, Rodriguez-Fernandez \citep{rodriguez2021fitness}. Here the neighborhood is induced by great-semicircle sweeps. It is not the same as the usual one-flip neighborhood used in classical graph-partition local search.
+
+\begin{definition}[Directional stationarity]
+A normal \(r\) is directionally stationary with respect to a set \(\mathcal U\subseteq\SSph(r^\perp)\) if
+\[
+  \operatorname{Sweep}(r,u)=F_Y(r)
+  \qquad\text{for every }u\in\mathcal U.
+\]
+\end{definition}
+
+\begin{theorem}[Stationarity over all tangent directions]
+Let \(r\) lie in a full-dimensional cell of \(\mathcal A(Y)\). If \(r\) is directionally stationary with respect to every \(u\in\SSph(r^\perp)\), then
+\[
+  F_Y(r)=\max_{C\in\Hfam}\cut(C).
+\]
+In other words, exhaustive directional stationarity is equivalent to global optimality within the hyperplane-realizable family \(\Hfam\).
+\end{theorem}
+
+\begin{proof}
+Let \(C\in\Hfam\) be any hyperplane-realizable cut and choose a normal \(s\) in the interior of a cell inducing \(C\). Replace \(s\) by \(-s\), if necessary, so that \(\inner{r}{s}\geq0\). If this inner product is zero, perturb \(s\) slightly toward \(r\). Since \(s\) is in the interior of its cell, the perturbation can be chosen small enough to preserve the induced cut while making the inner product strictly positive.
+
+If the resulting normal is \(r\), then \(C\) is the incumbent cut. Otherwise it has a representation
+\[
+  s=r\cos\theta+u\sin\theta
+\]
+for some \(\theta\in(0,\pi/2)\) and \(u\in\SSph(r^\perp)\). The cut \(C\) is therefore encountered on the open semicircle associated with \(u\). Directional stationarity in every tangent direction implies \(\cut(C)\leq F_Y(r)\). Since \(C\) was arbitrary, \(r\) is globally optimal over \(\Hfam\).
+\end{proof}
+
+\begin{corollary}[Rank-two case]
+If \(d=2\) and \(r\) lies in a full-dimensional cell of \(\mathcal A(Y)\), a single great-semicircle sweep enumerates every full-dimensional hyperplane-realizable cut, up to complementation. Consequently, one exact sweep returns a maximum cut in \(\Hfam\).
+\end{corollary}
+
+\begin{proof}
+For \(d=2\), the tangent space \(r^\perp\) is one-dimensional. Fix either unit tangent \(u\). As \(\theta\) ranges over \((-\pi/2,\pi/2)\), the normal \(r\cos\theta+u\sin\theta\) ranges over the open hemisphere centered at \(r\). Every unoriented hyperplane normal has an orientation in this hemisphere, apart from the equator; any full-dimensional cell meeting the equator also meets the open hemisphere. Thus every hyperplane-realizable cut is encountered.
+\end{proof}
+
+\begin{remark}[What directional stationarity does not imply]
+For \(d>2\), one selected great semicircle is only a one-dimensional subset of the sphere. A finite set of sampled tangent directions can therefore miss cells containing better hyperplane-realizable cuts. Even exhaustive optimality over \(\Hfam\) need not imply optimality over all \(2^{n-1}\) graph cuts, because a fixed low-dimensional embedding may not represent every bipartition.
+\end{remark}
+

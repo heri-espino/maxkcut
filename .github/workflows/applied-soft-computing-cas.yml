@@ -1,0 +1,91 @@
+name: Compile Applied Soft Computing CAS manuscript
+on:
+  push:
+    branches: [paper/applied-soft-computing-cas]
+    paths: ['papers/applied-soft-computing/**', '.github/workflows/applied-soft-computing-cas.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: applied-soft-computing-cas
+  cancel-in-progress: true
+jobs:
+  compile:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - name: Install TeX Live
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-publishers texlive-fonts-recommended poppler-utils
+      - name: Validate citations and equation labels
+        run: python3 papers/applied-soft-computing/check_references.py
+      - name: Audit archived parallel terminal summaries
+        run: python3 papers/applied-soft-computing/analyze_parallel.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install report dependencies
+        run: python -m pip install numpy==2.2.6 matplotlib==3.10.8
+      - name: Reconstruct six-method figures and tables
+        env:
+          OPENBLAS_NUM_THREADS: '2'
+          OMP_NUM_THREADS: '2'
+        run: python papers/applied-soft-computing/build_six_method_report.py
+      - name: Smoke-test generated LaTeX tables
+        working-directory: papers/applied-soft-computing
+        run: |
+          tmp="$(mktemp -d)"
+          cat > "$tmp/tables.tex" <<'TEX'
+          \documentclass[a4paper]{article}
+          \usepackage{booktabs}
+          \begin{document}
+          \input{generated/six-budgets.tex}
+          \par
+          \input{generated/six-quality.tex}
+          \par
+          \input{generated/six-pairs.tex}
+          \par
+          \input{generated/six-resources.tex}
+          \end{document}
+          TEX
+          pdflatex -interaction=nonstopmode -halt-on-error -file-line-error -output-directory="$tmp" "$tmp/tables.tex"
+          test -s "$tmp/tables.pdf"
+      - name: Compile and render
+        working-directory: papers/applied-soft-computing
+        run: |
+          kpsewhich elsarticle-num.bst
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+          test -s main.pdf
+          if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|Package natbib Warning: There were undefined citations' main.log; then exit 1; fi
+          pdfinfo main.pdf
+          pdffonts main.pdf
+          mkdir -p rendered
+          pdftoppm -r 110 -png main.pdf rendered/page
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: applied-soft-computing-cas
+          path: |
+            papers/applied-soft-computing/main.pdf
+            papers/applied-soft-computing/main.log
+            papers/applied-soft-computing/main.bbl
+            papers/applied-soft-computing/rendered/
+            papers/applied-soft-computing/generated/
+            papers/applied-soft-computing/figures/six-*
+          if-no-files-found: warn
+      - name: Publish draft PDF
+        if: github.event_name == 'push'
+        run: |
+          git fetch origin "$GITHUB_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" || exit 0
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/generated/ papers/applied-soft-computing/figures/six-*
+          git diff --cached --quiet && exit 0
+          git commit -m "Compile CAS manuscript PDF [pdf-build]"
+          git push origin "HEAD:$GITHUB_REF"

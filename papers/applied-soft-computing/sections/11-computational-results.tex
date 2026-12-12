@@ -1,0 +1,122 @@
+\section{Computational results}
+\subsection{G-set studies and scope}
+The principal comparison uses the completed six-method fresh-EVA archive \citep{e038phs96}: 71 graphs, 30 matched starts per graph and 12,780 trajectories. All six methods share the newly constructed factor and initial partition within each graph/start. The original four-method controlled timing replay and frozen-factor PHS32 extension remain separate historical experiments. The earlier four-method terminal means were 93.877\%, 93.824\%, 95.386\% and 95.514\% for GW, KMeansNM, HS and CHS, respectively. Their original plots and full dashboards remain available \citep{dashitermean,dashitermedian,dashruntimeold,dashsecondsmean,dashsecondsmedian}. The new figures are reconstructed exclusively from the six-method archive, rather than splicing clocks or factors across studies.
+
+\subsection{Six-method convergence profiles}
+\label{sec:parallel-six}
+Figures~\ref{fig:attempt-mean}--\ref{fig:seconds-median} show all six methods over completed evaluations and elapsed wall time. An evaluation is one direction for GW, HS or CHS, one Lloyd assignment for KMeansNM, and an individual direction within a completed batch for PHS32 or PHS96. The axis counts these heterogeneous operations; equal counts are not equal arithmetic work. The entire batch's incumbent is credited only at its completion. Process CPU and algorithm-specific round/batch curves are included separately in the supplementary numerical files.
+
+For each graph, start and method, the incumbent at a common budget is the maximum recorded cut through the last fully completed attempt or batch. Stopped trajectories carry their last incumbent forward. At zero all methods receive only the shared initial cut, even when the process clock has zero-length increments. No candidate interpolation or partial batch credit is used. The grids include zero, selected common reporting budgets and the maximum observed trajectory horizon on each axis. A symmetric logarithmic axis displays early and late search. Mean bands are pointwise 95\% paired graph-bootstrap intervals, using 10,000 common resamples; median bands are the IQR across graphwise medians. All paths are checked against their archived SHA-256 manifests and patience-300 terminal policies. These are observed-budget comparisons of the recorded runs, not new equal-resource experiments.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.82\textwidth]{figures/six-evaluations-mean.pdf}
+\caption{Graph-equal mean incumbent quality versus completed directions or Lloyd assignments, all six methods. Shading: pointwise 95\% paired graph-bootstrap intervals. Batch results are credited only after all directions in the batch finish.}
+\label{fig:attempt-mean}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.82\textwidth]{figures/six-evaluations-median.pdf}
+\caption{Median of graphwise medians versus completed directions or Lloyd assignments, all six methods. Shading: IQR across graphwise medians.}
+\label{fig:attempt-median}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.82\textwidth]{figures/six-wall-mean.pdf}
+\caption{Graph-equal mean incumbent quality versus recorded elapsed search time, all six methods. Shading: pointwise 95\% graph-bootstrap intervals. The clock excludes initial factor construction and warm-up.}
+\label{fig:seconds-mean}
+\end{figure*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.82\textwidth]{figures/six-wall-median.pdf}
+\caption{Median of graphwise medians versus recorded elapsed search time, all six methods. Shading: IQR across graphwise medians, not a confidence interval.}
+\label{fig:seconds-median}
+\end{figure*}
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Graph-equal mean reference quality (\%) at common observed evaluation, elapsed-time and process-CPU budgets. Evaluations count directions or Lloyd assignments; clock budgets are in seconds. Stopped paths carry forward.}
+\label{tab:elapsed}
+\setlength{\tabcolsep}{4pt}
+\input{generated/six-budgets.tex}
+\end{table*}
+
+\subsection{Terminal quality across all methods}
+Table~\ref{tab:six-method-terminal} summarizes the patience-300 outcomes. The ordering of graph-equal terminal means is KMeansNM, GW, HS, CHS, PHS32 and PHS96, from lowest to highest. Mean best-of-30 quality has a different ordering for the two baseline methods: KMeansNM exceeds GW even though GW has the higher mean and median. The centroid-guided sweep modestly improves upon random sweeping, while the parallel variants attain higher terminal means under their larger directional budgets. These differences are descriptive of this benchmark and stopping policy.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Six-method terminal quality (\% of the feasible reference cut), 71 graphs and 30 paired starts. The interval is a 95\% graph-bootstrap interval for the graph-equal mean; median is the median of graphwise medians; best is the mean of graphwise best-of-30 values.}
+\label{tab:six-method-terminal}
+\input{generated/six-quality.tex}
+\end{table*}
+
+\subsection{All pairwise comparisons}
+The complete set of \(\binom{6}{2}=15\) contrasts is shown in Table~\ref{tab:all-pairs}; no method is treated as the sole reference baseline. Each difference uses paired graph means from the same factor and starts. For methods \(A,B\), the difference is the graph-equal mean of \(Q_B-Q_A\); the wins, ties and losses refer to \(B\) across graphwise means, not individual trajectories. The 95\% bootstrap intervals are pointwise, not adjusted for multiple comparisons. Figure~\ref{fig:pairwise-gains} presents the corresponding antisymmetric matrix of mean differences.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{All 15 paired method contrasts in percentage points. Positive values favor method \(B\). The interval uses 10,000 common paired graph resamples; W/T/L counts graphwise wins, ties and losses for \(B\).}
+\label{tab:all-pairs}
+\input{generated/six-pairs.tex}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.63\textwidth]{figures/six-pairwise-gains.pdf}
+\caption{Graph-equal terminal mean differences for every ordered method pair, row minus column, in percentage points. Positive entries favor the row method.}
+\label{fig:pairwise-gains}
+\end{figure*}
+
+\subsection{Computational resource use}
+The terminal stopping policies have different costs. In the parallel methods, 300 unsuccessful batches correspond to 9,600 or 28,800 directions, respectively. The two sequential sweep methods each scan multiple cut intervals per direction; KMeansNM instead uses a centroid update and assignment. Consequently neither rounds nor evaluations alone measure computational effort. Table~\ref{tab:six-resources} reports medians of graphwise medians for all six methods, with wall time and process CPU distinguished. CPU time can exceed elapsed time for parallel work; zero CPU summaries reflect the clock's limited resolution. The common-budget table and convergence profiles complement these terminal summaries.
+
+\begin{table*}[t]
+\centering
+\small
+\caption{Terminal resource summaries, all six methods. Each entry is the median across 71 graphwise medians. Rounds are attempts or complete batches; evaluations are individual directions or Lloyd assignments. Clocks are in seconds.}
+\label{tab:six-resources}
+\input{generated/six-resources.tex}
+\end{table*}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.76\textwidth]{figures/six-quality-cost.pdf}
+\caption{Terminal mean reference quality versus median elapsed search time (median of graphwise medians), all six methods. The horizontal axis is logarithmic. This descriptive summary combines two different aggregate statistics and does not represent a common-time convergence curve or a paired speedup estimate.}
+\label{fig:quality-cost}
+\end{figure*}
+
+Figure~\ref{fig:quality-cost} summarizes the terminal quality--cost trade-off without choosing a preferred algorithm or a particular budget. The best terminal mean occurs for PHS96, whereas KMeansNM has the lowest median elapsed time. PHS32 and PHS96 achieve 95.825\% and 95.952\%, respectively, with median completed direction counts of 13,216 and 38,736. Their median elapsed times are 0.573 and 1.741 s. The corresponding difference of 0.127 percentage points is obtained under different search efforts. Comparisons at a specified observed budget should instead be read from the common-budget table or the appropriate convergence curve.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.92\textwidth]{figures/hs96-mean-quality.pdf}
+\caption{Archived per-graph mean reference-normalized quality for the six fresh-EVA methods.}
+\label{fig:hs96-pergraph}
+\end{figure*}
+
+\subsection{Historical frozen-factor extension: PHS32}
+\label{sec:parallel-historical}
+The completed Experiment038 extension \citep{e038phs32} uses the 71 original frozen factors and 30 matched archived starts. PHS32 evaluates 32 directions per batch from a common incumbent, stopping after 300 consecutive nonimproving batches (9,600 directions) or 5,000 batches. The sequential comparators retain their original stopping rules, so the terminal comparison is not equal-direction or equal-resource. The extension used eight graph workers with four Numba threads each on PCAG103A-13; the original controlled serial replay used a different concurrency configuration. We therefore do not interpret historical clock differences as a controlled parallel speedup.
+
+PHS32 attained a graph-equal terminal mean of 95.825\%, a median of graphwise medians of 97.031\%, and a mean best-of-30 of 96.564\%. The paired graph-bootstrap difference from HS was 0.439 percentage points (95\% interval 0.373--0.509; 68 wins, three ties and no losses); from CHS it was 0.311 points (0.251--0.373; 66 wins, three ties and two losses). PHS32 completed a mean of 457.284 batches, or 14,633.074 individual directions, per trajectory. The extension reports mean elapsed search time of 4.017 s, measured in its own environment. The separate 100-second/48-start budget study is not pooled with this patience-based comparison.
+
+
+\subsection{Instance-specific quality bounds}
+In the spirit of Rodriguez-Fernandez et al. \citep{rodriguez2020}, a certified upper bound \(U\ge\OPT(G)\) gives a lower bound on the shifted approximation ratio:
+\[
+ \frac{\cut(x)-\Wneg}{\OPT(G)-\Wneg}
+ \ge\frac{\cut(x)-\Wneg}{U-\Wneg},
+ \qquad \cut(x)-\Wneg>0.
+\]
+The numerical EVA primal objective is not automatically a certified upper bound. A feasible best-known cut is instead a lower bound on the optimum. Consequently, the reference percentages in our tables are descriptive quality scores, not guaranteed approximation ratios.
+
+
+\subsection{Scope of remaining comparisons}
+The results above concern completed G-set experiments. Larger SNAP/DIMACS10 experiments, independently constructed-factor sensitivity, independent-plane controls and common post-refinement remain separate studies. The observed-budget curves do not establish controlled equal-resource speedups across different hardware or concurrency regimes.

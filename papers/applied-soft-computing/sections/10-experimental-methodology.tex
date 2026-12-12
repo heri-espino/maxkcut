@@ -1,0 +1,103 @@
+\section{Computational methodology}
+\subsection{Benchmark data and compared algorithms}
+\paragraph{G-set.}
+We use all 71 G-set graphs (G1--G67, G70, G72, G77, G81), with 800--20,000 vertices, unit signed or positive weights, and random, toroidal and nearly planar generator families \citep{gset}. The latter label does not certify planarity. The earlier study \citep{rodriguez2020} excluded seven graphs because its selected solvers did not complete the SDP solves. Numerical EVA factors are available for all 71 graphs here. Each graph has 30 paired Gaussian starts, identical initial cuts and a shared frozen factor across the four methods. Gaussian proposal streams are coupled by graph, start and attempt for the stochastic methods. We do not perform discrete post-refinement.
+
+\paragraph{Comparators.}
+Repeated GW samples independent isotropic normals and retains the largest cut. Hyperplane Sweep (HS) samples a tangent and accepts a strict cut improvement from the arc search. KMeansNM begins with antipodal centers \(r_0,-r_0\), so its initial partition agrees with GW away from ties; it alternates normalized cluster sums and maximum-inner-product assignments, retaining the largest signed cut visited. Empty or vanishing clusters use a random-row fallback. GW, HS and Centroid Hyperplane Sweep (CHS) use patience 300 consecutive nonimproving attempts, a 5,000-attempt cap and tolerance \(10^{-8}\). KMeansNM can also terminate at stable assignments.
+
+
+\subsection{Baseline rounding procedures}
+\paragraph{Repeated Goemans--Williamson.}
+Given the shared initial normal \(r_0\), an independent standard Gaussian \(z_t\) defines a new unit normal \(r_t=z_t/\norm{z_t}\). Its labels are evaluated using \eqref{eq:rounding-map}. The incumbent is replaced only if the cut exceeds the recorded best by the acceptance tolerance. One proposal scores a single cut and costs \(O(nd+m)\) operations; the Gaussian draw and normalization cost \(O(d)\).
+
+\begin{algorithm}[t]
+\caption{Repeated random GW rounding}
+\label{alg:gw-baseline}
+\begin{algorithmic}[1]
+\Require Graph \(G\), factor \(Y\), initial normal \(r_0\)
+\Require Attempt cap \(T\), patience \(L\), tolerance \(\tau\)
+\State \(x^\star\gets x(r_0),\ C^\star\gets\cut(x^\star)\)
+\State \(f\gets0\)
+\For{\(t=1,\ldots,T\)}
+ \State Draw \(z\sim N(0,I_d)\)
+ \State \(x'\gets x(z/\norm{z})\)
+ \State \(C'\gets\cut(x')\)
+ \If{\(C'>C^\star+\tau\)}
+  \State \(C^\star\gets C',\ x^\star\gets x',\ f\gets0\)
+ \Else
+  \State \(f\gets f+1\)
+ \EndIf
+ \If{\(f\geq L\)} \State \textbf{break} \EndIf
+\EndFor
+\State \Return \((x^\star,C^\star)\)
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Normalized spherical two-means (KMeansNM).}
+This comparator follows clustering-based rounding \citep{rodriguez2020}. Initialize the two unit centers with \(r_0,-r_0\). Assign each embedded row to its larger inner-product center, then replace each center by the normalized sum of its assigned rows. This is a spherical Lloyd iteration: for fixed centers it maximizes the sum of assigned inner products, and for fixed assignments the normalized sums maximize the same criterion (when nonzero). Equivalently it minimizes the sum of squared Euclidean distances to unit centers. Neither criterion is the weighted Max-Cut objective in general. We therefore score every visited partition using the original signed edge weights and retain the best cut, independently of whether the clustering objective improves.
+
+\begin{algorithm}[t]
+\caption{Spherical two-means rounding (KMeansNM)}
+\label{alg:kmeansnm}
+\begin{algorithmic}[1]
+\Require Graph \(G\), factor \(Y\), initial normal \(r_0\)
+\Require Attempt cap \(T\) and recorded stopping policy
+\State \(c_+\gets r_0,\ c_-\gets-r_0\)
+\State \(x\gets x(r_0),\ x^\star\gets x\)
+\State \(C^\star\gets\cut(x)\)
+\For{\(t=1,\ldots,T\)}
+ \State Compute normalized sums of rows in each cluster
+ \State Use the specified random-row fallback if needed
+ \State Assign \(x'\) by maximum inner product
+ \State \(C'\gets\cut(x')\)
+ \If{\(C'\) strictly improves the recorded incumbent}
+  \State \((x^\star,C^\star)\gets(x',C')\)
+ \EndIf
+ \If{labels stabilize or stopping policy is met}
+  \State \textbf{break}
+ \EndIf
+ \State \(x\gets x'\)
+\EndFor
+\State \Return \((x^\star,C^\star)\)
+\end{algorithmic}
+\end{algorithm}
+
+The pseudocode describes the comparator's mathematical steps; the archived implementation determines the exact fallback RNG, tie and tolerance handling. An assignment and centroid update each cost \(O(nd)\), and scoring costs \(O(m)\). Empty or vanishing clusters use the recorded random-row fallback rather than silently discarding vertices. The clustering state can continue to evolve even when the cut incumbent does not improve.
+
+\subsection{Sweep implementations and planned extensions}
+\paragraph{Centroid Hyperplane Sweep.}
+Let \(A_\pm=\{i:x_i(r)=\pm1\}\), and set
+\[
+ c_\pm=\frac{\sum_{i\in A_\pm}y_i}{\norm{\sum_{i\in A_\pm}y_i}},
+ \qquad q=\frac{c_+-c_-}{\norm{c_+-c_-}}.
+\]
+The difference of the centroids defines their assignment hyperplane, since \(y_i^\top c_+>y_i^\top c_-\) precisely when \(y_i^\top(c_+-c_-)>0\). Following a successful attempt, CHS uses \(u=P_rq/\norm{P_rq}\), \(P_r=I_d-rr^\top\). The first attempt and attempts following rejection use a random tangent. Undefined centroids or degenerate tangents trigger the random fallback, with an orthogonal basis direction as the final safeguard. Clustering determines the search plane, not the accepted angle: the sweep maximizes the original weighted cut instead of the clustering distortion.
+
+\paragraph{SNAP and DIMACS10 (historical study plan; pending).}
+The following protocol documents the original planned larger-graph comparison. It is provisional and must be reconciled with the final audited execution manifests before results are inserted.
+A larger benchmark is being prepared from SNAP \citep{snap2014} and DIMACS10 via SuiteSparse \citep{suitesparse}. The planned 15 instances include social networks com-Amazon, com-DBLP, com-Youtube and com-LiveJournal, random geometric and Delaunay graphs, and large mesh and trace instances. Twelve factors have been designated for initial evaluation; three further factors remain pending in the study plan. The intended five-arm comparison uses 48 paired starts and PHS with 32 proposals per batch in addition to the four preceding methods. Factors use the prescribed width; memory-intensive factors may use row-scaled int16 storage instead of float64. Computation uses float64; positive row scales cancel in signs and event ratios but are restored in centroid computations. Quantization changes the decoded embedding and is not a claim of equivalence to the unquantized factor.
+
+Stochastic policies stop after 100 consecutive nonimproving individual proposals, or when both 1,000 individual proposals and 100 active wall seconds have elapsed, or at a certified cut bound; the safety cap is 10,000 rounds. KMeansNM may stop at stable labels. PHS counts individual proposals in batches of 32; failed batches increment patience by 32, with at most 31 overshoot. All candidates are credited at batch completion. This protocol differs from the completed G-set study and its results are not yet reported.
+
+\subsection{Computational environment and statistics}
+We report differences in quality and elapsed search time rather than treating statistical significance alone as practical importance \citep{eftimov}. The paired bootstrap used here is not an implementation of the statistical ranking procedure in that reference.
+The G-set controlled replay ran on a Windows 11 x64 university VM (PCAG103A-13), reported to expose 32 logical processors, with Python 3.12.15, NumPy 2.5.4, Intel MKL 2026.2 and Numba-compiled event scans. Sixteen concurrent graph workers used one numerical-library thread each. Within each start, methods ran serially in rotated order. The exact CPU model and installed RAM require confirmation; they are not in the timing manifest. The large-graph protocol uses CPU-only Numba and up to 32 threads within a trajectory, with memory-adaptive subbatches. No GPU acceleration is assumed.
+
+All 8,520 replayed G-set trajectories were verified against the archived paths. Time zero is the shared initial cut. Elapsed measurements include online random proposals, initial and subsequent centroid updates, scoring, verification, acceptance, stopping checks and in-memory recording. Factor loading, shared setup, JIT warm-up, external auditing and I/O are excluded. The measured times are rounding times, not end-to-end SDP times or isolated single-core benchmarks. Process CPU time is supplementary: the smallest observed positive Windows CPU increment was 15.625 ms despite nominal 100 ns resolution, with 978 zero-total-CPU trajectories and 3,251,836 zero per-attempt increments.
+
+For graph \(g\), start \(s\), method \(h\) and elapsed search time \(t\), write \(B_{gsh}(t)\) for the best cut among completed attempts and \(R_g>0\) for the frozen reference cut. Define
+\begin{align*}
+ Q_{gsh}(t)&=100 B_{gsh}(t)/R_g,\\
+ \overline Q_h(t)&=\frac1{71}\sum_g\frac1{30}\sum_s Q_{gsh}(t).
+\end{align*}
+Reference cuts are best-known feasible cuts except where certified optimal, so these percentages are not certified approximation ratios. Final incumbents carry forward after termination; no interpolation or future work is credited. The median is the median of graphwise medians; best-of-30 is the graph-equal mean of maxima. Mean and paired-difference pointwise 95\% intervals use 10,000 common graph-bootstrap resamples; individual-graph intervals use 2,000 start resamples. For the benchmark median, the interquartile range is the interval between the 25th and 75th percentiles of the 71 graphwise medians at each reporting point; it is not an average of within-graph IQRs and is not a confidence interval. For the benchmark mean, the graph is the resampling unit: the same 10,000 resamples of the 71 graphs are used for every method and reporting point. Each selected graph contributes its mean over the 30 starts. The pointwise bands are the 2.5th and 97.5th percentiles of these bootstrap means. The curves are conditional on one frozen factor per graph and on the common stopping policy. Inference is descriptive for this benchmark rather than a random population of all graphs.
+
+For the iteration-indexed analysis, \(B_{gsh}(k)\) is the incumbent after \(k\) post-initial attempts, with \(k=0\) denoting the common initial partition. If a trajectory terminates before \(k\), its last incumbent is carried forward. For the elapsed-time analysis, only attempts completed by the specified time are credited; the timing replay is separate from the historical elapsed-time measurement. In both analyses the maximum observed trajectory horizon, rather than the nominal 5,000-attempt safety cap, determines the final plotted point. The mean and median are computed separately, and their uncertainty or dispersion summaries are not interchangeable.
+
+\subsection{Parallel G-set extensions}
+Two completed parallel protocols are kept separate from the four-method controlled replay. The frozen-factor extension \citep{e038phs32} adds PHS32 to the historical 71-graph, 30-start study, retaining archived starts and factors. The later six-arm fresh-EVA study \citep{e038phs96} constructs a common new factor per graph and reruns all six rounding methods for 30 paired starts. In the latter protocol, initial normals are generated in the same graph/start namespace, each method starts from the same partition, and proposals are generated online. Batch widths are 32 and 96, with patience counted in unsuccessful batches rather than individual directions; the cap is 5,000 rounds. The archived driver checks the signed edge score of every stored partition, verifies recorded normals against the factor, and checks each parallel incumbent against the maximum of its batch candidate cuts and its previous incumbent. The driver records cumulative elapsed and process CPU clocks after completed attempts; initialization, factor construction and kernel warm-up precede the timed loop. The fresh-factor manifests inspected for G1, G11 and G81 specify PCAG103A-15, 32 Numba threads and distinct historical/current factor hashes. The full coverage file and per-graph policy summaries establish 71 complete graphs, 30 starts each. We retain exact archive paths and the compact per-start policy records for reproducibility. No new optimization is performed during manuscript preparation.
+
+
+\subsection{Six-method trajectory reconstruction}
+The six-method convergence analysis reads the archived compact best, candidate-cut, elapsed-time, CPU-time and interval arrays for every graph/start/method. Each file's SHA-256 is checked against its source manifest; all 12,780 terminal cuts, clocks and attempt counts are compared against the patience-300 policy CSV. The evaluation axis counts individual directions or Lloyd assignments, with batch updates credited at the end of a batch. The round axis counts completed attempts or batches. We use integer nanosecond clock coordinates internally, right-sided lookup of completed work, and a common initial state at zero. The paired graph-bootstrap draws are shared across methods, budgets and all 15 terminal contrasts. Pointwise intervals are not simultaneous or multiplicity-adjusted. The exact source, numerical plotting arrays, CSV tables and report-generation code accompany the manuscript.

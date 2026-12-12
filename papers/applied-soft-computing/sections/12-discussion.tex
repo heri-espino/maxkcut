@@ -1,0 +1,15 @@
+\section{Discussion and limitations}
+
+The event-driven sweep exactly solves a restricted problem: it maximizes the cut value over the open arrangement cells intersected by one selected great semicircle, together with the incumbent. It does not optimize over the entire sphere in one call. Repeated tangent sampling improves exploration but provides no finite-sample certificate that every better cell has been found. Exhaustive stationarity over all tangent directions is equivalent to optimality within the hyperplane-realizable family, not necessarily within the set of all graph cuts.
+
+The complexity bound assumes a fixed factor and a sparse graph representation. Forming the projections costs \(O(nd)\), while event sorting and gain updates cost \(O(n\log n+m)\). The bound does not include the cost of obtaining the SDP factor. The parallel analysis is an idealized work--span model; actual speedup depends on memory bandwidth, scheduling, and implementation details.
+
+The signed-weight approximation statement also has explicit hypotheses. The factor must be SDP-optimal to obtain a bound against \(\OPT(G)\), the initial normal must be uniform, and the later procedure must retain the initial cut pathwise. For an approximate factor, the guarantee must be expressed in terms of its achieved SDP objective or a certified optimality gap.
+
+
+The completed comparison isolates the contribution of rounding: all methods start from the same factor and partition, so neither factor construction nor discrete post-refinement explains the observed differences. The benefit of a sweep must nevertheless be evaluated in elapsed time because it scores many interval cuts per attempt. In the current study the centroid advantage over random sweeps is small in absolute reference-normalized quality; the paired contrasts and common-time curves are more informative than ranking solely by terminal means. Inference is conditional on the selected benchmark and numerical factors.
+
+An unrestricted discrete optimizer can visit cuts not represented by an open arrangement cell. A future matched refinement experiment should compare identical discrete search budgets from the different rounded incumbents, not equate a higher initial cut with a proven improvement in final solution quality. Exhaustive enumeration of the representable family, when tractable, could quantify the remaining rounding gap separately from the relaxation gap.
+
+
+The six-method comparison exposes different quality and resource profiles. The pairwise table reports every method contrast, while the convergence profiles and common-budget table describe the observed incumbent at a specified resource coordinate. Terminal means alone do not rank methods under equal budgets. The quality--cost plot combines graph-equal means and medians of graphwise median time; it is a descriptive summary rather than a speedup estimate. The historical HS32 and fresh-EVA six-arm studies must not be pooled as though they were one timing experiment.
