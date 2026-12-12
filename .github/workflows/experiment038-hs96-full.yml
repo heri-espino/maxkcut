@@ -1,0 +1,156 @@
+name: Experiment038 - Parallel HS96 remaining 61 G-set graphs (PCAG15)
+on:
+  push:
+    branches: [experiment038-parallel-hs96-full]
+    paths: ['.github/workflows/experiment038-hs96-full.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment038-parallel-hs96-full
+  cancel-in-progress: false
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src:scripts
+      NUMBA_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /data/G*.txt
+            /documents/presentations/data/experiment025_gset_reference_snapshot_2026-11-05.csv
+            /results/gset/experiment021-complete-71-gset/inventory.json
+            /results/gset/experiment002-eva/cases/
+            /results/gset/experiment003-eva-numba/cases/
+            /results/gset/experiment021-complete-71-gset/eva-numba/cases/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl
+      - run: |
+          python -m py_compile scripts/experiment038_hs96*.py
+          python -u scripts/experiment038_hs96.py --test
+          python -c 'import experiment038_hs96 as e; import pathlib,json; rs=json.loads(e.e33.INVENTORY.read_text())["records"]; assert len(rs)==71 and {x["graph"] for x in rs}==set(e.GRAPHS); assert all(pathlib.Path(x["graph_path"].replace(chr(92),"/")).is_file() and (pathlib.Path(x["factor_source"].replace(chr(92),"/"))/"cases"/(x["graph"]+".json")).is_file() for x in rs)'
+          mkdir -p "$RUNNER_TEMP/e038-hs96-source"
+          cp -a src scripts data documents results "$RUNNER_TEMP/e038-hs96-source/"
+          git rev-parse HEAD > "$RUNNER_TEMP/e038-hs96-source/source-commit.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e038-hs96-source
+          path: ${{ runner.temp }}/e038-hs96-source/
+          if-no-files-found: error
+  compute:
+    needs: source
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 720
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        graph: [G11, G12, G13, G14, G15, G16, G17, G18, G19, G20, G21, G22, G23, G24, G25, G26, G27, G28, G29, G30, G31, G32, G33, G34, G35, G36, G37, G38, G39, G40, G41, G42, G43, G44, G45, G46, G47, G48, G49, G50, G51, G52, G53, G54, G55, G56, G57, G58, G59, G60, G61, G62, G63, G64, G65, G66, G67, G70, G72, G77, G81]
+    steps:
+      - name: Verify exact runner and isolate workspace
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_NAME -ine 'action-runner-maxkut' -or $env:COMPUTERNAME -ine 'PCAG103A-15') { throw 'Wrong physical runner' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345]' }
+          if ($active) { throw 'Other research process active' }
+          $src=Join-Path $env:RUNNER_TEMP "e038-hs96-src-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}"
+          $out=Join-Path $env:RUNNER_TEMP "e038-hs96-out-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E038_SOURCE=$src"
+          Add-Content $env:GITHUB_ENV "E038_OUTPUT=$out"
+      - uses: actions/download-artifact@v4
+        with:
+          name: e038-hs96-source
+          path: ${{ env.E038_SOURCE }}
+      - name: Solve EVA and six paired methods
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference='Stop'
+          Set-Location $env:E038_SOURCE
+          if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
+          $prefix=$null
+          foreach ($root in @("$env:LOCALAPPDATA\miniconda3","$env:USERPROFILE\miniconda3",'C:\ProgramData\miniconda3','C:\Miniconda3',"$env:USERPROFILE\miniforge3")) {
+            foreach ($name in @('maxkcut-eva047','maxkcut')) {
+              $candidate=Join-Path $root "envs\$name"
+              if (Test-Path (Join-Path $candidate 'python.exe')) { $prefix=$candidate; break }
+            }
+            if ($prefix) { break }
+          }
+          if (-not $prefix) { throw 'Existing research Conda environment not found; no installation attempted' }
+          $python=Join-Path $prefix 'python.exe'
+          $env:CONDA_PREFIX=$prefix
+          foreach ($part in @('Library\mingw-w64\bin','Library\usr\bin','Library\bin','Scripts','')) {
+            $p=Join-Path $prefix $part
+            if (Test-Path $p) { $env:PATH="$p;$env:PATH" }
+          }
+          $env:PYTHONPATH="$PWD\src;$PWD\scripts"
+          $env:NUMBA_NUM_THREADS=[string][Math]::Min(32,[Environment]::ProcessorCount)
+          $env:OPENBLAS_NUM_THREADS='1';$env:MKL_NUM_THREADS='1';$env:OMP_NUM_THREADS='1'
+          $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment038\parallel-hs96-fresh-eva-remaining61-v1'
+          & $python -u scripts/experiment038_hs96.py --test
+          if ($LASTEXITCODE -ne 0) { throw 'Numerical preflight failed' }
+          & $python -u scripts/experiment038_hs96.py --graph '${{ matrix.graph }}' --archive $archive --output $env:E038_OUTPUT
+          if ($LASTEXITCODE -ne 0) { throw 'Interrupted; durable checkpoints retained' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E038_OUTPUT != '' }}
+        with:
+          name: e038-hs96-result-${{ matrix.graph }}
+          path: ${{ env.E038_OUTPUT }}/
+          if-no-files-found: warn
+          retention-days: 90
+          overwrite: true
+  report:
+    needs: [source, compute]
+    if: ${{ always() && !cancelled() && needs.source.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment038-parallel-hs96-full
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl matplotlib
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e038-hs96-result-*
+          path: ${{ runner.temp }}/e038-hs96-results
+      - name: Publish verified compact comparisons to experiment branch
+        run: |
+          set -euo pipefail
+          target="results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$RUNNER_TEMP/e038-hs96-results/prior-g1-g10"
+          cp -a results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48864513493-1/graphs/. "$RUNNER_TEMP/e038-hs96-results/prior-g1-g10/"
+          python scripts/experiment038_hs96_report.py --artifacts "$RUNNER_TEMP/e038-hs96-results" --output "$target"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive Experiment038 HS96 paired results and coverage"
+          git push origin HEAD:experiment038-parallel-hs96-full
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e038-hs96-report
+          path: results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: warn

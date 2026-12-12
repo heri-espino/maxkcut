@@ -1,3 +1,5 @@
+**Experiment038 — full G-set Parallel HS96 continuation:** remaining 61 graphs, exclusive PCAG103A-15, same fresh-EVA six-method protocol, 30 paired starts. Preserve G1–G10 and generate consolidated 71-graph coverage report. [Protocol](notes/experiments/experiment038-parallel-hs96-full.md). No merge; execution pending.
+
 **Experiment038 — Parallel HS96 fresh-EVA G1–G10:** 30 matched starts, six methods, 300-attempt/batch patience, runner 22 (PCAG103A-15), separate immutable results and raw checkpoint archive. Fresh common factor per graph; old E038 results untouched. [Protocol](notes/experiments/experiment038-parallel-hs96-g1-g10.md). Execution pending; no merge.
 
 **Experiment038 — archive-root recovery:** Run 48754580312 isolated checkout succeeded, but inline PowerShell/Python quoting caused SyntaxError before search. Standalone preflight and explicit user-supplied E038 archive root; retain exact E037 matched-start source and all SHA checks. See [protocol](notes/experiments/experiment038-parallel-hs-extension.md#recovery-of-run-48754580312-2026-12-11). No merge; execution pending.

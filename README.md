@@ -1,3 +1,5 @@
+**Experiment038 — full G-set Parallel HS96 continuation:** remaining 61 graphs, exclusive PCAG103A-15, same fresh-EVA six-method protocol, 30 paired starts. Preserve G1–G10 and generate consolidated 71-graph coverage report. [Protocol](notes/experiments/experiment038-parallel-hs96-full.md). No merge; execution pending.
+
 **Experiment038 — Parallel HS96 fresh-EVA G1–G10:** 30 matched starts, six methods, 300-attempt/batch patience, runner 22 (PCAG103A-15), separate immutable results and raw checkpoint archive. Fresh common factor per graph; old E038 results untouched. [Protocol](notes/experiments/experiment038-parallel-hs96-g1-g10.md). Execution pending; no merge.
 
 **Experiment038 — Parallel HS32 extension (proposed):** [protocol](notes/experiments/experiment038-parallel-hs-extension.md). 71 G-set graphs, 30 matched starts with 300-batch patience and separate 48-start 100-second study; reuse all historical four-arm results, no new EVA. PCAG103A-13, 8 graph workers x 4 Numba threads, independent checks, separate archive and five-method reports. Timing comparisons across historical and new concurrency are descriptive. No merge. Validation and execution pending.

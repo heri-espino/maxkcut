@@ -1,4 +1,4 @@
-"""Experiment038 fresh-EVA six-arm matched G1-G10 patience extension."""
+"""Experiment038 fresh-EVA six-arm matched full G-set patience extension."""
 from __future__ import annotations
 import argparse,csv,hashlib,json,os,platform,shutil,time
 from pathlib import Path
@@ -16,7 +16,7 @@ from maxkcut.eva import load_eva_factor,vector_objective
 from maxkcut.io import load_graph
 
 METHODS=("gw","random-sweep","centroid-sweep","kmeansnm","parallel-sweep32","parallel-sweep96")
-GRAPHS=tuple(f"G{i}" for i in range(1,11))
+GRAPHS=e33.GRAPHS
 BATCH={"parallel-sweep32":32,"parallel-sweep96":96}
 P=300
 CAP=5000
