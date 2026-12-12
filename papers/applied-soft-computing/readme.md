@@ -5,3 +5,5 @@ Fresh draft from the uploaded Elsevier CAS v2.4 double-column template, based on
 ## Expanded section-based manuscript
 
 Each numbered file in `sections/` is an independently editable section. Upload the entire `sections/` directory alongside main.tex to Overleaf. See [DEVELOPMENT.md](DEVELOPMENT.md) for the section-specific research plan. The manuscript restores the full theoretical development and archived statistical methodology while retaining the CAS class.
+
+Rebuild six-method numerical tables and figures with `python build_six_method_report.py` (NumPy 2.2.6, Matplotlib 3.10.8); then run latexmk. The compact source paths are in data/parallel/trajectories/; no solver or VM access is needed.

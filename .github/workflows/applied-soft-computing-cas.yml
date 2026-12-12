@@ -13,7 +13,7 @@ jobs:
   compile:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +26,16 @@ jobs:
         run: python3 papers/applied-soft-computing/check_references.py
       - name: Audit archived parallel terminal summaries
         run: python3 papers/applied-soft-computing/analyze_parallel.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install report dependencies
+        run: python -m pip install numpy==2.2.6 matplotlib==3.10.8
+      - name: Reconstruct six-method figures and tables
+        env:
+          OPENBLAS_NUM_THREADS: '2'
+          OMP_NUM_THREADS: '2'
+        run: python papers/applied-soft-computing/build_six_method_report.py
       - name: Compile and render
         working-directory: papers/applied-soft-computing
         run: |
@@ -46,6 +56,8 @@ jobs:
             papers/applied-soft-computing/main.log
             papers/applied-soft-computing/main.bbl
             papers/applied-soft-computing/rendered/
+            papers/applied-soft-computing/generated/
+            papers/applied-soft-computing/figures/six-*
           if-no-files-found: warn
       - name: Publish draft PDF
         if: github.event_name == 'push'
@@ -54,7 +66,7 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" || exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f papers/applied-soft-computing/main.pdf
+          git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/generated/ papers/applied-soft-computing/figures/six-*
           git diff --cached --quiet && exit 0
           git commit -m "Compile CAS manuscript PDF [pdf-build]"
           git push origin "HEAD:$GITHUB_REF"
