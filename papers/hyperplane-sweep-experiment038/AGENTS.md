@@ -1,3 +1,5 @@
 # Technical manuscript agent instructions
 
 Read the README and repository AGENTS.md. Preserve the frozen numerical sources, verify statements against implementation, do not claim novelty for angular enumeration or treat reference quality as optimum. Keep author order and introduction for collaborators. Run the hosted LaTeX compiler after source changes. Never rerun numerical optimization merely to compile this manuscript. Do not merge without authorization.
+
+For the prescribed embedding \(p=\lceil\sqrt{2(n+1)}\rceil\), distinguish the Barvinok--Pataki existence bound from the generic-cost Burer--Monteiro second-order theorem. State its assumptions and the Max-Cut counterexamples; never claim that the dimension or finite EVA convergence certifies every graph's global SDP optimum. For PHS-\(B\), verify that all directions share one frozen incumbent and that no update occurs between memory subbatches. The current implementation is CPU-only; do not describe it as GPU/CUDA accelerated. Keep Experiment052 numerical results separate from the frozen Experiment038 benchmark table.
