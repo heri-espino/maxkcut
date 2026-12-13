@@ -1,0 +1,84 @@
+{
+  "identity": {
+    "graph": "G32",
+    "stage": "ten-million",
+    "method": "gw",
+    "factor_sha256": "e24aa66b960b8cb4a89c42daef64eaa34b126abd75687e79208cbca5f35cc2a9",
+    "graph_sha256": "b9701d6b97d78a4d620dc98dac9c057d4ced79073a65d7527ca1234bf91cc75c",
+    "source_commit": "082aa6f7c0db6e09329ff7c4197918b9d9532ef3",
+    "script_sha256": "7c399c776c7068ebb66b4dacac59682f8877a389db874c7622def1353c2fb802",
+    "machine": "PCAG103A-15",
+    "threads": 32,
+    "blas_threads_gw": 8,
+    "numpy": "2.3.5",
+    "numba": "0.68.1",
+    "scipy": "1.18.1",
+    "starts": 30,
+    "direction_cap": 10000000,
+    "elapsed_cap_s": null
+  },
+  "hardware": {
+    "machine": "PCAG103A-15",
+    "logical_processors": 32,
+    "numba_threads": 32,
+    "nvidia_smi": "NVIDIA RTX 4500 Ada Generation, 24570 MiB, 596.86"
+  },
+  "backend": "cpu",
+  "batch": 64,
+  "trials": [
+    {
+      "backend": "cpu",
+      "batch": 64,
+      "trial": 1,
+      "seconds": 0.01822660001926124,
+      "directions": 4096,
+      "per_second": 224726.4983963816
+    },
+    {
+      "backend": "cpu",
+      "batch": 64,
+      "trial": 2,
+      "seconds": 0.02078110002912581,
+      "directions": 4096,
+      "per_second": 197102.17429583802
+    },
+    {
+      "backend": "cpu",
+      "batch": 256,
+      "trial": 1,
+      "seconds": 0.023673900053836405,
+      "directions": 4096,
+      "per_second": 173017.5421322789
+    },
+    {
+      "backend": "cpu",
+      "batch": 256,
+      "trial": 2,
+      "seconds": 0.023241300019435585,
+      "directions": 4096,
+      "per_second": 176237.98998226054
+    },
+    {
+      "backend": "cpu",
+      "batch": 1024,
+      "trial": 1,
+      "seconds": 0.026321299956180155,
+      "directions": 4096,
+      "per_second": 155615.4143913501
+    },
+    {
+      "backend": "cpu",
+      "batch": 1024,
+      "trial": 2,
+      "seconds": 0.028982299962081015,
+      "directions": 4096,
+      "per_second": 141327.63808803997
+    }
+  ],
+  "rejected_or_unavailable": {
+    "cupy": "ModuleNotFoundError(\"No module named 'cupy'\")",
+    "torch": "ModuleNotFoundError(\"No module named 'torch'\")"
+  },
+  "device": "CPU",
+  "version": "2.3.5"
+}

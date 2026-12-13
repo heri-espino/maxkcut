@@ -1,0 +1,46 @@
+\subsection{Exploration budget: a preliminary random-search comparison}
+\label{sec:budget-pilot}
+The patience-based comparison does not establish whether repeated random
+sampling could compensate for the absence of objective-aware angular
+search. Experiment056 therefore retains the Experiment038 factors and
+initial cuts and draws independent Gaussian proposals without a patience
+rule. Its calibration comprises G1, G22 and G81, each with three paired
+starts. GW uses batched projection and parallel signed-edge scoring.
+The calibration stops at 100,000 directions or 30 elapsed seconds,
+whichever occurs first (with complete-batch accounting).
+At a budget of 10,000 post-initial directions, the graph-equal mean
+reference qualities of GW, PHS-32 and PHS-96 are respectively
+95.362\%, 96.152\% and 96.198\%. These comparisons credit only completed
+parallel batches. Serial HS and CHS do not have full 10,000-direction
+coverage on this cohort; KMeansNM has a natural assignment stopping
+rule rather than a random-direction budget. No missing values are
+extrapolated. Equal directions do not imply equal interval counts or
+equal elapsed time.
+
+For a fixed archived cut value \(c\), define
+\[
+ T_{\mathrm{GW}}(c)=\inf\{N\geq0:B_{\mathrm{GW}}(N)\geq c\},
+\]
+where \(B_{\mathrm{GW}}(N)\) retains the common initial cut and the
+best cut after \(N\) independent GW proposals. At 10,000 proposals,
+GW matches none of the 36 paired targets (nine graph-start pairs
+for each of HS, CHS, PHS-32 and PHS-96) or 36 best-of-30 targets.
+At 100,000 proposals it matches two paired targets, one each for HS
+and CHS, and no best-of-30 targets. Nonattainment is right-censoring,
+not a certificate of impossibility. Figure~\ref{fig:e056-pilot}
+shows the measured support and fixed-target attainment. This
+three-graph calibration is exploratory; it neither establishes an
+equal-time advantage nor supports population-wide inference.
+The ten-million-direction experiment is ongoing and is not included
+as a completed benchmark here.
+
+\begin{figure}[pos=htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/e056-pilot-budget.pdf}
+\caption{Exploratory E056 calibration. Left: mean quality at observed
+direction budgets for GW and the two parallel sweep policies.
+Right: fraction of nine fixed paired E038 targets per method attained
+by GW. The dotted line marks 10,000 directions.}
+\label{fig:e056-pilot}
+\end{figure}
+
