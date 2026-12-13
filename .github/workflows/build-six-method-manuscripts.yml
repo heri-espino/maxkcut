@@ -32,6 +32,7 @@ jobs:
           python -m pip install numpy==2.2.6 matplotlib==3.10.8 pymupdf
       - name: Validate archived results and regenerate manuscript figures
         run: |
+          python papers/hyperplane-sweep-unified/check_latex_labels.py
           python papers/hyperplane-sweep-unified/build_six_method_figures.py
           python papers/hyperplane-sweep-unified/verify_small_exact.py
           python papers/applied-soft-computing/sync_manuscript.py
@@ -94,9 +95,19 @@ jobs:
                       page.get_pixmap(matrix=fitz.Matrix(1,1)).save(out / f'page-{page.number+1:03d}.png')
                   print(name, len(doc), 'pages')
                   assert all(page.rect.width > 0 and page.rect.height > 0 for page in doc)
-                  links = [link.get('uri','') for page in doc for link in page.get_links()]
-                  assert sum('Six_Method_Dashboard.pdf' in u for u in links) >= 4, (name, links)
-                  assert sum('Extended_' in u for u in links) >= 2, (name, links)
+                  links = {link.get('uri','') for page in doc for link in page.get_links()}
+                  expected = {
+                      'Experiment038_iterations_mean_Six_Method_Dashboard.pdf',
+                      'Experiment038_iterations_median_Six_Method_Dashboard.pdf',
+                      'Experiment038_seconds_mean_Six_Method_Dashboard.pdf',
+                      'Experiment038_seconds_median_Six_Method_Dashboard.pdf',
+                      'Experiment038_Six_Method_Comparisons.pdf',
+                      'Experiment038_Extended_Mean_Dashboard.pdf',
+                      'Experiment038_Extended_Median_Dashboard.pdf',
+                  }
+                  missing = {filename for filename in expected if not any(u.endswith(filename) for u in links)}
+                  assert not missing, (name, missing, links)
+                  print(name, 'verified all seven distinct supplementary hyperlinks')
           PY
       - name: Package editable submission source
         run: |
