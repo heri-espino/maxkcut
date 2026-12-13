@@ -41,12 +41,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Regenerate evaluation dashboards from archived curves
+      - name: Validate approved evaluation dashboards against archived curves
         env:
           OPENBLAS_NUM_THREADS: '2'
         run: |
           python -m pip install numpy==2.2.6 matplotlib==3.10.8
-          python papers/applied-soft-computing/plot_evaluation_dashboards.py
+          python papers/applied-soft-computing/plot_evaluation_dashboards.py --verify-only
       - name: Install LaTeX and rendering tools
         run: |
           sudo apt-get update -qq
@@ -64,6 +64,9 @@ jobs:
           assert "Extended directional budgets" in s
           for t in ("11,542","13,137","98.381","97.559","98.026"):assert t in s,t
           assert "Exploratory E056 calibration" not in s
+          assert "Central band coverage" in s
+          assert "25/50/75/95%" in s.replace("\u200b","").replace(" ","").replace("\n","")
+          assert "IQR across graphwise medians" in " ".join(s.split())
           print("Verified compact extended-budget evidence")
           PY
           mkdir -p "$RUNNER_TEMP/rendered"
@@ -89,5 +92,5 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/six-evaluations-mean.pdf papers/applied-soft-computing/figures/six-evaluations-median.pdf papers/applied-soft-computing/figures/six-evaluations-mean.png papers/applied-soft-computing/figures/six-evaluations-median.png papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
-          git diff --cached --quiet || git commit -m "Publish 100K linear and logarithmic evaluation dashboards and compiled paper"
+          git diff --cached --quiet || git commit -m "Compile two-column paper with selected mean fan and median IQR"
           git push origin HEAD:refs/heads/main

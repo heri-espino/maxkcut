@@ -5,7 +5,9 @@ through 100,000 evaluations. The log panel excludes zero, which is undefined
 on a true logarithmic axis. No interpolation, new search or recalculation.
 """
 from pathlib import Path
+import argparse
 import csv
+import shutil
 import json
 import hashlib
 import numpy as np
@@ -21,6 +23,35 @@ METHODS = ("gw", "kmeansnm", "random-sweep", "centroid-sweep",
 COLORS = ("#4477AA", "#AA3377", "#228833", "#CC6677", "#CCBB44", "#332288")
 STYLES = ("-", "-", "-", "-", "--", "-.")
 HORIZON = 100_000
+SELECTED_MEAN = "C-25-50-75-95-mean"
+SELECTED_LEVELS = (25, 50, 75, 95)
+
+def selected_mean(x, center, bands, output=ROOT / "figures", verify_only=False):
+    """Install the approved exact rendering, only if its frozen arrays agree.
+
+    If the source changes, regenerate all fan alternatives before selecting a
+    replacement. Never silently revert to a single 95% mean band.
+    """
+    folder = ROOT / "figures" / "fan-chart-options"
+    source = ROOT / "generated" / "evaluations-curves.npz"
+    receipt = json.loads((folder / "provenance.json").read_text())
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == receipt["source_npz_sha256"]
+    assert tuple(receipt["variants"]["C-25-50-75-95"]) == SELECTED_LEVELS
+    assert receipt["mean_95_reconciled"] and receipt["median_50_reconciled"]
+    keep = x <= HORIZON
+    with np.load(folder/"fan-bands.npz", allow_pickle=False) as z:
+        assert tuple(z["methods"]) == METHODS
+        np.testing.assert_array_equal(z["grid"], x[keep])
+        np.testing.assert_allclose(z["mean"], center[:,keep], rtol=0, atol=1e-10)
+        k = int(np.flatnonzero(z["levels"]==95)[0])
+        np.testing.assert_allclose(z["mean_bands"][:,k], bands[:,:,keep], rtol=0, atol=1e-9)
+    output.mkdir(parents=True, exist_ok=True)
+    for ext in ("pdf", "png"):
+        selected = folder / (SELECTED_MEAN+"."+ext)
+        active = output / ("six-evaluations-mean."+ext)
+        if not verify_only:
+            shutil.copyfile(selected, active)
+        assert active.read_bytes() == selected.read_bytes(), active
 
 def plot_dashboard(x, center, bands, stat, output=ROOT / "figures"):
     x, center, bands = map(np.asarray, (x, center, bands))
@@ -31,6 +62,9 @@ def plot_dashboard(x, center, bands, stat, output=ROOT / "figures"):
     assert np.all(bands[:, 0] <= bands[:, 1])
     assert HORIZON in x and 1 in x
     assert np.all(np.diff(center, axis=1) >= -1e-8)
+    if stat == "mean":
+        selected_mean(x, center, bands, output)
+        return
     mask = x <= HORIZON
     x, center, bands = x[mask], center[:, mask], bands[:, :, mask]
     assert x[-1] == HORIZON
@@ -80,6 +114,9 @@ def plot_dashboard(x, center, bands, stat, output=ROOT / "figures"):
         plt.close(fig)
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--verify-only', action='store_true', help='Validate the chosen figures without rewriting them')
+    args = parser.parse_args()
     source = ROOT / "generated" / "evaluations-curves.npz"
     csv_path = ROOT / "generated" / "evaluations-curves.csv"
     prov = json.loads((ROOT/"generated"/"provenance.json").read_text())
@@ -98,16 +135,29 @@ def main():
                 np.testing.assert_allclose(
                     [float(r[c]) for c in ("mean","ci_low","ci_high","median","iqr_low","iqr_high")],
                     [mean[i,k],ci[i,0,k],ci[i,1,k],median[i,k],iqr[i,0,k],iqr[i,1,k]], rtol=0,atol=1e-12)
-        plot_dashboard(x,mean,ci,"mean")
-        plot_dashboard(x,median,iqr,"median")
+        if args.verify_only:
+            selected_mean(x, mean, ci, verify_only=True)
+            for ext in ("pdf","png"):
+                assert (ROOT/"figures"/("six-evaluations-median."+ext)).is_file()
+        else:
+            plot_dashboard(x,mean,ci,"mean")
+            plot_dashboard(x,median,iqr,"median")
     receipt = dict(source_npz_sha256=hashlib.sha256(source.read_bytes()).hexdigest(),
                    source_csv_sha256=hashlib.sha256(csv_path.read_bytes()).hexdigest(),
                    graphs=71, starts_per_graph=30, trajectories=12780,
                    horizon=HORIZON, linear_domain=[0,HORIZON], log_domain=[1,HORIZON],
-                   shared_vertical_limits=True, uncertainty="unchanged mean CI and median IQR",
+                   shared_vertical_limits=True, uncertainty="mean central 25/50/75/95% pointwise bootstrap fan; median unchanged IQR",
+                   mean_selection=SELECTED_MEAN, mean_levels=list(SELECTED_LEVELS), median_levels=[50],
                    note="Right panel omits zero only; both panels use identical positive-budget coordinates.")
-    (ROOT/"generated"/"evaluation-dashboard-provenance.json").write_text(json.dumps(receipt,indent=2)+"\n")
-    print("PASS: both six-method dashboards, identical archived points, 100000 horizon, shared y limits.")
+    receipt_path = ROOT/"generated"/"evaluation-dashboard-provenance.json"
+    if args.verify_only:
+        old = json.loads(receipt_path.read_text())
+        assert old["source_npz_sha256"] == receipt["source_npz_sha256"]
+        assert old["source_csv_sha256"] == receipt["source_csv_sha256"]
+        assert old["mean_selection"] == SELECTED_MEAN and old["median_levels"] == [50]
+    else:
+        receipt_path.write_text(json.dumps(receipt,indent=2)+"\n")
+    print("PASS: approved mean fan 25/50/75/95; median IQR; archived points and 100000 horizon.")
 
 if __name__ == "__main__":
     main()

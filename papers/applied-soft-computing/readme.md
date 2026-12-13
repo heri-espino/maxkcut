@@ -1,4 +1,4 @@
-**Fan-chart selection:** three alternative central-band sets (50/95, 50/80/95, 25/50/75/95) for mean and median evaluation dashboards; see `papers/applied-soft-computing/figures/fan-chart-options/README.md`. Use frozen graph-level data and original paired bootstrap; median empirical dispersion, not confidence. Keep active paper unchanged until user chooses. No numerical reruns.
+**Selected fan-chart configuration (2026-12-13):** user chose Option C (25/50/75/95% central pointwise paired graph-bootstrap bands) for Figure 1, and the existing single IQR for Figure 2. Preserve the approved mean PDF/PNG and original median; only the mean evaluation plot changes, not wall-time plots or numerical archives. `plot_evaluation_dashboards.py` validates the frozen data and installs the approved mean rather than restoring the former single 95% band. CI uses `--verify-only` to compile without rewriting either figure. All alternatives remain in `figures/fan-chart-options/`. No numerical reruns.
 
 ## Active manuscript: double-column CAS only
 
