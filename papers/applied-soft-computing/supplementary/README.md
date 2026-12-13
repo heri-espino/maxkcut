@@ -1,3 +1,13 @@
 # Section 11 supplementary evidence
 
 The original Section 11 source at commit `85f44de9f064ae4247b7ea6a0601170d1cd84e5a` is preserved in [section11-extended-results.tex](section11-extended-results.tex). It is an archival source excerpt, not part of the active build. Additional plots: [paired gain matrix](../figures/six-pairwise-gains.pdf), [per-graph quality](../figures/hs96-mean-quality.pdf), [quality–cost summary](../figures/six-quality-cost.pdf). All original numerical tables and CSV/NPZ files remain in [generated](../generated). [Historical frozen-factor extension](https://github.com/heri-espino/maxkcut/tree/e5c004c35d445a4b495eeb4f86cf4705e6e378a7/results/gset/experiment038-patience300/full/refined/parallel-hs32) and [extended-budget numerical report](https://github.com/heri-espino/maxkcut/blob/9bd74c7e045ce3249c36a644f94aa36b636f84ff/results/gset/experiment056-extreme-budget/interim-10m/Experiment056_Interim_10M_Report.pdf), [separate calibration](https://github.com/heri-espino/maxkcut/blob/9bd74c7e045ce3249c36a644f94aa36b636f84ff/results/gset/experiment056-extreme-budget/dashboard/Experiment056_Current_Results_Dashboard.pdf). No new experiments or numerical changes.
+
+## Complete six-method reports
+
+- [G-set six-method convergence: mean by completed iteration](https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-mean/Experiment038_iterations_mean_Six_Method_Dashboard.pdf)
+- [G-set six-method convergence: median by completed iteration](https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-median/Experiment038_iterations_median_Six_Method_Dashboard.pdf)
+- [G-set six-method convergence: mean by elapsed search time](https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-mean/Experiment038_seconds_mean_Six_Method_Dashboard.pdf)
+- [G-set six-method convergence: median by elapsed search time](https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-median/Experiment038_seconds_median_Six_Method_Dashboard.pdf)
+- [G-set six-method comparisons: per-instance quality, paired contrasts and computational resources](https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/comparisons/Experiment038_Six_Method_Comparisons.pdf)
+
+All reports include the six policies on the 71 graphs; iteration counts for PHS are completed batches.

@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/compile-applied-soft-computing-e056.yml'
       - 'papers/applied-soft-computing/sections/11-computational-results.tex'
+      - 'papers/applied-soft-computing/references.bib'
+      - 'papers/applied-soft-computing/sections/14-declarations.tex'
       - 'papers/applied-soft-computing/plot_evaluation_dashboards.py'
   workflow_dispatch:
 permissions:
@@ -66,7 +68,12 @@ jobs:
           assert "Exploratory E056 calibration" not in s
           assert "Central band coverage" in s
           assert "25/50/75/95%" in s.replace("\u200b","").replace(" ","").replace("\n","")
-          assert "IQR across graphwise medians" in " ".join(s.split())
+          normalized = " ".join(s.split())
+          assert "interquartile range across graphwise medians" in normalized, "median dispersion caption"
+          import subprocess
+          links = subprocess.check_output(["pdfinfo","-url","main.pdf"], text=True)
+          for url in ("https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-mean/Experiment038_iterations_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-median/Experiment038_iterations_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-mean/Experiment038_seconds_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-median/Experiment038_seconds_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/comparisons/Experiment038_Six_Method_Comparisons.pdf"):
+              assert url in links, f"missing PDF hyperlink: {url}"
           for heading in ("Terminal cut quality","Convergence under common evaluation budgets","Elapsed-time and computational resource comparisons"):
               assert heading in " ".join(s.split()), heading
           print("Verified revised results structure and frozen numerical evidence")
