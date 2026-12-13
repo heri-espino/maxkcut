@@ -1,3 +1,5 @@
+**Fan-chart selection:** three alternative central-band sets (50/95, 50/80/95, 25/50/75/95) for mean and median evaluation dashboards; see `papers/applied-soft-computing/figures/fan-chart-options/README.md`. Use frozen graph-level data and original paired bootstrap; median empirical dispersion, not confidence. Keep active paper unchanged until user chooses. No numerical reruns.
+
 
 ## Evaluation dashboards — 100K shared horizon
 

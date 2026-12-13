@@ -1,0 +1,60 @@
+name: Applied Soft Computing - fan chart alternatives
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/applied-soft-computing-fan-options.yml','papers/applied-soft-computing/plot_evaluation_fan_options.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: applied-soft-computing-fan-options
+  cancel-in-progress: false
+jobs:
+  render:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /papers/applied-soft-computing/generated/
+            /papers/applied-soft-computing/plot_evaluation_dashboards.py
+            /papers/applied-soft-computing/plot_evaluation_fan_options.py
+            /papers/applied-soft-computing/figures/fan-chart-options/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 matplotlib==3.10.8 pypdf==5.9.0
+      - name: Recompute exact nested bands and render
+        run: |
+          python papers/applied-soft-computing/plot_evaluation_fan_options.py
+          python - <<'PY'
+          from pathlib import Path
+          from pypdf import PdfReader
+          p=Path("papers/applied-soft-computing/figures/fan-chart-options")
+          assert len(PdfReader(p/"Fan_Chart_Options.pdf").pages)==6
+          assert len(list(p.glob("?-*-mean.pdf")))==3
+          assert len(list(p.glob("?-*-median.pdf")))==3
+          assert len(list(p.glob("?-*.png")))==6
+          print("PASS all six individual figures and six-page comparison PDF")
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fan-chart-options
+          path: papers/applied-soft-computing/figures/fan-chart-options/
+      - name: Publish alternatives without modifying manuscript
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git fetch origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f papers/applied-soft-computing/figures/fan-chart-options/
+          git diff --cached --quiet || git commit -m "Publish six verified fan-chart alternatives for visual selection"
+          git push origin HEAD:refs/heads/main
