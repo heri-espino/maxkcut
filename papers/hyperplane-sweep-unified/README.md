@@ -12,3 +12,6 @@ latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
 The six-method figure script reads the published benchmark CSVs, verifies terminal summaries, common initial values and the reporting horizons. The previous four-method figures and build_figures.py remain archived, but are not used by the current manuscript. It does not run EVA or rounding. Four vector PDFs, numerical CSV data, source hashes and software versions are generated. PNG previews and rendered pages are CI artifacts. Source dashboards are cited in the manuscript. See HANDOFF.md for provenance and limitations.
 
 The small-instance tables in `small-exact.tex` use frozen E054/E055 data under `data/small-exact/`; run `python papers/hyperplane-sweep-unified/verify_small_exact.py` from the repository root. See HANDOFF.md for pinned source paths and interpretation.
+
+
+E056 interim reports: `results/gset/experiment056-extreme-budget/interim-10m/`. Regenerate both E056 figures with the two report scripts before compilation.

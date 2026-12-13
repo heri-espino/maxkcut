@@ -1,0 +1,1 @@
+Frozen E056 three-graph calibration plus interim verified 10M artifacts. Reproduce using scripts/experiment056_current_dashboard.py. See adjacent interim-10m report for the fixed 19-job snapshot. No extrapolation.

@@ -1,0 +1,98 @@
+name: Experiment056 - publish frozen 10M report and manuscript
+on:
+  push:
+    branches: [report/experiment056-interim-10m]
+    paths: ['.github/workflows/experiment056-interim10m.yml','scripts/experiment056_interim10m.py','scripts/experiment056_current_dashboard.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  build:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+      BASE_MAIN: 2015c6c401dadbc910ae2c203538aa5d98ddc5fb
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 matplotlib==3.10.8 pypdf
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 49021274543
+          pattern: e056-10m-*
+          path: ${{ runner.temp }}/ten-million
+      - name: Verify source archives and generate reports
+        run: |
+          python scripts/experiment056_interim10m.py --source "$RUNNER_TEMP/ten-million"
+          python scripts/experiment056_current_dashboard.py --artifacts "$RUNNER_TEMP/ten-million"
+          python - <<'PY'
+          from pathlib import Path
+          from pypdf import PdfReader
+          p=Path("results/gset/experiment056-extreme-budget/interim-10m/Experiment056_Interim_10M_Report.pdf")
+          a=PdfReader(p);assert len(a.pages)==11
+          assert "15 wins" in a.pages[0].extract_text()
+          assert len(PdfReader("results/gset/experiment056-extreme-budget/dashboard/Experiment056_Current_Results_Dashboard.pdf").pages)==8
+          print("Verified both report PDFs")
+          PY
+      - name: Install LaTeX and render report PDFs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-fonts-extra poppler-utils zip
+          mkdir -p "$RUNNER_TEMP/rendered"
+          pdftoppm -r 85 -png results/gset/experiment056-extreme-budget/interim-10m/Experiment056_Interim_10M_Report.pdf "$RUNNER_TEMP/rendered/interim"
+          pdftoppm -r 85 -png results/gset/experiment056-extreme-budget/dashboard/Experiment056_Current_Results_Dashboard.pdf "$RUNNER_TEMP/rendered/dashboard"
+      - name: Compile canonical unified manuscript
+        run: |
+          cd papers/hyperplane-sweep-unified
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+          pdfinfo main.pdf
+          python - <<'PY'
+          import re
+          s=open("main.log").read()
+          assert not re.search(r"There were undefined references|There were undefined citations|Package natbib Warning: Citation .* undefined",s)
+          for width in re.findall(r"Overfull \\\\hbox \\(([\\d.]+)pt too wide\\)",s):assert float(width)<=1.0, width
+          assert not re.search(r"Overfull \\\\vbox",s)
+          PY
+          pdftoppm -r 80 -png main.pdf "$RUNNER_TEMP/rendered/unified"
+      - name: Synchronize and compile canonical CAS submission
+        run: |
+          python papers/applied-soft-computing/sync_manuscript.py
+          cd papers/applied-soft-computing/els-cas-templates
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+          pdfinfo main.pdf
+          if grep -E 'There were undefined references|There were undefined citations' main.log; then exit 1; fi
+          pdftoppm -r 80 -png main.pdf "$RUNNER_TEMP/rendered/cas"
+          zip -q -u submission-source.zip budget-pilot.tex budget-10m.tex empirical.tex figures/e056-pilot-budget.pdf figures/e056-interim-10m.pdf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e056-interim10m-publication
+          path: |
+            results/gset/experiment056-extreme-budget/interim-10m/
+            results/gset/experiment056-extreme-budget/dashboard/
+            papers/hyperplane-sweep-unified/main.pdf
+            papers/hyperplane-sweep-unified/main.log
+            papers/applied-soft-computing/els-cas-templates/main.pdf
+            papers/applied-soft-computing/els-cas-templates/main.log
+            ${{ runner.temp }}/rendered/
+      - name: Publish checked report and paper PDFs; fast-forward main if unchanged
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin main "$GITHUB_REF"
+          test "$(git rev-parse origin/main)" = "$BASE_MAIN"
+          test "$(git ls-remote origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
+          git add results/gset/experiment056-extreme-budget/interim-10m/ results/gset/experiment056-extreme-budget/dashboard/ papers/hyperplane-sweep-unified/main.pdf papers/hyperplane-sweep-unified/figures/e056-*.pdf papers/applied-soft-computing/els-cas-templates/
+          git diff --cached --quiet || git commit -m "Publish audited E056 interim report and compiled manuscripts"
+          git push origin "HEAD:$GITHUB_REF"
+          git push origin HEAD:refs/heads/main

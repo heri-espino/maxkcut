@@ -1,0 +1,59 @@
+\subsection{Ten-million-direction interim comparison}
+\label{sec:budget-10m}
+The continuation of Experiment056 removes both patience and elapsed-time
+stopping and evaluates exactly \(10^7\) post-initial directions per
+trajectory. The available completed snapshot comprises 19 graph--method
+jobs and 246 trajectories, for \(2.46\times10^9\) directions.
+GW has 30 starts on seven graphs; PHS-32 and PHS-96 have three matched
+starts each on six of these graphs (G1, G11, G22, G32, G43 and G48).
+G55 has completed GW results only. All use the frozen E038 factors
+and the corresponding common initial cuts. The snapshot is not the
+complete planned 71-graph experiment.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Interim best cuts at \(10^7\) directions per start. GW has 30
+starts per graph; each parallel method has three. The best-of-starts
+comparison is distinct from the matched-start analysis.}
+\label{tab:e056-10m}
+\begin{tabular}{lrrr}
+\toprule
+Graph & GW & PHS-32 & PHS-96\\
+\midrule
+G1 & 11,488 & 11,538 & 11,542\\
+G11 & 548 & 554 & 554\\
+G22 & 13,069 & 13,137 & 13,118\\
+G32 & 1,338 & 1,360 & 1,360\\
+G43 & 6,559 & 6,599 & 6,586\\
+G48 & 6,000 & 6,000 & 6,000\\
+G55 & 9,972 & -- & --\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the six fully matched graphs, each parallel policy has 15 wins,
+three ties and no losses against GW over the 18 common starts.
+The three ties occur on G48. Even comparing the best of 30 GW starts
+with the best of three parallel starts, neither parallel policy has a
+lower observed best cut on these six graphs. Figure~\ref{fig:e056-10m}
+shows the continuing matched trajectories from 10,000 through
+10 million directions and the terminal paired differences.
+The evidence concerns a completed subset, not independent random
+samples of graphs or equal computational work: a sweep examines
+multiple event intervals per direction, and the CPU elapsed-time
+measurements are retained separately. The reported finite-budget
+advantage does not imply that random rounding cannot eventually
+reach the same cuts.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/e056-interim-10m.pdf}
+\caption{Interim 10M comparison on six graphs with three common starts.
+Left: graph-equal mean reference quality at observed direction budgets.
+Right: terminal paired reference-quality differences relative to GW.
+The report retains elapsed-time measurements and the complete
+available target-attainment data separately.}
+\label{fig:e056-10m}
+\end{figure}
+

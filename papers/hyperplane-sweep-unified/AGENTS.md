@@ -14,3 +14,6 @@
 11. Reproduce current six-method figures from the frozen published summaries via build_six_method_figures.py; build_figures.py is the historical four-method generator. Keep all source data and the two original drafts unchanged. Full horizon is the maximum observed attempt/time, not the nominal cap. Preserve graph-level paired bootstrap, IQR semantics, and carry-forward conventions.
 
 12. Small-instance E054/E055 validation is completed and separate from the completed G-set comparison and pending SNAP/DIMACS10 study. Preserve the verified-optimum versus numerical classification distinction, conditional post-initial discovery times and different timing scopes. Run verify_small_exact.py before compiling. Do not rerun experiments.
+
+
+Preserve E056 matched cohort, 10M interim status and timing distinction; regenerate via scripts/experiment056_interim10m.py.
