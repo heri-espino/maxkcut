@@ -1,0 +1,100 @@
+name: Experiment038 - rebuild six-method dashboards (report only)
+on:
+  push:
+    branches: [report/experiment038-six-method-dashboards]
+    paths: ['.github/workflows/experiment038-six-method-dashboards.yml','scripts/experiment038_six_method_dashboards.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment038-six-method-dashboards
+  cancel-in-progress: false
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+      MKL_NUM_THREADS: '2'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /scripts/experiment038_six_method_dashboards.py
+            /results/gset/experiment038-patience300/full/refined/six-methods/
+          sparse-checkout-cone-mode: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 082aa6f7c0db6e09329ff7c4197918b9d9532ef3
+          path: frozen-source
+          lfs: false
+          sparse-checkout: |
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/coverage.json
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/per_graph.csv
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/per_start_policy.csv
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/graphs/*/manifest.json
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/graphs/*/per_start_policy.csv
+            /results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1/graphs/*/trajectories.npz
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 matplotlib==3.10.8 pypdf==5.9.0 pillow
+      - name: Verify archive and rebuild all plots
+        run: |
+          test "$(git -C frozen-source rev-parse HEAD)" = 082aa6f7c0db6e09329ff7c4197918b9d9532ef3
+          python -u scripts/experiment038_six_method_dashboards.py --test
+          python -u scripts/experiment038_six_method_dashboards.py --source frozen-source/results/gset/experiment038-patience300/full/refined/parallel-hs96-fresh-eva/run-48917387138-1 --output results/gset/experiment038-patience300/full/refined/six-methods
+      - name: Verify every PDF and render complete dashboard pages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends poppler-utils
+          python - <<'PY'
+          import json,pathlib,os,subprocess
+          from pypdf import PdfReader
+          from PIL import Image,ImageDraw
+          root=pathlib.Path("results/gset/experiment038-patience300/full/refined/six-methods")
+          m=json.loads((root/"manifest.json").read_text())
+          assert m["complete"] and m["trajectories"]==12780
+          out=pathlib.Path(os.environ["RUNNER_TEMP"])/"renders";out.mkdir()
+          pdfs=list(root.glob("*/*Dashboard.pdf"))+list(root.glob("comparisons/*Comparisons.pdf"))
+          assert len(pdfs)==5
+          for p in pdfs:
+              n=len(PdfReader(p).pages)
+              assert n==13 if p.parent.name!="comparisons" else n>=25
+              dest=out/p.parent.name;dest.mkdir()
+              subprocess.run(["pdftoppm","-r","75","-png",str(p),str(dest/"page")],check=True)
+              images=sorted(dest.glob("page-*.png"))
+              assert len(images)==n
+              sheet=Image.new("RGB",(4*260,((n+3)//4)*260),"white");d=ImageDraw.Draw(sheet)
+              for i,f in enumerate(images):
+                  im=Image.open(f).convert("RGB");im.thumbnail((250,235))
+                  x,y=(i%4)*260,(i//4)*260
+                  sheet.paste(im,(x+(260-im.width)//2,y));d.text((x+5,y+240),str(i+1),fill="black")
+              sheet.save(out/(p.parent.name+"-contact.png"))
+              print(p,n)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: experiment038-six-method-dashboards
+          path: results/gset/experiment038-patience300/full/refined/six-methods/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: experiment038-six-method-rendered-pages
+          path: ${{ runner.temp }}/renders/
+          if-no-files-found: warn
+      - name: Publish report-only results
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin "$GITHUB_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git add -- results/gset/experiment038-patience300/full/refined/six-methods
+          git diff --cached --quiet || git commit -m "Publish six-method Experiment038 dashboards and numerical tables"
+          git push origin "HEAD:$GITHUB_REF"

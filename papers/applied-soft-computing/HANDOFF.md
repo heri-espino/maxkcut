@@ -1,3 +1,7 @@
+## Canonical submission and historical alternate
+
+The current submission candidate is **`els-cas-templates/main.pdf`** with its self-contained `els-cas-templates/submission-source.zip` (PR #118). The double-column root `main.tex`/`main.pdf`, numbered `sections/`, generated reports and associated archived data from PR #115 are retained as an independent historical alternative. Do not treat their different timing/effort comparisons as replacements for the controlled six-method manuscript. Do not modify or regenerate the canonical submission using the historical workflow. The historical build is manual only; no numerical execution or submission authorized.
+
 # Handoff
 
 Previous editorial draft and PDF reverted with commit 0e9580bafcb8ccdfaf27a97dd33000be56500b12; PR #114 closed. This branch starts from main, independently. Do not resurrect the withdrawn changes. New five-section article written from scratch using the original CAS template and previously verified scientific evidence. Six target-journal references checked against publisher/index metadata; no blanket full-text review.
