@@ -1,0 +1,120 @@
+name: Experiment052 - PCAG15 read-only partial SNAP dashboards
+on:
+  push:
+    branches: [experiment052-pcag15-partial-dashboards]
+    paths: ['.github/workflows/experiment052-pcag15-partial.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: experiment052-pcag15-partial-dashboards
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /scripts/experiment052_pcag15_snapshot.py
+            /configs/experiment052-rounding.json
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<3' 'matplotlib>=3.8,<4'
+      - run: python scripts/experiment052_pcag15_snapshot.py test
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snapshot-source
+          path: |
+            scripts/experiment052_pcag15_snapshot.py
+            configs/experiment052-rounding.json
+          if-no-files-found: error
+  collect:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 30
+    steps:
+      - name: Verify idle physical VM and isolate output
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_NAME -ine 'action-runner-maxkut' -or $env:COMPUTERNAME -ine 'PCAG103A-15') { throw 'Wrong physical runner' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345]' }
+          if ($active) { throw 'Other research process active; no snapshot taken' }
+          Add-Content $env:GITHUB_ENV "SNAP_SRC=$(Join-Path $env:RUNNER_TEMP "e052-snapshot-source-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT")"
+          Add-Content $env:GITHUB_ENV "SNAP_OUT=$(Join-Path $env:RUNNER_TEMP "e052-snapshot-output-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT")"
+      - uses: actions/download-artifact@v4
+        with:
+          name: snapshot-source
+          path: ${{ env.SNAP_SRC }}
+      - name: Read durable scalar checkpoints only
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference='Stop'
+          $roots=@("$env:LOCALAPPDATA\miniconda3","$env:USERPROFILE\miniconda3",'C:\ProgramData\miniconda3','C:\Miniconda3')
+          $prefix=$null
+          foreach ($root in $roots) {
+            foreach ($name in @('maxkcut-eva047','maxkcut','maxkcut-eva045')) {
+              $candidate=Join-Path $root "envs\$name"
+              if (Test-Path (Join-Path $candidate 'python.exe')) { $prefix=$candidate; break }
+            }
+            if ($prefix) { break }
+          }
+          if (-not $prefix) { throw 'Existing Conda Python unavailable; no installation attempted' }
+          foreach ($part in @('Library\mingw-w64\bin','Library\usr\bin','Library\bin','Scripts','')) {
+            $p=Join-Path $prefix $part; if (Test-Path $p) { $env:PATH="$p;$env:PATH" }
+          }
+          $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'
+          $archive=Join-Path $env:USERPROFILE 'maxkcut-archives'
+          & (Join-Path $prefix 'python.exe') -u (Join-Path $env:SNAP_SRC 'scripts\experiment052_pcag15_snapshot.py') export --archive-root $archive --output $env:SNAP_OUT --config (Join-Path $env:SNAP_SRC 'configs\experiment052-rounding.json') --machine $env:COMPUTERNAME
+          if ($LASTEXITCODE -ne 0) { throw 'Snapshot failed; original files untouched' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcag15-snapshot
+          path: ${{ env.SNAP_OUT }}/
+          if-no-files-found: error
+          retention-days: 90
+  report:
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            scripts
+            results/snap/experiment052-parallel-hyperplane-sweep
+          sparse-checkout-cone-mode: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<3' 'matplotlib>=3.8,<4'
+      - uses: actions/download-artifact@v4
+        with:
+          name: pcag15-snapshot
+          path: ${{ runner.temp }}/pcag15-snapshot
+      - run: python scripts/experiment052_pcag15_snapshot.py plot --output "$RUNNER_TEMP/pcag15-snapshot"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pcag15-partial-dashboards
+          path: ${{ runner.temp }}/pcag15-snapshot/
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish compact snapshot and plots only
+        run: |
+          set -euo pipefail
+          dest="results/snap/experiment052-parallel-hyperplane-sweep/pcag15-partial/run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$dest"
+          cp -a "$RUNNER_TEMP/pcag15-snapshot/." "$dest/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f -- "$dest"
+          git diff --cached --stat
+          git commit -m "Experiment052: preserve PCAG15 partial checkpoint dashboard"
+          git push origin HEAD:experiment052-pcag15-partial-dashboards

@@ -1,0 +1,3 @@
+# Historical SNAP archive
+
+Read [the consolidation and recovery guide](../../experiments/snap-historical-consolidation.md). [Manifest part 1](manifest-part1.json) and [part 2](manifest-part2.json) contain all 18 source branch tips and path/blob mappings; [promoted paths](promoted-paths.json) lists identical historical files restored to original locations. The column order is recorded in each manifest. Files in source/.github/workflows are inert and must not be dispatched without new authorization. Variants preserve conflicting historical versions. Original roots and all historical commits are retained by ancestry. Git blob equality does not certify local factor or LFS payload availability.
