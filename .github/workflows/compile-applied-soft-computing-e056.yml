@@ -1,0 +1,101 @@
+name: Applied Soft Computing - compile E056 double-column revision
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/compile-applied-soft-computing-e056.yml'
+      - 'papers/applied-soft-computing/sections/11-computational-results.tex'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: applied-soft-computing-e056
+  cancel-in-progress: false
+jobs:
+  compile:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            papers/applied-soft-computing
+            papers/hyperplane-sweep-unified
+            results/gset/experiment056-extreme-budget
+      - name: Validate existing sources and frozen numerical evidence
+        run: |
+          python papers/applied-soft-computing/check_references.py
+          python - <<'PY'
+          import csv,json,pathlib
+          p=pathlib.Path("results/gset/experiment056-extreme-budget/interim-10m")
+          m=json.loads((p/"manifest.json").read_text())
+          assert m["complete_snapshot"] and not m["full_experiment_complete"] and m["paths"]==246
+          rows=list(csv.DictReader((p/"paired_wtl.csv").open()))
+          assert len(rows)==2 and all((r["wins"],r["ties"],r["losses"])==("15","3","0") for r in rows)
+          for name in ("e056-pilot-budget.pdf","e056-interim-10m.pdf"):
+              a=pathlib.Path("papers/applied-soft-computing")
+              assert (a/"figures"/name).read_bytes()==(a/"els-cas-templates/figures"/name).read_bytes()
+          PY
+      - name: Install LaTeX and rendering tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-publishers texlive-fonts-recommended texlive-fonts-extra poppler-utils
+      - name: Compile double-column and canonical submission
+        run: |
+          set -euo pipefail
+          for d in papers/applied-soft-computing papers/applied-soft-computing/els-cas-templates; do
+            (cd "$d" && latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex)
+            if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|There were undefined citations' "$d/main.log"; then exit 1; fi
+            pdfinfo "$d/main.pdf"
+            pdftotext "$d/main.pdf" "$RUNNER_TEMP/$(basename "$d").txt"
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import os,re
+          for name in ("applied-soft-computing","els-cas-templates"):
+              s=(Path(os.environ["RUNNER_TEMP"])/(name+".txt")).read_text()
+              assert re.search(r"Ten.million.direction interim comparison",s,re.I|re.S),name
+              assert "11,542" in s and "13,137" in s and "95.362" in s,name
+              if name=="applied-soft-computing":assert "98.381" in s and "97.559" in s
+              print(name,"E056 content verified")
+          PY
+      - name: Render PDFs and refresh self-contained canonical source archive
+        run: |
+          mkdir -p "$RUNNER_TEMP/rendered/root" "$RUNNER_TEMP/rendered/cas"
+          pdftoppm -r 90 -png papers/applied-soft-computing/main.pdf "$RUNNER_TEMP/rendered/root/page"
+          pdftoppm -r 90 -png papers/applied-soft-computing/els-cas-templates/main.pdf "$RUNNER_TEMP/rendered/cas/page"
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile,ZIP_DEFLATED
+          p=Path("papers/applied-soft-computing/els-cas-templates")
+          files=["main.tex","main.pdf","abstract.tex","theory.tex","methods.tex","empirical.tex","small-exact.tex","budget-pilot.tex","budget-10m.tex","references.bib","cas-sc.cls","cas-common.sty","cas-model2-names.bst","README","highlights.txt","SUBMISSION_CHECKLIST.md"]
+          with ZipFile(p/"submission-source.zip","w",ZIP_DEFLATED) as z:
+              for n in files:z.write(p/n,n)
+              for f in sorted((p/"figures").glob("*.pdf")):z.write(f,str(f.relative_to(p)))
+          with ZipFile(p/"submission-source.zip") as z:
+              assert z.read("main.pdf")== (p/"main.pdf").read_bytes()
+              assert "budget-10m.tex" in z.namelist()
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: applied-soft-computing-e056-pdfs
+          path: |
+            papers/applied-soft-computing/main.pdf
+            papers/applied-soft-computing/main.log
+            papers/applied-soft-computing/els-cas-templates/main.pdf
+            papers/applied-soft-computing/els-cas-templates/main.log
+            papers/applied-soft-computing/els-cas-templates/submission-source.zip
+            ${{ runner.temp }}/rendered/
+      - name: Publish compiled PDFs to main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git fetch origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/els-cas-templates/main.pdf papers/applied-soft-computing/els-cas-templates/submission-source.zip
+          git diff --cached --quiet || git commit -m "Compile Applied Soft Computing E056 manuscripts"
+          git push origin HEAD:refs/heads/main

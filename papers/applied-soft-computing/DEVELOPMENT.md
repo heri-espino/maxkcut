@@ -1,3 +1,7 @@
+## Experiment056 update (2026-12-13)
+
+Both Applied Soft Computing entry points now use the verified E056 evidence. The canonical single-column submission (`els-cas-templates/main.pdf`) was published in commit `9bd74c7e045ce3249c36a644f94aa36b636f84ff` (run 49081133735, 25 pages). The root double-column article retains its own original methodology, earlier sections and figures, and adds E056 calibration and interim 10M subsections, a fixed six-graph nested-budget table, and revised abstract, discussion and conclusion. Original root article is preserved at `9bd74c7e045ce3249c36a644f94aa36b636f84ff`. The two versions must not be pooled or treated as identical drafts. E056 sources and report: [`../../results/gset/experiment056-extreme-budget/interim-10m/`](../../results/gset/experiment056-extreme-budget/interim-10m/). No new numerical runs. User authorizes publication to main. The new root PDF and refreshed canonical source ZIP are built by hosted CI; verify workflow completion before treating the root PDF as current.
+
 # Section-by-section development plan
 
 This is the expanded CAS working draft, not the withdrawn manuscript. Each numbered file in sections/ owns one section. Edit individual files and compile main.tex. Keep original theoretical and numerical evidence immutable. The current draft restores all 15 original theorem/lemma/proposition/corollary blocks and 6 algorithm listings (three original sweep algorithms plus the GW, KMeansNM and CHS descriptions).

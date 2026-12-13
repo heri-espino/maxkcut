@@ -1,6 +1,6 @@
 # Submission checklist — Applied Soft Computing
 
-Technical source package uses the single-column CAS class, a concise abstract, six reproducible vector figures, formal supplementary references and separate highlights. Author confirmation remains mandatory.
+Technical source package uses the single-column CAS class, a concise abstract, eight reproducible vector figures (including the E056 interim comparisons), formal supplementary references and separate highlights. Author confirmation remains mandatory.
 
 - Confirm author names/order, affiliations, corresponding author, email and ORCID; prepare title page separately if required by the journal's review policy.
 - Confirm CRediT author contributions, funding and role of funders, competing interests, acknowledgments and data/code availability. Do not assert absence of funding or conflicts without confirmation.
