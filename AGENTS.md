@@ -1,3 +1,5 @@
+**Applied Soft Computing — sole active two-column paper:** use `papers/applied-soft-computing/main.tex` and `main.pdf`; `els-cas-templates/` single-column draft is archived, not active. Compact E056 section uses six matched 10K–10M budget checkpoints and seven-graph historical target attainment; three-graph calibration retained as supplementary only. No reruns. User authorized main publication.
+
 **Applied Soft Computing E056 revision:** Both single-column canonical and root double-column versions include the completed 10M subset. Root format retains its separate methodology; no numerical reruns. User authorized main publication. See papers/applied-soft-computing/HANDOFF.md and compile-applied-soft-computing-e056.yml.
 
 **E056 interim publication:** # Experiment056 — frozen interim ten-million report

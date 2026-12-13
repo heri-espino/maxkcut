@@ -1,4 +1,4 @@
-name: Applied Soft Computing - compile E056 double-column revision
+name: Applied Soft Computing - compile active double-column manuscript
 on:
   push:
     branches: [main]
@@ -22,7 +22,6 @@ jobs:
           lfs: false
           sparse-checkout: |
             papers/applied-soft-computing
-            papers/hyperplane-sweep-unified
             results/gset/experiment056-extreme-budget
       - name: Validate existing sources and frozen numerical evidence
         run: |
@@ -42,42 +41,23 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-publishers texlive-fonts-recommended texlive-fonts-extra poppler-utils
-      - name: Compile double-column and canonical submission
+      - name: Compile active double-column manuscript
+        working-directory: papers/applied-soft-computing
         run: |
-          set -euo pipefail
-          for d in papers/applied-soft-computing papers/applied-soft-computing/els-cas-templates; do
-            (cd "$d" && latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex)
-            if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|There were undefined citations' "$d/main.log"; then exit 1; fi
-            pdfinfo "$d/main.pdf"
-            pdftotext "$d/main.pdf" "$RUNNER_TEMP/$(basename "$d").txt"
-          done
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+          if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|There were undefined citations' main.log; then exit 1; fi
+          pdfinfo main.pdf
+          pdftotext main.pdf "$RUNNER_TEMP/manuscript.txt"
           python - <<'PY'
-          from pathlib import Path
-          import os,re
-          for name in ("applied-soft-computing","els-cas-templates"):
-              s=(Path(os.environ["RUNNER_TEMP"])/(name+".txt")).read_text()
-              assert re.search(r"Ten.million.direction interim comparison",s,re.I|re.S),name
-              assert "11,542" in s and "13,137" in s and "95.362" in s,name
-              if name=="applied-soft-computing":assert "98.381" in s and "97.559" in s
-              print(name,"E056 content verified")
+          import os,pathlib
+          s=(pathlib.Path(os.environ["RUNNER_TEMP"])/"manuscript.txt").read_text()
+          assert "Extended directional budgets" in s
+          for t in ("11,542","13,137","98.381","97.559","98.026"):assert t in s,t
+          assert "Exploratory E056 calibration" not in s
+          print("Verified compact extended-budget evidence")
           PY
-      - name: Render PDFs and refresh self-contained canonical source archive
-        run: |
-          mkdir -p "$RUNNER_TEMP/rendered/root" "$RUNNER_TEMP/rendered/cas"
-          pdftoppm -r 90 -png papers/applied-soft-computing/main.pdf "$RUNNER_TEMP/rendered/root/page"
-          pdftoppm -r 90 -png papers/applied-soft-computing/els-cas-templates/main.pdf "$RUNNER_TEMP/rendered/cas/page"
-          python - <<'PY'
-          from pathlib import Path
-          from zipfile import ZipFile,ZIP_DEFLATED
-          p=Path("papers/applied-soft-computing/els-cas-templates")
-          files=["main.tex","main.pdf","abstract.tex","theory.tex","methods.tex","empirical.tex","small-exact.tex","budget-pilot.tex","budget-10m.tex","references.bib","cas-sc.cls","cas-common.sty","cas-model2-names.bst","README","highlights.txt","SUBMISSION_CHECKLIST.md"]
-          with ZipFile(p/"submission-source.zip","w",ZIP_DEFLATED) as z:
-              for n in files:z.write(p/n,n)
-              for f in sorted((p/"figures").glob("*.pdf")):z.write(f,str(f.relative_to(p)))
-          with ZipFile(p/"submission-source.zip") as z:
-              assert z.read("main.pdf")== (p/"main.pdf").read_bytes()
-              assert "budget-10m.tex" in z.namelist()
-          PY
+          mkdir -p "$RUNNER_TEMP/rendered"
+          pdftoppm -r 100 -png main.pdf "$RUNNER_TEMP/rendered/page"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -85,9 +65,6 @@ jobs:
           path: |
             papers/applied-soft-computing/main.pdf
             papers/applied-soft-computing/main.log
-            papers/applied-soft-computing/els-cas-templates/main.pdf
-            papers/applied-soft-computing/els-cas-templates/main.log
-            papers/applied-soft-computing/els-cas-templates/submission-source.zip
             ${{ runner.temp }}/rendered/
       - name: Publish compiled PDFs to main
         if: github.ref == 'refs/heads/main'
@@ -96,6 +73,6 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/els-cas-templates/main.pdf papers/applied-soft-computing/els-cas-templates/submission-source.zip
-          git diff --cached --quiet || git commit -m "Compile Applied Soft Computing E056 manuscripts"
+          git add -f papers/applied-soft-computing/main.pdf
+          git diff --cached --quiet || git commit -m "Compile compact Applied Soft Computing double-column manuscript"
           git push origin HEAD:refs/heads/main

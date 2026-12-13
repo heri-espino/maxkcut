@@ -108,72 +108,58 @@ The completed Experiment038 extension \citep{e038phs32} uses the 71 original fro
 PHS32 attained a graph-equal terminal mean of 95.825\%, a median of graphwise medians of 97.031\%, and a mean best-of-30 of 96.564\%. The paired graph-bootstrap difference from HS was 0.439 percentage points (95\% interval 0.373--0.509; 68 wins, three ties and no losses); from CHS it was 0.311 points (0.251--0.373; 66 wins, three ties and two losses). PHS32 completed a mean of 457.284 batches, or 14,633.074 individual directions, per trajectory. The extension reports mean elapsed search time of 4.017 s, measured in its own environment. The separate 100-second/48-start budget study is not pooled with this patience-based comparison.
 
 
-\subsection{Exploration budget: a preliminary random-search comparison}
-\label{sec:budget-pilot}
-The patience-based comparison does not establish whether repeated random
-sampling could compensate for the absence of objective-aware angular
-search. Experiment056 therefore retains the Experiment038 factors and
-initial cuts and draws independent Gaussian proposals without a patience
-rule. Its calibration comprises G1, G22 and G81, each with three paired
-starts. GW uses batched projection and parallel signed-edge scoring.
-The calibration stops at 100,000 directions or 30 elapsed seconds,
-whichever occurs first (with complete-batch accounting).
-At a budget of 10,000 post-initial directions, the graph-equal mean
-reference qualities of GW, PHS-32 and PHS-96 are respectively
-95.362\%, 96.152\% and 96.198\%. These comparisons credit only completed
-parallel batches. Serial HS and CHS do not have full 10,000-direction
-coverage on this cohort; KMeansNM has a natural assignment stopping
-rule rather than a random-direction budget. No missing values are
-extrapolated. Equal directions do not imply equal interval counts or
-equal elapsed time.
-
-For a fixed archived cut value \(c\), define
-\[
- T_{\mathrm{GW}}(c)=\inf\{N\geq0:B_{\mathrm{GW}}(N)\geq c\},
-\]
-where \(B_{\mathrm{GW}}(N)\) retains the common initial cut and the
-best cut after \(N\) independent GW proposals. At 10,000 proposals,
-GW matches none of the 36 paired targets (nine graph-start pairs
-for each of HS, CHS, PHS-32 and PHS-96) or 36 best-of-30 targets.
-At 100,000 proposals it matches two paired targets, one each for HS
-and CHS, and no best-of-30 targets. Nonattainment is right-censoring,
-not a certificate of impossibility. Figure~\ref{fig:e056-pilot}
-shows the measured support and fixed-target attainment. This
-three-graph calibration is exploratory; it neither establishes an
-equal-time advantage nor supports population-wide inference.
-The larger ten-million-direction study is reported separately below as an interim completed subset.
-
-\begin{figure*}[t]
-\centering
-\includegraphics[width=.82\textwidth]{figures/e056-pilot-budget.pdf}
-\caption{Exploratory E056 calibration. Left: mean quality at observed
-direction budgets for GW and the two parallel sweep policies.
-Right: fraction of nine fixed paired E038 targets per method attained
-by GW. The dotted line marks 10,000 directions.}
-\label{fig:e056-pilot}
-\end{figure*}
-
-
-\subsection{Ten-million-direction interim comparison}
+\subsection{Extended directional budgets}
 \label{sec:budget-10m}
-The continuation of Experiment056 removes both patience and elapsed-time
-stopping and evaluates exactly \(10^7\) post-initial directions per
-trajectory. The available completed snapshot comprises 19 graph--method
-jobs and 246 trajectories, for \(2.46\times10^9\) directions.
-GW has 30 starts on seven graphs; PHS-32 and PHS-96 have three matched
-starts each on six of these graphs (G1, G11, G22, G32, G43 and G48).
-G55 has completed GW results only. All use the frozen E038 factors
-and the corresponding common initial cuts. The snapshot is not the
-complete planned 71-graph experiment.
+To test whether random exploration can compensate for the absence of
+objective-aware sweeps, we fix the fresh EVA factors and paired initial
+cuts from the six-method G-set study and remove patience and elapsed-time
+stopping. Each completed trajectory evaluates \(10^7\) post-initial
+directions, using batched Gaussian GW sampling or synchronous PHS
+batches (credited only at completion). The interim archive contains
+19 graph--method jobs, 246 trajectories and \(2.46\times10^9\) directions:
+30 GW starts on seven graphs and three starts per parallel policy on
+six matched graphs (G1, G11, G22, G32, G43 and G48); G55 has GW only.
+This is a completed subset of the planned 71-graph benchmark.
 
 \begin{table}[pos=htbp]
 \centering
 \small
-\caption{Interim best cuts at \(10^7\) directions per start. GW has 30
-starts per graph; each parallel method has three. The best-of-starts
-comparison is distinct from the matched-start analysis.}
+\caption{Graph-equal mean reference quality (\%) at nested direction
+budgets on the six matched graphs (three starts per method).}
+\label{tab:e056-budget-snapshot}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Directions & GW & PHS-32 & PHS-96\\
+\midrule
+\(10^4\) & 96.847 & 97.969 & 98.026\\
+\(10^5\) & 97.096 & 98.055 & 98.109\\
+\(10^6\) & 97.411 & 98.259 & 98.151\\
+\(10^7\) & 97.559 & 98.381 & 98.338\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both parallel methods at \(10^4\) directions exceed GW's mean at
+\(10^7\) on the same cohort (Table~\ref{tab:e056-budget-snapshot}).
+At \(10^7\), the mean paired gains are 0.822 and 0.779 percentage
+points for PHS-32 and PHS-96 (descriptive 95\% paired graph-bootstrap
+intervals 0.375--1.303 and 0.331--1.323, respectively); each policy
+wins 15 of 18 paired starts, with three ties on G48 and no losses.
+The intervals resample six graphs, not 18 independent graph
+replicates. Even with 30 rather than three starts, GW's best observed
+cut exceeds neither parallel method on any matched graph
+(Table~\ref{tab:e056-10m}). Figure~\ref{fig:e056-10m} shows the
+convergence and terminal paired gains.
+
+\begin{table}[pos=htbp]
+\centering
+\small
+\caption{Best observed cuts at \(10^7\) directions per start; GW
+has 30 starts per graph, each PHS policy three.}
 \label{tab:e056-10m}
-\begin{tabular}{lrrr}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrr@{}}
 \toprule
 Graph & GW & PHS-32 & PHS-96\\
 \midrule
@@ -188,71 +174,32 @@ G55 & 9,972 & -- & --\\
 \end{tabular}
 \end{table}
 
-In the six fully matched graphs, each parallel policy has 15 wins,
-three ties and no losses against GW over the 18 common starts.
-The three ties occur on G48. Even comparing the best of 30 GW starts
-with the best of three parallel starts, neither parallel policy has a
-lower observed best cut on these six graphs. Figure~\ref{fig:e056-10m}
-shows the continuing matched trajectories from 10,000 through
-10 million directions and the terminal paired differences.
-The evidence concerns a completed subset, not independent random
-samples of graphs or equal computational work: a sweep examines
-multiple event intervals per direction, and the CPU elapsed-time
-measurements are retained separately. The reported finite-budget
-advantage does not imply that random rounding cannot eventually
-reach the same cuts.
-
 \begin{figure*}[t]
 \centering
 \includegraphics[width=.82\textwidth]{figures/e056-interim-10m.pdf}
-\caption{Interim 10M comparison on six graphs with three common starts.
-Left: graph-equal mean reference quality at observed direction budgets.
-Right: terminal paired reference-quality differences relative to GW.
-The report retains elapsed-time measurements and the complete
-available target-attainment data separately.}
+\caption{Extended directional-budget comparison on six graphs with
+three paired starts. Left: graph-equal mean reference quality.
+Right: terminal paired gains relative to GW.}
 \label{fig:e056-10m}
 \end{figure*}
 
-
-
-The fixed six-graph, three-start cohort permits an additional comparison
-at nested direction budgets (Table~\ref{tab:e056-budget-snapshot}).
-At \(10^4\) directions, both parallel methods already exceed the
-graph-equal mean GW quality at \(10^7\) directions.
-At \(10^7\) directions, PHS-32 and PHS-96 exceed GW by 0.822 and
-0.779 percentage points, respectively. The corresponding descriptive
-paired graph-bootstrap intervals are [0.375, 1.303] and [0.331, 1.323].
-These intervals use six graphs, not 18 independent graph replicates.
-The parallel algorithms evaluate more candidate cut intervals per
-direction; neither this comparison nor the intervals establish an
-equal-time advantage.
-
-\begin{table}[pos=htbp]
-\centering
-\small
-\caption{Graph-equal mean reference quality (\%) at nested direction
-budgets, six graphs and three paired starts per method. This fixed
-cohort differs from the three-graph calibration.}
-\label{tab:e056-budget-snapshot}
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}lrrr@{}}
-\toprule
-Directions & GW & PHS-32 & PHS-96\\
-\midrule
-10,000 & 96.847 & 97.969 & 98.026 \\
-100,000 & 97.096 & 98.055 & 98.109 \\
-1,000,000 & 97.411 & 98.259 & 98.151 \\
-10,000,000 & 97.559 & 98.381 & 98.338 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The complete frozen snapshot, individual trajectories, paired
-contrasts, timing summaries and plots are available in the
-\href{https://github.com/heri-espino/maxkcut/blob/9bd74c7e045ce3249c36a644f94aa36b636f84ff/results/gset/experiment056-extreme-budget/interim-10m/Experiment056_Interim_10M_Report.pdf}{interim numerical report}.
-The original calibration is available in the
-\href{https://github.com/heri-espino/maxkcut/blob/9bd74c7e045ce3249c36a644f94aa36b636f84ff/results/gset/experiment056-extreme-budget/dashboard/Experiment056_Current_Results_Dashboard.pdf}{current-results dashboard}.
-
+For a fixed archived terminal cut \(c\), the GW-equivalent budget is
+\(T_{\mathrm{GW}}(c)=\inf\{N\geq0:B_{\mathrm{GW}}(N)\geq c\}\),
+where \(B_{\mathrm{GW}}(N)\) is the best cut including the common
+initial solution after \(N\) independent proposals. Across the seven
+GW graphs (210 starts), at \(10^4\) proposals GW attains
+41, 37, 30 and 30 of the 210 paired historical targets for
+HS, CHS, PHS-32 and PHS-96, respectively; at \(10^7\), these counts
+rise to 112, 87, 52 and 46. For each method's best-of-30 target,
+30 of 210 comparisons succeed at both budgets. Unattained targets
+are right-censored, not unreachable by proof. Equal directions
+do not imply equal candidate-interval counts or elapsed time:
+a sweep explores multiple cut intervals per direction. The
+\href{https://github.com/heri-espino/maxkcut/blob/9bd74c7e045ce3249c36a644f94aa36b636f84ff/results/gset/experiment056-extreme-budget/interim-10m/Experiment056_Interim_10M_Report.pdf}{numerical report}
+retains the full trajectories, CPU and elapsed-time measurements,
+and target-attainment curves. The separate three-graph
+\href{https://github.com/heri-espino/maxkcut/blob/9bd74c7e045ce3249c36a644f94aa36b636f84ff/results/gset/experiment056-extreme-budget/dashboard/Experiment056_Current_Results_Dashboard.pdf}{calibration}
+is preserved as supplementary evidence, not pooled with this cohort.
 
 \subsection{Instance-specific quality bounds}
 In the spirit of Rodriguez-Fernandez et al. \citep{rodriguez2020}, a certified upper bound \(U\ge\OPT(G)\) gives a lower bound on the shifted approximation ratio:
