@@ -1,0 +1,54 @@
+name: SNAP archival branch cleanup (SHA guarded)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - notes/maintenance/snap-consolidation-prune.json
+  workflow_dispatch:
+    inputs:
+      execute:
+        type: boolean
+        default: false
+        description: Delete only verified, inactive, main-reachable refs
+
+permissions:
+  contents: write
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: snap-archival-branch-cleanup
+  cancel-in-progress: false
+
+jobs:
+  prune:
+    if: github.repository == 'heri-espino/maxkcut' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Retrieve pinned maintenance files only
+        env:
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          mkdir -p scripts/maintenance notes/maintenance
+          for p in scripts/maintenance/prune_archived_snap.py notes/maintenance/snap-consolidation-prune.json; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/$p?ref=$SOURCE_SHA" > "$p"
+          done
+          python -m py_compile scripts/maintenance/prune_archived_snap.py
+          gh auth setup-git --hostname github.com
+      - name: Audit then prune eligible refs
+        run: |
+          python scripts/maintenance/prune_archived_snap.py --output branch-prune-audit.json
+          if [[ '${{ github.event_name }}' == 'push' || '${{ inputs.execute }}' == 'true' ]]; then
+            python scripts/maintenance/prune_archived_snap.py --execute --output branch-prune-receipt.json
+          fi
+      - name: Preserve receipts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snap-branch-prune-receipts
+          path: branch-prune-*.json
+          if-no-files-found: warn
