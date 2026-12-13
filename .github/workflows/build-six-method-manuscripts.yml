@@ -89,6 +89,9 @@ jobs:
                   assert len(doc) > 0
                   text = ' '.join(page.get_text() for page in doc)
                   assert '95.952' in text and '95.825' in text
+                  first = doc[0].get_text()
+                  assert 'Semidefinite programming relaxations' in first, (name, 'missing abstract')
+                  assert '95.952' in first and '95.825' in first, (name, 'missing abstract results')
                   assert 'Experiment038' not in text
                   for page in doc:
                       assert len(page.get_text().strip()) > 20, (name, page.number)

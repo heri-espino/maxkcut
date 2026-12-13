@@ -18,3 +18,12 @@ for path in (SRC/"figures").glob("six-*.pdf"):
     target.parent.mkdir(exist_ok=True)
     shutil.copy2(path,target)
 assert len(list((DEST/"figures").glob("six-*.pdf")))==6
+
+# CAS captures its abstract verbatim into a temporary file; it must be literal
+# LaTeX text, not an input command. Keep the canonical and journal copies aligned.
+import re
+main=DEST/"main.tex"
+text=main.read_text(encoding="utf-8")
+body=(SRC/"abstract.tex").read_text(encoding="utf-8").strip()
+match=re.search(r"\\begin\{abstract\}\s*(.*?)\s*\\end\{abstract\}",text,re.S)
+assert match and match.group(1)==body, "CAS abstract must match canonical literal text"
