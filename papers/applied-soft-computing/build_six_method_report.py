@@ -221,6 +221,10 @@ for axis in AXES:
         graphmedian=graphmed,mean=center,mean_ci=lohi,median=medcenter,iqr=iqr,
         methods=np.array(METHODS),graphs=np.array(graphs))
     for stat,c,bands in [("mean",center,lohi),("median",medcenter,iqr)]:
+        if axis == "evaluations":
+            from plot_evaluation_dashboards import plot_dashboard
+            plot_dashboard(x, c, bands, stat, FIG)
+            continue
         fig,ax=plt.subplots(figsize=(7.2,3.5),layout="constrained")
         for i,label in enumerate(LABELS):
             ax.fill_between(x,bands[i,0],bands[i,1],step="post",color=COLORS[i],alpha=.10,linewidth=0)

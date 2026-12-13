@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/compile-applied-soft-computing-e056.yml'
       - 'papers/applied-soft-computing/sections/11-computational-results.tex'
+      - 'papers/applied-soft-computing/plot_evaluation_dashboards.py'
   workflow_dispatch:
 permissions:
   contents: write
@@ -37,6 +38,15 @@ jobs:
               a=pathlib.Path("papers/applied-soft-computing")
               assert (a/"figures"/name).read_bytes()==(a/"els-cas-templates/figures"/name).read_bytes()
           PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regenerate evaluation dashboards from archived curves
+        env:
+          OPENBLAS_NUM_THREADS: '2'
+        run: |
+          python -m pip install numpy==2.2.6 matplotlib==3.10.8
+          python papers/applied-soft-computing/plot_evaluation_dashboards.py
       - name: Install LaTeX and rendering tools
         run: |
           sudo apt-get update -qq
@@ -58,6 +68,9 @@ jobs:
           PY
           mkdir -p "$RUNNER_TEMP/rendered"
           pdftoppm -r 100 -png main.pdf "$RUNNER_TEMP/rendered/page"
+          for kind in mean median; do
+            pdftoppm -r 150 -png "figures/six-evaluations-$kind.pdf" "$RUNNER_TEMP/rendered/evaluation-$kind"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -65,6 +78,8 @@ jobs:
           path: |
             papers/applied-soft-computing/main.pdf
             papers/applied-soft-computing/main.log
+            papers/applied-soft-computing/figures/six-evaluations-*
+            papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
             ${{ runner.temp }}/rendered/
       - name: Publish compiled PDFs to main
         if: github.ref == 'refs/heads/main'
@@ -73,6 +88,6 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -f papers/applied-soft-computing/main.pdf
-          git diff --cached --quiet || git commit -m "Compile compact Applied Soft Computing double-column manuscript"
+          git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/six-evaluations-mean.pdf papers/applied-soft-computing/figures/six-evaluations-median.pdf papers/applied-soft-computing/figures/six-evaluations-mean.png papers/applied-soft-computing/figures/six-evaluations-median.png papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
+          git diff --cached --quiet || git commit -m "Publish 100K linear and logarithmic evaluation dashboards and compiled paper"
           git push origin HEAD:refs/heads/main

@@ -5,3 +5,7 @@ The sole active Applied Soft Computing manuscript is [main.pdf](main.pdf), built
 ## Reproducibility
 
 Use the existing figures and generated tables. To regenerate six-method figures and tables, run `python build_six_method_report.py` (NumPy 2.2.6, Matplotlib 3.10.8). E056 reports are in `../../results/gset/experiment056-extreme-budget/`. The archived single-column source is preserved in Git history and `els-cas-templates/`; stock class files remain unchanged. See HANDOFF.md and DEVELOPMENT.md for previous experiments and author confirmations.
+
+## Evaluation dashboards — 100K shared horizon
+
+Figures 1–2 use a left linear axis [0, 100000] and right true log axis [1, 100000], with the same archived mean/CI or median/IQR values, method styles and shared vertical limits. Zero is not defined on a logarithmic axis. Stopped incumbents retain their archived values; no new computation, interpolation or artificial extension. Regenerate using `python papers/applied-soft-computing/plot_evaluation_dashboards.py` from the repository root (or run the full `build_six_method_report.py` in the manuscript directory). The fast plot-only script checks NPZ against the CSV at every coordinate and writes a provenance receipt; the full report generator uses the same plot function. The active two-column PDF is compiled on the hosted GitHub Actions runner and committed to main; the historical single-column draft is unchanged.
