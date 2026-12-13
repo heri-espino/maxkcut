@@ -1,0 +1,66 @@
+name: Experiment056 - current dashboard and preliminary manuscript
+on:
+  push:
+    branches: [report/experiment056-current-dashboard]
+    paths: ['.github/workflows/experiment056-current-dashboard.yml','scripts/experiment056_current_dashboard.py']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+jobs:
+  report:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OPENBLAS_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6 matplotlib==3.10.8
+      - name: Retrieve available completed ten-million artifacts
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          run-id: 49021274543
+          pattern: e056-10m-*
+          path: ${{ runner.temp }}/ten-million
+      - name: Build dashboard from frozen calibration and snapshot
+        run: python scripts/experiment056_current_dashboard.py --artifacts "$RUNNER_TEMP/ten-million"
+      - name: Render and compile
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-fonts-extra poppler-utils
+          mkdir -p "$RUNNER_TEMP/rendered"
+          pdftoppm -r 90 -png results/gset/experiment056-extreme-budget/dashboard/Experiment056_Current_Results_Dashboard.pdf "$RUNNER_TEMP/rendered/dashboard"
+          cd papers/hyperplane-sweep-unified
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+          pdfinfo main.pdf
+          if grep -E 'There were undefined references|Package natbib Warning: There were undefined citations|Overfull .*(hbox|vbox)' main.log; then exit 1; fi
+          pdftoppm -r 80 -png main.pdf "$RUNNER_TEMP/rendered/manuscript"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e056-current-dashboard
+          path: |
+            results/gset/experiment056-extreme-budget/dashboard/
+            papers/hyperplane-sweep-unified/main.pdf
+            papers/hyperplane-sweep-unified/main.log
+            papers/hyperplane-sweep-unified/figures/e056-pilot-budget.pdf
+            ${{ runner.temp }}/rendered/
+      - name: Publish report and compiled paper
+        if: success()
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch origin "$GITHUB_REF"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git add results/gset/experiment056-extreme-budget/dashboard/ papers/hyperplane-sweep-unified/main.pdf papers/hyperplane-sweep-unified/figures/e056-pilot-budget.pdf
+          git diff --cached --quiet || git commit -m "Publish current E056 dashboard and preliminary manuscript PDF"
+          git push origin "HEAD:$GITHUB_REF"
