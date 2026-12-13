@@ -1,0 +1,132 @@
+\section{Exact event-driven arc search}
+
+\subsection{Incremental cut gains}
+
+For a sign vector \(x\), let \(x^{\oplus i}\) denote the vector obtained by flipping coordinate \(i\). Define the single-vertex flip gain
+\begin{equation}
+  g_i(x)=\cut(x^{\oplus i})-\cut(x)
+  =x_i\sum_{j:\{i,j\}\in E}w_{ij}x_j.
+  \label{eq:flip-gain}
+\end{equation}
+
+\begin{lemma}[Flip-gain identity and update]
+Suppose vertex \(i\) is flipped. If all quantities on the right-hand side are evaluated using the pre-flip sign vector \(x\), then
+\begin{align}
+  \cut(x^{\oplus i})&=\cut(x)+g_i(x), \label{eq:score-update}\\
+  g_j(x^{\oplus i})&=g_j(x)-2w_{ij}x_ix_j,
+       &&j\in N(i), \label{eq:neighbor-gain-update}\\
+  g_i(x^{\oplus i})&=-g_i(x). \label{eq:self-gain-update}
+\end{align}
+\end{lemma}
+
+\begin{proof}
+Only edges incident to \(i\) change when \(x_i\) is replaced by \(-x_i\). For an incident edge \(\{i,j\}\), its contribution changes from
+\[
+  \frac{w_{ij}}2(1-x_ix_j)
+  \quad\text{to}\quad
+  \frac{w_{ij}}2(1+x_ix_j),
+\]
+so the difference is \(w_{ij}x_ix_j\). Summing over the neighbors of \(i\) gives \eqref{eq:score-update} and \eqref{eq:flip-gain}. For \(j\ne i\), only the \(i\)-term in the sum defining \(g_j\) changes sign, which gives \eqref{eq:neighbor-gain-update}. Finally, the factor \(x_i\) in \(g_i\) changes sign while its neighbors remain fixed, proving \eqref{eq:self-gain-update}.
+\end{proof}
+
+The identities hold for arbitrary real edge weights. No nonnegativity assumption is used.
+
+\subsection{Initialization and event processing}
+
+The first open interval is the interval immediately to the right of \(-\pi/2\). For \(b_i\ne0\), the sign of the projection near that endpoint is the sign of \(-b_i\). For \(b_i=0\), it is the sign of \(a_i\), with the stated tie convention. Thus the initial sign vector is
+\begin{equation}
+  x_i^{(0)}=
+  \begin{cases}
+    +1,&b_i<0,\\
+    -1,&b_i>0,\\
+    \sgnplus(a_i),&b_i=0.
+  \end{cases}
+  \label{eq:initial-interval-signs}
+\end{equation}
+Every vertex with \(b_i\ne0\) flips exactly once as the sweep passes its event angle. Vertices with \(b_i=0\) do not flip in the open interval.
+
+The algorithm first computes the initial cut and all gains \(g_i\). It sorts the event angles. When an event group is reached, its vertices are flipped one at a time using \eqref{eq:score-update}--\eqref{eq:self-gain-update}; the score is inspected after the entire group has been processed. This produces the exact score of the next open interval. The incumbent cut \(x(r)\) is considered separately because \(\theta=0\) can itself be an event point.
+
+\begin{algorithm}[t]
+\caption{Event-driven maximization on a great semicircle}
+\label{alg:arc-sweep}
+\begin{algorithmic}[1]
+\Require Weighted graph \(G\), unit-row factor \(Y\), unit normal \(r\), unit tangent \(u\perp r\)
+\Ensure Best interval cut \(x^\star\), representative normal \(r^\star\), and value \(C^\star\)
+\State \(a_i\gets\inner{y_i}{r}\), \(b_i\gets\inner{y_i}{u}\) for all \(i\)
+\State Construct \(x^{(0)}\) using \eqref{eq:initial-interval-signs}
+\State \(C\gets\cut(x^{(0)})\); compute \(g_i\gets g_i(x^{(0)})\) for all \(i\)
+\State \((C^\star,\mathcal I^\star)\gets(\cut(x(r)),\text{incumbent})\)
+\If{\(C>C^\star\)}
+  \State \((C^\star,\mathcal I^\star)\gets(C,I_0)\)
+\EndIf
+\State Form \(\theta_i=\arctan(-a_i/b_i)\) for every \(i\) with \(b_i\ne0\)
+\State Sort the events by angle and group exactly equal angles
+\For{each event group \(S\), in increasing angle order}
+  \For{each \(i\in S\)}
+    \State \(\delta\gets g_i\)
+    \State \(C\gets C+\delta\)
+    \For{each \(j\in N(i)\)}
+      \State \(g_j\gets g_j-2w_{ij}x_ix_j\)
+    \EndFor
+    \State \(x_i\gets-x_i\); \(g_i\gets-g_i\)
+  \EndFor
+  \If{\(C>C^\star\)}
+    \State Set \(C^\star\gets C\); record the current interval as \(\mathcal I^\star\)
+  \EndIf
+\EndFor
+\If{\(\mathcal I^\star\) is an open interval}
+  \State Choose its angular midpoint \(\theta^\star\)
+  \State \(r^\star\gets r\cos\theta^\star+u\sin\theta^\star\)
+\Else
+  \State \(r^\star\gets r\)
+\EndIf
+\State \(x^\star\gets x(r^\star)\); independently verify \(\cut(x^\star)=C^\star\)
+\State \Return \((r^\star,x^\star,C^\star)\)
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Exactness and complexity}
+
+Define the open-interval candidate set
+\[
+  \mathcal I(r,u)
+  =
+  \{r\}\cup
+  \{r(\theta):\theta\in I_j,\ 0\leq j\leq s\}.
+\]
+
+\begin{theorem}[Exactness on a selected arc]
+In exact arithmetic, Algorithm~\ref{alg:arc-sweep} returns a cut whose value is
+\begin{equation}
+  \max\left\{
+    F_Y(r),\
+    \sup_{\theta\in I_j,\ 0\leq j\leq s}F_Y(r(\theta))
+  \right\}.
+  \label{eq:arc-exactness}
+\end{equation}
+In particular, it returns the maximum cut value among all open arrangement cells intersected by the selected great semicircle, together with the incumbent cut.
+\end{theorem}
+
+\begin{proof}
+By the crossing-event lemma, no projection changes sign inside any interval \(I_j\). Therefore the rounded sign vector and cut value are constant on each interval. The initialization \eqref{eq:initial-interval-signs} gives the exact sign vector on \(I_0\). Every vertex with \(b_i\ne0\) crosses exactly once, and every vertex with \(b_i=0\) has constant sign on the open path. Processing all event groups therefore visits, in order, the exact sign vector of every interval \(I_j\).
+
+The flip-gain lemma shows that each vertex flip updates the cut value and every affected gain exactly. Hence the maintained score after a complete event group equals the cut value on the next interval. The algorithm compares all interval values and the incumbent \(F_Y(r)\), so its selected value is precisely \eqref{eq:arc-exactness}.
+\end{proof}
+
+\begin{proposition}[Arithmetic complexity]
+Assume that \(Y\) is stored explicitly and the graph is represented by adjacency lists. One sweep requires
+\[
+  O(nd+m+n\log n)
+\]
+arithmetic operations and \(O(n+d)\) auxiliary memory, excluding storage of the input graph and factor.
+\end{proposition}
+
+\begin{proof}
+Computing \(a=Yr\) and \(b=Yu\) costs \(O(nd)\). Constructing the initial sign vector, cut value, and all flip gains costs \(O(n+m)\). Computing the at most \(n\) event angles and sorting them costs \(O(n\log n)\). Every vertex with an interior event is flipped once. Updating its incident neighbor gains visits each undirected edge at most twice over the entire sweep, so all gain updates cost \(O(m)\). During the scan, retaining the best interval index and score avoids copying a full sign vector at each improvement. The event order, two projection arrays, sign vector, and gain vector require \(O(n+d)\) additional storage. Reconstructing and independently scoring the selected cut costs at most \(O(nd+m)\), which does not change the stated bound.
+\end{proof}
+
+\begin{remark}[Representative angle and numerical verification]
+The objective is constant on each open interval, so no continuous optimization is needed after the winning interval is identified. Its midpoint is a deterministic representative and is separated from the nearest event by half the interval width. In floating-point arithmetic, roots that are mathematically equal may be represented by slightly different numbers. A numerical implementation should therefore verify the reconstructed sign vector and independently recompute the cut value; if the verification fails, it should retain the incumbent rather than report an unverified gain. The exactness theorem is an exact-arithmetic statement.
+\end{remark}
+

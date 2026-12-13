@@ -1,0 +1,77 @@
+%%
+%% Adapted from cas-dc-template.tex, CAS Bundle v2.4.
+%% Copyright 2019-2024 Elsevier Ltd; original template under LPPL 1.3c.
+%% Original template retained unchanged in els-cas-templates/.
+%%
+\documentclass[a4paper,fleqn]{cas-dc}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{amsthm}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{mathtools}
+\usepackage{xurl}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\setlength{\emergencystretch}{2em}
+\allowdisplaybreaks
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\SDPval}{SDP}
+\DeclareMathOperator{\Proj}{Proj}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\SSph}{\mathbb{S}}
+\newcommand{\cut}{\mathcal{C}}
+\newcommand{\Hfam}{\mathcal{H}_Y}
+\newcommand{\sgnplus}{\operatorname{sgn}_{+}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\inner}[2]{\left\langle #1,#2\right\rangle}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\OPT}{\operatorname{OPT}}
+\newcommand{\Wneg}{W_{-}}
+\newcommand{\ind}{\mathbf{1}}
+\begin{document}
+\let\WriteBookmarks\relax
+\shorttitle{Hyperplane sweep rounding for Max-Cut}
+\shortauthors{Anonymous authors}
+\title[mode=title]{Hyperplane sweep rounding for the maximum cut problem}
+% Confirm author order, affiliations, correspondence and review policy.
+\author{Anonymous authors}
+\begin{abstract}
+Semidefinite programming (SDP) relaxations of Max-Cut produce vector embeddings whose conversion into binary partitions substantially affects solution quality. We investigate objective-aware rounding that keeps the embedding fixed and searches hyperplane orientations. A great semicircle induces a finite sequence of partition changes. Sorting crossing events and updating signed flip gains gives an exact maximizer over its open intervals in \(O(nd+m+n\log n)\) arithmetic operations for \(n\) vertices, \(m\) edges and dimension \(d\). We develop random and centroid-guided directional searches and a synchronous batched extension, establishing monotonicity, finite strict ascent, conditional improvement probabilities and idealized work--span bounds. We characterize exhaustive directional stationarity within the hyperplane-realizable family and specify the conditions under which incumbent retention preserves the shifted Goemans--Williamson guarantee for signed weights. On 71 G-set instances with 30 paired starts, mean terminal quality relative to reference cuts is 93.877\%, 93.824\%, 95.386\% and 95.514\% for repeated random rounding, normalized spherical two-means, random sweeps and centroid-guided sweeps. The centroid variant exceeds random sweeps by 0.128 percentage points (paired 95\% graph-bootstrap interval 0.084--0.176). Controlled elapsed-time comparisons support structured rounding under the studied conditions. A separate six-method patience study reports 95.825\% and 95.952\% for batch widths 32 and 96, respectively; the larger batch evaluates more directions. Larger-network and matched-resource validation remain pending.
+\end{abstract}
+\begin{highlights}
+\item Geometric search improves rounding of fixed Max-Cut SDP factors.
+\item Each sweep optimizes the cut over open intervals of a rotation.
+\item Signed cut updates avoid rescoring all edges at every event.
+\item Paired experiments compare methods on all 71 G-set graphs.
+\end{highlights}
+\begin{keywords}
+Max-Cut \sep SDP \sep Hyperplane rounding \sep
+Combinatorial optimization \sep Hybrid search
+\end{keywords}
+\maketitle
+
+\input{sections/01-introduction}
+\input{sections/02-related-work}
+\input{sections/03-problem-and-relaxation}
+\input{sections/04-hyperplane-geometry}
+\input{sections/05-exact-arc-search}
+\input{sections/06-directional-search}
+\input{sections/07-parallel-search}
+\input{sections/08-directional-optimality}
+\input{sections/09-approximation-guarantees}
+\input{sections/10-experimental-methodology}
+\input{sections/11-computational-results}
+\input{sections/12-discussion}
+\input{sections/13-conclusions}
+\input{sections/14-declarations}
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+\end{document}

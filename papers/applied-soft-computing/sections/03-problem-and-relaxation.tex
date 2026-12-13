@@ -1,0 +1,86 @@
+\section{Problem formulation and fixed embeddings}
+
+\subsection{Weighted Max-Cut}
+
+Let \(G=(V,E,w)\) be a finite, undirected graph with \(V=\{1,\ldots,n\}\), \(m=|E|\), no self-loops, and real edge weights \(w_{ij}=w_{ji}\). We allow negative weights. The classical nonnegative-weight Max-Cut problem is recovered by imposing \(w_{ij}\geq 0\) for every edge.
+
+A cut is represented by a sign vector \(x\in\{-1,+1\}^n\). Its value is
+\begin{equation}
+  \cut(x)
+  =\sum_{\{i,j\}\in E}w_{ij}\ind\{x_i\ne x_j\}
+  =\frac12\sum_{\{i,j\}\in E}w_{ij}(1-x_ix_j).
+  \label{eq:cut-objective}
+\end{equation}
+We write
+\[
+  \OPT(G)=\max_{x\in\{-1,+1\}^n}\cut(x).
+\]
+The identity \(\cut(x)=\cut(-x)\) means that a cut is an unordered bipartition; the two sign vectors \(x\) and \(-x\) encode the same cut.
+
+\subsection{The vector relaxation}
+
+The standard vector relaxation is
+\begin{equation}
+  \SDPval^\star(G)
+  =
+  \max_{\substack{X\succeq0\\ X_{ii}=1,\ i\in V}}
+  \frac12\sum_{\{i,j\}\in E}w_{ij}(1-X_{ij}).
+  \label{eq:sdp}
+\end{equation}
+For arbitrary real weights, \eqref{eq:sdp} remains a valid relaxation: every sign vector \(x\) yields the feasible rank-one matrix \(X=xx^\top\), with the same objective value as \eqref{eq:cut-objective}. Hence
+\[
+  \SDPval^\star(G)\geq\OPT(G).
+\]
+
+Let \(X=YY^\top\) be a factorization of a feasible matrix, where \(Y\in\RR^{n\times d}\), and let \(y_i^\top\) denote row \(i\) of \(Y\). Feasibility gives
+\[
+  \norm{y_i}=1,\qquad i=1,\ldots,n.
+\]
+The analysis below treats \(Y\) as fixed. It does not require that the factor be obtained by a particular SDP solver or factorization procedure. When \(X\) is an optimal SDP solution, we say that \(Y\) is an optimal factor.
+
+For the nontrivial sweep and tangent-search analysis, we assume \(d\geq2\), so that \(r^\perp\) contains unit tangent directions. The rank-one case \(d=1\) has no nontrivial tangent search and is outside the iterative method considered here.
+
+\begin{definition}[Hyperplane rounding map]
+For \(t\in\RR\), define
+\[
+  \sgnplus(t)=
+  \begin{cases}
+    +1,&t>0,\\
+    -1,&t\leq0.
+  \end{cases}
+\]
+For a unit normal \(r\in\SSph^{d-1}\), define the rounded sign vector and its cut value by
+\begin{equation}
+  x_i(r)=\sgnplus(\inner{y_i}{r}),
+  \qquad
+  F_Y(r)=\cut(x(r)).
+  \label{eq:rounding-map}
+\end{equation}
+\end{definition}
+
+The tie convention in \eqref{eq:rounding-map} makes the map defined at every normal. Under a continuously distributed random normal, ties occur with probability zero because every \(y_i\) is a unit vector. The convention matters only when deterministic paths are evaluated at crossing events.
+
+For normals satisfying \(\inner{y_i}{r}\ne0\) for every \(i\), the vectors \(x(r)\) and \(x(-r)\) are complements and therefore define the same cut. Thus the natural geometric parameter space is the real projective sphere, although it is convenient to work on the ordinary sphere and retain the sign-vector representation.
+
+\subsection{EVA and the embedding dimension}
+We obtain the fixed vector factors with EVA \citep{eva2026}, a greedy solver for the vector-relaxed objective. To illustrate its block optimization principle, define \(h_i=\sum_{j\in N(i)}w_{ij}y_j\). Holding every other row fixed, the objective depends on \(y_i\) only through \(-\inner{y_i}{h_i}/2\). Hence Cauchy--Schwarz gives the maximizing unit row
+\[
+ y_i^{\mathrm{new}}=-h_i/\norm{h_i},\quad h_i\ne0.
+\]
+If \(h_i=0\), every unit row is optimal for this block. This explains the row update, not EVA's full scheduling and stopping rule. The embedding changes during factor construction, but is frozen during all rounding comparisons.
+
+The elliptope is compact with \(n\) independent affine constraints. The Barvinok--Pataki rank bound \citep{barvinok1995,pataki1998} guarantees an optimal extreme point with rank \(r_\star\) satisfying
+\[
+ r_\star(r_\star+1)/2\le n,\qquad
+ r_\star\le\left\lfloor\frac{\sqrt{8n+1}-1}{2}\right\rfloor.
+\]
+We use the EVA-recommended factor width
+\begin{equation}
+ d=p=\left\lceil\sqrt{2(n+1)}\right\rceil.
+ \label{eq:eva-rank}
+\end{equation}
+This width is sufficient to represent at least one SDP optimum and satisfies \(p(p+1)/2\ge n+1+p/2>n\). The factor requires \(O(n^{3/2})\) entries, rather than \(O(n^2)\) for the full Gram matrix. At this dimension one sweep costs \(O(n^{3/2}+m+n\log n)\).
+
+The dimension condition is also relevant to the nonconvex Burer--Monteiro formulation: under the regularity assumptions of Boumal et al. \citep{boumal2020}, second-order critical points are globally optimal for almost every cost matrix. The gradients of the diagonal constraints have nonzero disjoint row supports on the product of unit spheres. However, this generic-cost theorem is not universal; counterexamples exist above the rank threshold \citep{ocarroll2022}. Nor does a finite EVA run necessarily reach a second-order critical point. We use the recommended width as a theoretically motivated choice, not an optimality certificate. Effective numerical rank may be smaller. All methods use the same fixed numerical factor for a graph.
+
+
