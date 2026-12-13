@@ -1,0 +1,149 @@
+name: Build revised six-method manuscripts
+on:
+  push:
+    branches: [paper/applied-soft-computing-six-methods]
+    paths:
+      - 'papers/**/*.tex'
+      - 'papers/**/*.bib'
+      - 'papers/**/*.py'
+      - '.github/workflows/build-six-method-manuscripts.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compile:
+    if: github.ref == 'refs/heads/paper/applied-soft-computing-six-methods'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            papers
+            results/gset/experiment038-patience300/full/refined/six-methods
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-extra texlive-science texlive-fonts-extra texlive-pictures lmodern cm-super poppler-utils
+          python -m pip install numpy==2.2.6 matplotlib==3.10.8 pymupdf
+      - name: Validate archived results and regenerate manuscript figures
+        run: |
+          python papers/hyperplane-sweep-unified/check_latex_labels.py
+          python papers/hyperplane-sweep-unified/build_six_method_figures.py
+          python papers/hyperplane-sweep-unified/verify_small_exact.py
+          python papers/applied-soft-computing/sync_manuscript.py
+      - name: Preflight CAS font and float compatibility
+        run: |
+          cd papers/applied-soft-computing/els-cas-templates
+          cat > smoke.tex <<'TEX'
+          \documentclass[a4paper,fleqn]{cas-sc}
+          \usepackage[expansion=false]{microtype}
+          \renewcommand{\sfdefault}{lmss}
+          \renewcommand{\ttdefault}{lmtt}
+          \hypersetup{hypertexnames=false}
+          \begin{document}
+          \shorttitle{Font preflight}
+          \shortauthors{Anonymous submission}
+          \title[mode=title]{Scalable font and float test}
+          \author{Anonymous submission}
+          \begin{abstract}
+          Test abstract for the font and table build.
+          \end{abstract}
+          \begin{keywords}
+          Max-Cut
+          \end{keywords}
+          \maketitle
+          \begin{table}[pos=htbp]
+          \centering
+          \caption{Sans-serif caption and numeric data.}
+          \begin{tabular}{lr}
+          Method & Quality\\
+          PHS-96 & 95.952\\
+          \end{tabular}
+          \end{table}
+          \clearpage
+          \end{document}
+          TEX
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error smoke.tex
+          pdffonts smoke.pdf
+      - name: Compile both manuscripts
+        run: |
+          set -euo pipefail
+          for d in papers/hyperplane-sweep-unified papers/applied-soft-computing/els-cas-templates; do
+            (cd "$d" && latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex)
+            if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|There were undefined citations' "$d/main.log"; then exit 1; fi
+          done
+      - name: Render and check all pages
+        run: |
+          python - <<'PY'
+          import fitz
+          from pathlib import Path
+          for name, p in [('unified', Path('papers/hyperplane-sweep-unified/main.pdf')), ('cas', Path('papers/applied-soft-computing/els-cas-templates/main.pdf'))]:
+              out = Path('rendered') / name
+              out.mkdir(parents=True, exist_ok=True)
+              with fitz.open(p) as doc:
+                  assert len(doc) > 0
+                  text = ' '.join(page.get_text() for page in doc)
+                  assert '95.952' in text and '95.825' in text
+                  first = doc[0].get_text()
+                  assert 'Semidefinite programming relaxations' in first, (name, 'missing abstract')
+                  assert '95.952' in first and '95.825' in first, (name, 'missing abstract results')
+                  assert 'Experiment038' not in text
+                  for page in doc:
+                      assert len(page.get_text().strip()) > 20, (name, page.number)
+                      page.get_pixmap(matrix=fitz.Matrix(1,1)).save(out / f'page-{page.number+1:03d}.png')
+                  print(name, len(doc), 'pages')
+                  assert all(page.rect.width > 0 and page.rect.height > 0 for page in doc)
+                  links = {link.get('uri','') for page in doc for link in page.get_links()}
+                  expected = {
+                      'Experiment038_iterations_mean_Six_Method_Dashboard.pdf',
+                      'Experiment038_iterations_median_Six_Method_Dashboard.pdf',
+                      'Experiment038_seconds_mean_Six_Method_Dashboard.pdf',
+                      'Experiment038_seconds_median_Six_Method_Dashboard.pdf',
+                      'Experiment038_Six_Method_Comparisons.pdf',
+                      'Experiment038_Extended_Mean_Dashboard.pdf',
+                      'Experiment038_Extended_Median_Dashboard.pdf',
+                  }
+                  missing = {filename for filename in expected if not any(u.endswith(filename) for u in links)}
+                  assert not missing, (name, missing, links)
+                  print(name, 'verified all seven distinct supplementary hyperlinks')
+          PY
+      - name: Package editable submission source
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZIP_DEFLATED
+          root = Path('papers/applied-soft-computing/els-cas-templates')
+          with ZipFile(root/'submission-source.zip','w',ZIP_DEFLATED) as z:
+              for name in ('main.tex','main.pdf','abstract.tex','theory.tex','methods.tex','empirical.tex','small-exact.tex','references.bib','cas-sc.cls','cas-common.sty','cas-model2-names.bst','README','highlights.txt','SUBMISSION_CHECKLIST.md'):
+                  z.write(root/name,name)
+              for p in sorted((root/'figures').glob('six-*.pdf')):
+                  z.write(p,str(p.relative_to(root)))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: revised-manuscripts
+          path: |
+            papers/hyperplane-sweep-unified/main.pdf
+            papers/hyperplane-sweep-unified/main.log
+            papers/applied-soft-computing/els-cas-templates/main.pdf
+            papers/applied-soft-computing/els-cas-templates/main.log
+            papers/hyperplane-sweep-unified/figures/six-*.pdf
+            papers/hyperplane-sweep-unified/data/six-method-provenance.json
+            papers/applied-soft-computing/els-cas-templates/submission-source.zip
+            rendered/
+      - name: Publish verified build to manuscript branch only
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f papers/hyperplane-sweep-unified/main.pdf papers/applied-soft-computing/els-cas-templates/main.pdf papers/hyperplane-sweep-unified/figures/six-*.pdf papers/hyperplane-sweep-unified/data/six-method-provenance.json papers/applied-soft-computing/els-cas-templates/submission-source.zip papers/applied-soft-computing/els-cas-templates/{abstract,theory,methods,empirical,small-exact}.tex papers/applied-soft-computing/els-cas-templates/references.bib papers/applied-soft-computing/els-cas-templates/figures/six-*.pdf
+          if ! git diff --cached --quiet; then
+            git commit -m "papers: publish six-method figures and compiled manuscripts"
+            git push origin HEAD:refs/heads/paper/applied-soft-computing-six-methods
+          fi
