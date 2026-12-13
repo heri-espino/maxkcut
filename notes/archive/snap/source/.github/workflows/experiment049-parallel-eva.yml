@@ -1,0 +1,145 @@
+name: Experiment049 - parallel CPU GPU EVA convergence
+on:
+  push:
+    branches: [experiment049-parallel-eva]
+    paths:
+      - 'scripts/experiment049_eva.py'
+      - 'configs/experiment049-eva.json'
+      - '.github/workflows/experiment049-parallel-eva.yml'
+      - 'environment-eva049.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment047-recommended-rank-40gb-outofcore
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: src:scripts
+      NUMBA_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' 'threadpoolctl>=3.4' 'psutil==7.2.2' 'h5py>=3.12,<4'
+      - run: |
+          python -m py_compile scripts/experiment049_eva.py
+          python -u scripts/experiment049_eva.py test --backend cpu
+  factor:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 480
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        graph: [rgg_n_2_22, adaptive, great-britain, hugetric-00010, hugetric-00000, hugetrace-00000, NLR, AS365]
+    steps:
+      - name: Guard physical VM and existing research processes
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          if ($env:RUNNER_NAME -ne 'action-runner-maxkut' -or $env:COMPUTERNAME -ne 'PCAG103A-15') { throw 'Wrong runner/VM' }
+          $active = Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'python.exe' -or $_.Name -eq 'pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[23456789]' }
+          if ($active) { $active | Format-List ProcessId,Name,CommandLine; throw 'Another experiment is active' }
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva049.yml
+          sparse-checkout-cone-mode: false
+      - name: Isolated Conda environment and GPU validation
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $conda = @("$env:LOCALAPPDATA\miniconda3\Scripts\conda.exe","$env:USERPROFILE\miniconda3\Scripts\conda.exe","C:\ProgramData\miniconda3\Scripts\conda.exe","C:\Miniconda3\Scripts\conda.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $conda) { throw 'Conda not found' }
+          $root = Split-Path (Split-Path $conda)
+          $prefix = Join-Path $root 'envs\maxkcut-eva049'
+          if (-not (Test-Path "$prefix\python.exe")) {
+            & $conda env create --prefix $prefix --file environment-eva049.yml --yes
+            if ($LASTEXITCODE -ne 0) { throw 'E049 Conda provisioning failed' }
+          }
+          $env:PATH = "$prefix\Library\bin;$prefix\Scripts;$prefix;$env:PATH"
+          $env:CONDA_PREFIX = $prefix
+          $env:CUDA_PATH = "$prefix\Library"
+          $env:NUMBA_NUM_THREADS = '32'
+          $env:OPENBLAS_NUM_THREADS = '1'
+          $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
+          & nvidia-smi
+          & "$prefix\python.exe" -u scripts/experiment049_eva.py test --backend cpu
+          if ($LASTEXITCODE -ne 0) { throw 'CPU validation failed' }
+          & "$prefix\python.exe" -u scripts/experiment049_eva.py test --backend gpu
+          if ($LASTEXITCODE -ne 0) { throw 'CUDA validation failed; do not silently start long CPU runs' }
+          Add-Content $env:GITHUB_ENV "E049_PYTHON=$prefix\python.exe"
+          Add-Content $env:GITHUB_ENV "CONDA_PREFIX=$prefix"
+          Add-Content $env:GITHUB_ENV "CUDA_PATH=$prefix\Library"
+          Add-Content $env:GITHUB_PATH "$prefix\Library\bin"
+          Add-Content $env:GITHUB_PATH "$prefix\Scripts"
+          Add-Content $env:GITHUB_PATH "$prefix"
+      - name: Solve unsolved SDP using validated CUDA
+        shell: powershell -NoProfile -command ". '{0}'"
+        env:
+          NUMBA_NUM_THREADS: '32'
+          OPENBLAS_NUM_THREADS: '1'
+        run: |
+          $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
+          $target = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment049\parallel-eva-v1'
+          $summary = Join-Path $env:RUNNER_TEMP "e049-$env:GITHUB_RUN_ID-${{ matrix.graph }}"
+          Add-Content $env:GITHUB_ENV "E049_SUMMARY=$summary"
+          & $env:E049_PYTHON -u scripts/experiment049_eva.py factor --graph '${{ matrix.graph }}' --archive $target --summary $summary --backend gpu
+          if ($LASTEXITCODE -ne 0) { throw 'E049 factor failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e049-${{ matrix.graph }}
+          path: ${{ env.E049_SUMMARY }}/
+          if-no-files-found: warn
+          retention-days: 90
+  report:
+    needs: factor
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            /results/snap/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e049-*
+          path: ${{ runner.temp }}/e049
+      - run: |
+          set -euo pipefail
+          target="results/snap/experiment049-parallel-eva/run-${GITHUB_RUN_ID}"
+          mkdir -p "$target"
+          cp -a "$RUNNER_TEMP/e049/." "$target/"
+          python - "$target" <<'PY'
+          import csv,json,sys
+          from pathlib import Path
+          p=Path(sys.argv[1]); rows=[]
+          for f in sorted(p.rglob('result.json')):
+              m=json.loads(f.read_text()); s=m.get('state',m.get('factor',{}).get('eva',{}))
+              rows.append(dict(graph=m['graph'],status=m['status'],backend=m.get('backend','preserved_e048'),objective=m.get('objective',s.get('objective')),sweeps=s.get('sweeps'),elapsed_seconds=s.get('elapsed_seconds'),stop_reason=m.get('stop_reason'),relative_window=s.get('relative_window')))
+          with (p/'summary.csv').open('w',newline='') as f:
+              w=csv.DictWriter(f,fieldnames=['graph','status','backend','objective','sweeps','elapsed_seconds','stop_reason','relative_window']);w.writeheader();w.writerows(rows)
+          (p/'coverage.json').write_text(json.dumps({'completed_or_preserved':len(rows),'expected':8,'complete':len(rows)==8},indent=2)+'\n')
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive E049 parallel EVA results"
+          git push origin HEAD:experiment049-parallel-eva

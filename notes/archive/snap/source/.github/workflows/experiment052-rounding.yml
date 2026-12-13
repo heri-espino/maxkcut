@@ -1,0 +1,274 @@
+name: Experiment052 v4 - one paired seed per graph (Parallel HS32 patience 10 batches)
+on:
+  push:
+    branches: [experiment052-parallel-hyperplane-sweep]
+    paths: ['.github/workflows/experiment052-rounding.yml']
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'PCAG scope; PCBI can also be run with the dedicated PCBI workflow'
+        type: choice
+        options: [pcag, pcbi, all]
+        default: pcag
+permissions:
+  contents: write
+concurrency:
+  group: experiment052-rounding-${{ inputs.scope || 'pcag' }}
+  cancel-in-progress: true
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src:scripts
+      NUMBA_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' 'threadpoolctl>=3.4' 'psutil==7.2.2' 'h5py>=3.12,<4'
+      - name: Numerical correctness gate
+        run: |
+          python -m py_compile scripts/experiment052_rounding.py scripts/experiment052_report.py
+          python -u scripts/experiment052_rounding.py test
+          find src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
+          git rev-parse HEAD > source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e052-source-${{ github.run_id }}
+          path: |
+            src/
+            scripts/
+            configs/
+            environment-eva047.yml
+            source-commit.txt
+          if-no-files-found: error
+          retention-days: 90
+  pcag13:
+    needs: source
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.scope == 'pcag' || inputs.scope == 'all' }}
+    runs-on: [self-hosted, Windows, X64, pcag103a-13]
+    timeout-minutes: 480
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - {graph: amazon, lo: 0, hi: 1}
+          - {graph: dblp, lo: 0, hi: 1}
+          - {graph: delaunay_n21, lo: 0, hi: 1}
+          - {graph: rgg_n_2_21, lo: 0, hi: 1}
+          - {graph: youtube, lo: 0, hi: 1}
+    steps:
+      - name: Exact runner and isolated paths
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_NAME -ine 'PCAG103A-13' -or $env:COMPUTERNAME -ine 'PCAG103A-13') { throw 'Wrong physical runner' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345]' }
+          if ($active) { throw 'Other research process active' }
+          $src = Join-Path $env:RUNNER_TEMP "e052-src-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}-${{ matrix.lo }}"
+          $out = Join-Path $env:RUNNER_TEMP "e052-out-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}-${{ matrix.lo }}"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E052_SOURCE=$src"
+          Add-Content $env:GITHUB_ENV "E052_OUTPUT=$out"
+      - uses: actions/download-artifact@v4
+        with:
+          name: e052-source-${{ github.run_id }}
+          path: ${{ env.E052_SOURCE }}
+      - name: Run five matched rounding methods from verified full-rank factor
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:E052_SOURCE
+          if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-one-seed-patience10-batch10-v4'
+          $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
+          $env:OPENBLAS_NUM_THREADS = '1'
+          $env:MKL_NUM_THREADS = '1'
+          $env:OMP_NUM_THREADS = '1'
+          . ./scripts/experiment043_vm.ps1
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-one-seed-patience10-batch10-v4'
+          $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
+          & $python -u scripts/experiment052_rounding.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Numerical preflight failed' }
+          & $python -u scripts/experiment052_rounding.py round --graph '${{ matrix.graph }}' --lo ${{ matrix.lo }} --hi ${{ matrix.hi }} --archive $archive --output $env:E052_OUTPUT
+          if ($LASTEXITCODE -ne 0) { throw 'Rounding interrupted; durable checkpoints retained' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E052_OUTPUT != '' }}
+        with:
+          name: e052-result-${{ matrix.graph }}-${{ matrix.lo }}-attempt-${{ github.run_attempt }}
+          path: ${{ env.E052_OUTPUT }}/
+          if-no-files-found: warn
+          retention-days: 90
+  pcag15:
+    needs: source
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.scope == 'pcag' || inputs.scope == 'all' }}
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 480
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - {graph: liveJournal, lo: 0, hi: 1}
+          - {graph: M6, lo: 0, hi: 1}
+          - {graph: rgg_n_2_22, lo: 0, hi: 1}
+    steps:
+      - name: Exact runner and isolated paths
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_NAME -ine 'action-runner-maxkut' -or $env:COMPUTERNAME -ine 'PCAG103A-15') { throw 'Wrong physical runner' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345]' }
+          if ($active) { throw 'Other research process active' }
+          $src = Join-Path $env:RUNNER_TEMP "e052-src-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}-${{ matrix.lo }}"
+          $out = Join-Path $env:RUNNER_TEMP "e052-out-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}-${{ matrix.lo }}"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E052_SOURCE=$src"
+          Add-Content $env:GITHUB_ENV "E052_OUTPUT=$out"
+      - uses: actions/download-artifact@v4
+        with:
+          name: e052-source-${{ github.run_id }}
+          path: ${{ env.E052_SOURCE }}
+      - name: Run five matched rounding methods from verified full-rank factor
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:E052_SOURCE
+          if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-one-seed-patience10-batch10-v4'
+          $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
+          $env:OPENBLAS_NUM_THREADS = '1'
+          $env:MKL_NUM_THREADS = '1'
+          $env:OMP_NUM_THREADS = '1'
+          . ./scripts/experiment047_vm.ps1
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-one-seed-patience10-batch10-v4'
+          $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
+          & $python -u scripts/experiment052_rounding.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Numerical preflight failed' }
+          & $python -u scripts/experiment052_rounding.py round --graph '${{ matrix.graph }}' --lo ${{ matrix.lo }} --hi ${{ matrix.hi }} --archive $archive --output $env:E052_OUTPUT
+          if ($LASTEXITCODE -ne 0) { throw 'Rounding interrupted; durable checkpoints retained' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E052_OUTPUT != '' }}
+        with:
+          name: e052-result-${{ matrix.graph }}-${{ matrix.lo }}-attempt-${{ github.run_attempt }}
+          path: ${{ env.E052_OUTPUT }}/
+          if-no-files-found: warn
+          retention-days: 90
+  pcbi21:
+    needs: source
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.scope == 'pcbi' || inputs.scope == 'all') }}
+    runs-on: [self-hosted, Windows, X64, pcbi102-21]
+    timeout-minutes: 480
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        include:
+          - {graph: AS365, lo: 0, hi: 1}
+          - {graph: hugetrace-00000, lo: 0, hi: 1}
+          - {graph: hugetric-00000, lo: 0, hi: 1}
+          - {graph: NLR, lo: 0, hi: 1}
+    steps:
+      - name: Exact runner and isolated paths
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_NAME -ine 'PCBI102-21' -or $env:COMPUTERNAME -ine 'PCBI102-21') { throw 'Wrong physical runner' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345]' }
+          if ($active) { throw 'Other research process active' }
+          $src = Join-Path $env:RUNNER_TEMP "e052-src-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}-${{ matrix.lo }}"
+          $out = Join-Path $env:RUNNER_TEMP "e052-out-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT-${{ matrix.graph }}-${{ matrix.lo }}"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E052_SOURCE=$src"
+          Add-Content $env:GITHUB_ENV "E052_OUTPUT=$out"
+      - uses: actions/download-artifact@v4
+        with:
+          name: e052-source-${{ github.run_id }}
+          path: ${{ env.E052_SOURCE }}
+      - name: Run five matched rounding methods from verified full-rank factor
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:E052_SOURCE
+          if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment052\five-methods-one-seed-patience10-batch10-v4'
+          $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
+          $env:OPENBLAS_NUM_THREADS = '1'
+          $env:MKL_NUM_THREADS = '1'
+          $env:OMP_NUM_THREADS = '1'
+          $conda = Join-Path $env:USERPROFILE 'miniforge3\Scripts\conda.exe'
+          $prefix = Join-Path $env:LOCALAPPDATA 'maxkcut-runtime\envs\maxkcut'
+          if (-not (Test-Path $conda) -or -not (Test-Path "$prefix\python.exe")) { throw 'Validated Conda environment missing' }
+          $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment052_rounding.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Numerical preflight failed' }
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment052_rounding.py round --graph '${{ matrix.graph }}' --lo ${{ matrix.lo }} --hi ${{ matrix.hi }} --archive $archive --output $env:E052_OUTPUT
+          if ($LASTEXITCODE -ne 0) { throw 'Rounding interrupted; durable checkpoints retained' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E052_OUTPUT != '' }}
+        with:
+          name: e052-result-${{ matrix.graph }}-${{ matrix.lo }}-attempt-${{ github.run_attempt }}
+          path: ${{ env.E052_OUTPUT }}/
+          if-no-files-found: warn
+          retention-days: 90
+  report:
+    needs: [source, pcag13, pcag15, pcbi21]
+    if: ${{ always() && !cancelled() && needs.source.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '2'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment052-parallel-hyperplane-sweep
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /results/snap/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' threadpoolctl psutil h5py matplotlib
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          pattern: e052-result-*
+          path: ${{ runner.temp }}/e052
+      - name: Validate and publish partial-aware results
+        env:
+          SCOPE: ${{ inputs.scope || 'pcag' }}
+        run: |
+          set -euo pipefail
+          target="results/snap/experiment052-parallel-hyperplane-sweep/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$RUNNER_TEMP/e052" "$target"
+          python -u scripts/experiment052_report.py --artifacts "$RUNNER_TEMP/e052" --output "$target" --scope "$SCOPE"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive Experiment052 rounding results and coverage"
+          git push origin HEAD:experiment052-parallel-hyperplane-sweep
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: e052-report-${{ github.run_attempt }}
+          path: results/snap/experiment052-parallel-hyperplane-sweep/run-${{ github.run_id }}-${{ github.run_attempt }}/
+          if-no-files-found: warn
+          retention-days: 90

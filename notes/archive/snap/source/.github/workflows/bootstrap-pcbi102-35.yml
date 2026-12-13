@@ -1,0 +1,45 @@
+name: Bootstrap PCBI102-35 - Conda and hardware validation
+on:
+  push:
+    branches: [infra/pcbi102-35-bootstrap]
+    paths:
+      - '.github/workflows/bootstrap-pcbi102-35.yml'
+      - 'scripts/bootstrap_pcbi102_35.ps1'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pcbi102-35-bootstrap
+  cancel-in-progress: false
+jobs:
+  bootstrap:
+    if: github.ref == 'refs/heads/infra/pcbi102-35-bootstrap'
+    runs-on: [self-hosted, Windows, X64, pcbi102-35]
+    timeout-minutes: 90
+    steps:
+      - name: Guard exact target before checkout
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          if ($env:RUNNER_NAME -ine 'PCBI102-35' -or $env:COMPUTERNAME -ine 'PCBI102-35') { throw 'Wrong physical runner' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[23456789]' }
+          if ($active) { throw 'Another numerical process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva049.yml
+          sparse-checkout-cone-mode: false
+      - name: Provision isolated Conda and validate numerical backends
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: ./scripts/bootstrap_pcbi102_35.ps1
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.MAXKCUT_BOOTSTRAP_RECEIPT != '' }}
+        with:
+          name: pcbi102-35-bootstrap-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ env.MAXKCUT_BOOTSTRAP_RECEIPT }}/
+          retention-days: 90
+          if-no-files-found: warn

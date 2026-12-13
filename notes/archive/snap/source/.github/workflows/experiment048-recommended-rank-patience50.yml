@@ -1,0 +1,16 @@
+name: Retire Experiment048 obsolete rounding queue
+on:
+  push:
+    branches: [experiment048-recommended-rank-patience50]
+    paths: ['.github/workflows/experiment048-recommended-rank-patience50.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: experiment048-recommended-rank-patience50
+  cancel-in-progress: true
+jobs:
+  retired:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Retired outdated rounding queue per user. Historical code, artifacts and local checkpoints remain intact. Use extended EVA factors before final rounding."
