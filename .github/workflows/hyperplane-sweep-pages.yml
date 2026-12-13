@@ -38,6 +38,7 @@ jobs:
           Path("/tmp/dashboard-inline.js").write_text(html.rsplit("<script>", 1)[1].split("</script>", 1)[0], encoding="utf-8")
           PY
           node --check /tmp/dashboard-inline.js
+          node dashboard/test_tetrahedron.cjs
       - name: Prepare static site
         run: |
           set -eu
@@ -47,6 +48,7 @@ jobs:
           fi
           mkdir -p _site/dashboard
           cp dashboard/index.html _site/dashboard/index.html
+          cp dashboard/tetrahedron.html _site/dashboard/tetrahedron.html
           pdf_link=''
           if [ -s documents/hyperplane-sweep/hyperplane_sweep.pdf ]; then
             mkdir -p _site/documents/hyperplane-sweep
@@ -56,7 +58,7 @@ jobs:
             echo "::warning::Explainer PDF is not in the repository yet; deploying dashboard only."
           fi
           cat > _site/index.html <<HTML
-          <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Max-Cut research dashboard</title><main><h1>Max-Cut: Hyperplane Sweep</h1><p><a href="./dashboard/">Interactive 3D dashboard</a></p>${pdf_link}<p><a href="https://github.com/heri-espino/maxkcut">Research repository</a></p></main></html>
+          <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Max-Cut research dashboard</title><main><h1>Max-Cut: Hyperplane Sweep</h1><p><a href="./dashboard/">Interactive 3D dashboard</a></p><p><a href="./dashboard/tetrahedron.html">Four-vertex hyperplane explorer</a></p>${pdf_link}<p><a href="https://github.com/heri-espino/maxkcut">Research repository</a></p></main></html>
           HTML
           touch _site/.nojekyll
       - uses: actions/configure-pages@v5

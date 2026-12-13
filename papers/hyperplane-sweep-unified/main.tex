@@ -1,0 +1,74 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{stix2}
+\usepackage{microtype}
+\usepackage{enumitem}
+\usepackage[a4paper,left=30mm,right=30mm,top=29mm,bottom=29mm,headheight=14pt,headsep=7mm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{xurl}
+\usepackage{hyperref}
+\usepackage[nameinlink,noabbrev,capitalise]{cleveref}
+\hypersetup{pdftitle={Event-Driven Hyperplane Sweeps for Max-Cut},pdfauthor={Anonymous submission},colorlinks=true,linkcolor=blue!45!black,citecolor=blue!45!black,urlcolor=blue!45!black}
+\urlstyle{same}
+\makeatletter
+\providecommand*{\theHALG@line}{}
+\renewcommand*{\theHALG@line}{\thealgorithm.\arabic{ALG@line}}
+\makeatother
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textsc{Event-Driven Hyperplane Sweeps}}
+\fancyhead[R]{\small\thepage}
+\renewcommand{\headrulewidth}{0.35pt}
+\renewcommand{\footrulewidth}{0pt}
+\setlength{\parindent}{1.2em}
+\setlength{\parskip}{0.2em}
+\setlength{\emergencystretch}{2em}
+\allowdisplaybreaks
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{assumption}[theorem]{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\SDPval}{SDP}
+\DeclareMathOperator{\Proj}{Proj}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\SSph}{\mathbb{S}}
+\newcommand{\cut}{\mathcal{C}}
+\newcommand{\Hfam}{\mathcal{H}_Y}
+\newcommand{\sgnplus}{\operatorname{sgn}_{+}}
+\newcommand{\norm}[1]{\left\lVert #1\right\rVert}
+\newcommand{\inner}[2]{\left\langle #1,#2\right\rangle}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\OPT}{\operatorname{OPT}}
+\newcommand{\Wneg}{W_{-}}
+\newcommand{\ind}{\mathbf{1}}
+\title{\bfseries Event-Driven Hyperplane Sweeps for Max-Cut:\\
+Exact Arc Search, Monotone Rounding, and Parallel Directional Exploration}
+\author{Anonymous submission}
+\date{}
+\begin{document}
+\maketitle
+\begin{abstract}
+\input{abstract}
+\end{abstract}
+\noindent\textbf{Keywords:} Max-Cut; semidefinite programming; hyperplane rounding; event-driven algorithms; spherical geometry; signed graphs; parallel search.
+\input{theory}
+\begingroup
+\small
+\setlength{\bibsep}{0pt}
+\bibliographystyle{plainnat}
+\bibliography{references}
+\endgroup
+\end{document}

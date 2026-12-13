@@ -1,0 +1,70 @@
+\subsection{G-set benchmark results}
+The completed study includes 71 graphs with 30 paired starts, or 2,130 trajectories per method (8,520 total). The common initial mean reference quality is 91.361\%. Table~\ref{tab:terminal} summarizes the terminal results. CHS achieves the largest graph-equal mean, median and best-of-30 quality. HS exceeds repeated GW in mean quality by 1.509 percentage points. CHS exceeds GW by 1.637 points (paired 95\% graph-bootstrap interval 1.397--1.894) and HS by 0.128 points (0.084--0.176); CHS beats HS on 61 graphwise means, ties on three, and loses on seven. Relative to both GW and KMeansNM, CHS wins on 69 graphs and ties on two. These are differences in reference-normalized quality, not relative improvements in raw cut weight.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Terminal G-set quality (\% of reference), mean elapsed search seconds and mean attempts. The interval is a 95\% graph-bootstrap confidence interval for the mean; Best denotes the graph-equal mean of the best of 30 starts.}
+\label{tab:terminal}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+Method & Mean & 95\% CI & Median & Best & Seconds & Attempts\\
+\midrule
+GW & 93.877 & [92.99, 94.74] & 95.189 & 94.531 & 0.1592 & 505.10 \\
+HS & 95.386 & [94.69, 96.07] & 96.681 & 96.235 & 1.2525 & 586.64 \\
+KMeansNM & 93.824 & [92.93, 94.70] & 94.065 & 94.609 & 0.0536 & 23.45 \\
+CHS & 95.514 & [94.84, 96.18] & 96.763 & 96.320 & 1.3157 & 587.05 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Comparison at common elapsed times}
+One sweep explores up to \(n+1\) intervals, whereas a random GW proposal or a Lloyd assignment scores one new cut. Thus equal iteration counts do not correspond to equal work. Terminal stopping policies also differ in time consumed. Figure~\ref{fig:elapsed} and Table~\ref{tab:elapsed} show the mean incumbent at common observed time points. At approximately 1 ms, KMeansNM leads; by approximately 10 ms, HS and CHS lead. At approximately 1 s, CHS reaches 95.467\% versus 93.876\% for repeated GW. This is a platform- and protocol-conditional comparison, not a universal speedup claim.
+
+\begin{table}[htbp]
+\centering
+\caption{Mean reference-normalized quality (\%) at selected common elapsed-time grid points.}
+\label{tab:elapsed}
+\small
+\begin{tabular}{rrrrr}
+\toprule
+Seconds & GW & HS & KMeansNM & CHS\\
+\midrule
+0.0009701 & 92.444 & 91.910 & 92.671 & 91.949 \\
+0.009968 & 93.332 & 93.960 & 93.595 & 94.114 \\
+0.09865 & 93.820 & 94.953 & 93.803 & 95.047 \\
+0.9763 & 93.876 & 95.351 & 93.823 & 95.467 \\
+9.841 & 93.877 & 95.386 & 93.824 & 95.514 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=0.90\linewidth,height=6cm,xmode=log,
+ xlabel={Elapsed search time (s)},ylabel={Mean reference quality (\%)},
+ legend style={font=\small,at={(0.98,0.04)},anchor=south east,draw=none},
+ grid=major,ymin=91,ymax=96,tick label style={font=\small}]
+\addplot[black,densely dotted,thick] table[x=seconds,y=gw]{mean-curve.dat};\addlegendentry{GW}
+\addplot[blue!75!black,solid,thick] table[x=seconds,y=hs]{mean-curve.dat};\addlegendentry{HS}
+\addplot[orange!85!black,dashed,thick] table[x=seconds,y=km]{mean-curve.dat};\addlegendentry{KMeansNM}
+\addplot[teal!75!black,dashdotted,thick] table[x=seconds,y=chs]{mean-curve.dat};\addlegendentry{CHS}
+\end{axis}
+\end{tikzpicture}
+\caption{Graph-equal mean best-so-far quality, 71 G-set graphs and 30 paired starts. Lines join a subset of recorded positive reporting-grid points for visualization; individual incumbents are step functions.}
+\label{fig:elapsed}
+\end{figure}
+
+\subsection{Instance-specific quality bounds}
+In the spirit of \citet{rodriguez2020}, a certified upper bound \(U\ge\OPT(G)\) gives a lower bound on the shifted approximation ratio:
+\[
+ \frac{\cut(x)-\Wneg}{\OPT(G)-\Wneg}
+ \ge\frac{\cut(x)-\Wneg}{U-\Wneg},
+ \qquad \cut(x)-\Wneg>0.
+\]
+The numerical EVA primal objective is not automatically a certified upper bound. A feasible best-known cut is instead a lower bound on the optimum. Consequently, the reference percentages in our tables are descriptive quality scores, not guaranteed approximation ratios.
+
+\subsection{SNAP/DIMACS10 and parallel sweep results (pending)}
+Final large-graph and PHS results are pending. No numerical superiority is claimed for PHS, which was not an arm of the completed G-set comparison. The final large-graph report will include factor diagnostics and construction time, verified reference quality, mean and confidence intervals, median and IQR, elapsed and CPU time, completed rounds, proposals, intervals, stopping reasons and coverage.
