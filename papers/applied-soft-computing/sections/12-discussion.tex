@@ -12,7 +12,15 @@ The completed comparison isolates the contribution of rounding: all methods star
 An unrestricted discrete optimizer can visit cuts not represented by an open arrangement cell. A future matched refinement experiment should compare identical discrete search budgets from the different rounded incumbents, not equate a higher initial cut with a proven improvement in final solution quality. Exhaustive enumeration of the representable family, when tractable, could quantify the remaining rounding gap separately from the relaxation gap.
 
 
-The six-method comparison exposes different quality and resource profiles. The pairwise table reports every method contrast, while the convergence profiles and common-budget table describe the observed incumbent at a specified resource coordinate. Terminal means alone do not rank methods under equal budgets. The quality--cost plot combines graph-equal means and medians of graphwise median time; it is a descriptive summary rather than a speedup estimate. The historical HS32 and fresh-EVA six-arm studies must not be pooled as though they were one timing experiment.
+The six-method comparison exposes different quality and resource profiles. The pairwise table reports every method contrast, while the convergence profiles and common-budget table describe the observed incumbent at a specified resource coordinate. Terminal means alone do not rank methods under equal budgets. The supplementary terminal quality--cost plot combines graph-equal means and medians of graphwise median time; it is a descriptive summary rather than a speedup estimate. The historical HS32 and fresh-EVA six-arm studies must not be pooled as though they were one timing experiment.
 
 
-The extended directional-budget comparison supports more effective exploration per proposal on the six completed matched graphs, not a thousandfold computational speedup. Different interval counts per direction and the limited graph cohort preclude that inference.
+The extended directional-budget comparison supports more effective exploration per proposal on the six matched graphs. Different interval counts per direction and the limited graph cohort preclude a general equal-time or equal-resource claim. The separate three-graph calibration and partial large-network studies are not pooled with these results; sensitivity to independently constructed factors and common post-refinement remain open.
+
+Reference-normalized quality should not be interpreted as an approximation ratio. As in \citet{rodriguez2020}, a certified upper bound \(U\geq\OPT(G)\) yields
+\[
+ \frac{\cut(x)-\Wneg}{\OPT(G)-\Wneg}
+ \geq \frac{\cut(x)-\Wneg}{U-\Wneg},
+ \qquad \cut(x)-\Wneg>0.
+\]
+The numerical EVA primal objective is not automatically such an upper bound; a feasible reference cut is instead a lower bound on the optimum.

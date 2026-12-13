@@ -67,7 +67,9 @@ jobs:
           assert "Central band coverage" in s
           assert "25/50/75/95%" in s.replace("\u200b","").replace(" ","").replace("\n","")
           assert "IQR across graphwise medians" in " ".join(s.split())
-          print("Verified compact extended-budget evidence")
+          for heading in ("Terminal cut quality","Convergence under common evaluation budgets","Elapsed-time and computational resource comparisons"):
+              assert heading in " ".join(s.split()), heading
+          print("Verified revised results structure and frozen numerical evidence")
           PY
           mkdir -p "$RUNNER_TEMP/rendered"
           pdftoppm -r 100 -png main.pdf "$RUNNER_TEMP/rendered/page"
@@ -92,5 +94,5 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/six-evaluations-mean.pdf papers/applied-soft-computing/figures/six-evaluations-median.pdf papers/applied-soft-computing/figures/six-evaluations-mean.png papers/applied-soft-computing/figures/six-evaluations-median.png papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
-          git diff --cached --quiet || git commit -m "Compile two-column paper with selected mean fan and median IQR"
+          git diff --cached --quiet || git commit -m "Compile editorially revised Section 11"
           git push origin HEAD:refs/heads/main
