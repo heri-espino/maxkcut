@@ -1,13 +1,16 @@
 name: Experiment038 technical manuscript
 on:
   push:
-    branches: [experiment038-patience300]
+    branches: [experiment038-patience300, "paper/experiment038-parallel-hs"]
+    paths: ['papers/hyperplane-sweep-experiment038/**', '.github/workflows/experiment038-technical-manuscript.yml']
+  pull_request:
     paths: ['papers/hyperplane-sweep-experiment038/**', '.github/workflows/experiment038-technical-manuscript.yml']
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   compile:
+    if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -23,6 +26,16 @@ jobs:
           test -s main.pdf
           if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|Package natbib Warning: There were undefined citations' main.log; then exit 1; fi
           pdfinfo main.pdf | grep '^Pages:'
+      - name: Commit compiled PDF to the paper branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/paper/experiment038-parallel-hs'
+        shell: bash
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add papers/hyperplane-sweep-experiment038/main.pdf
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Update compiled Experiment038 technical manuscript PDF [pdf-build]"
+          git push origin "HEAD:${GITHUB_REF#refs/heads/}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
