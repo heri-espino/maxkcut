@@ -102,7 +102,14 @@ jobs:
           assert r["pairplot_raster_dpi"]==600 and r["table_means_and_wtl_verified"]
           palette=json.loads(pathlib.Path("generated/paper-palette-provenance.json").read_text())
           assert palette["linestyle"]=="solid" and not palette["markers"] and palette["colors"]==r["winner_colors"]
-          assert palette["median_levels"]==[10,25] and palette["wall_mean_levels"]==[25,50,75,95]
+          assert palette["median_levels"]==[5,10] and palette["median_tail_probabilities"]==[.475,.45] and palette["wall_mean_levels"]==[25,50,75,95]
+          assert "i9-14900K" in normalized and "24 physical cores" in normalized
+          import numpy as np
+          for axis in ("evaluations","wall","cpu","rounds"):
+              with np.load(pathlib.Path("generated")/(axis+"-median-dispersion.npz"),allow_pickle=False) as fan:
+                  np.testing.assert_array_equal(fan["central_levels"],[5,10])
+                  np.testing.assert_array_equal(fan["tail_probabilities"],[.475,.45])
+                  assert fan["bands"].shape[1]==2
           import re,hashlib
           pages=s.split("\f")
           def compact(t):return re.sub(r"\s+","",t).casefold()

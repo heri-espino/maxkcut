@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 from plot_evaluation_dashboards import ROOT,LABELS,METHODS,COLORS,STYLES,main as evaluation_main
 from paper_palette import AWESOMEFIGURES_COMMIT,HUES
 from plot_terminal_pairwise import main as terminal_main
-from median_dispersion import bands as empirical_bands, draw, legend_handles, export_npz, YLIM, LEVELS as MEDIAN_LEVELS
+from median_dispersion import bands as empirical_bands, draw, legend_handles, export_npz, YLIM, LEVELS as MEDIAN_LEVELS, TAILS as MEDIAN_TAILS
 from plot_evaluation_fan_options import bootstrap_weights, quantile_bands, figure, LEVELS as FAN_LEVELS
 from plot_evaluation_dashboards import SELECTED_LEVELS
 
@@ -96,7 +96,7 @@ def main():
     receipt=dict(awesomefigures_commit=AWESOMEFIGURES_COMMIT,hues=list(HUES),ratio=1.4,
                  start_luminance=.66,chroma=.35,alpha=.8,background="#ffffff",
                  preserve_apparent=True,colors=dict(zip(LABELS,COLORS)),linestyle="solid",markers=False,
-                 source_hashes=hashes,median_levels=list(MEDIAN_LEVELS),wall_mean_levels=list(SELECTED_LEVELS),wall_mean_layout="linear and positive-log",median_ylim=[84,100],heatmap="signed diverging scale",pairplot="winner colors, gray ties; 600 DPI")
+                 source_hashes=hashes,median_levels=list(MEDIAN_LEVELS),median_tail_probabilities=list(MEDIAN_TAILS),wall_mean_levels=list(SELECTED_LEVELS),wall_mean_layout="linear and positive-log",median_ylim=[84,100],heatmap="signed diverging scale",pairplot="winner colors, gray ties; 600 DPI")
     (GEN/"paper-palette-provenance.json").write_text(json.dumps(receipt,indent=2)+"\n")
     print("PASS: manuscript palette",receipt["colors"],"all numeric archives unchanged.")
 if __name__=="__main__":main()

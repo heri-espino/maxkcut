@@ -138,19 +138,20 @@ def main():
                    source_csv_sha256=hashlib.sha256(csv_path.read_bytes()).hexdigest(),
                    graphs=71, starts_per_graph=30, trajectories=12780,
                    horizon=HORIZON, linear_domain=[0,HORIZON], log_domain=[1,HORIZON],
-                   shared_vertical_limits=True, palette=list(COLORS), awesomefigures_commit=AWESOMEFIGURES_COMMIT, solid_lines=True, markers=False, uncertainty="mean central 25/50/75/95% pointwise bootstrap fan; median empirical 10/25% bands",
-                   mean_selection=SELECTED_MEAN, mean_levels=list(SELECTED_LEVELS), median_levels=[10,25], median_tail_probabilities=[.45,.375], median_ylim=[84,100],
+                   shared_vertical_limits=True, palette=list(COLORS), awesomefigures_commit=AWESOMEFIGURES_COMMIT, solid_lines=True, markers=False, uncertainty="mean central 25/50/75/95% pointwise bootstrap fan; median empirical 5/10% bands",
+                   mean_selection=SELECTED_MEAN, mean_levels=list(SELECTED_LEVELS), median_levels=[5,10], median_tail_probabilities=[.475,.45], median_ylim=[84,100],
                    note="Right panel omits zero only; both panels use identical positive-budget coordinates.")
     receipt_path = ROOT/"generated"/"evaluation-dashboard-provenance.json"
     if args.verify_only:
         old = json.loads(receipt_path.read_text())
         assert old["source_npz_sha256"] == receipt["source_npz_sha256"]
         assert old["source_csv_sha256"] == receipt["source_csv_sha256"]
-        assert old["mean_selection"] == SELECTED_MEAN and old["median_levels"] == [10,25] and old["median_ylim"] == [84,100]
+        assert old["mean_selection"] == SELECTED_MEAN and old["median_levels"] == [5,10] and old["median_ylim"] == [84,100]
+        assert old["median_tail_probabilities"] == [.475,.45]
         assert old["palette"] == list(COLORS) and old["solid_lines"] and not old["markers"]
     else:
         receipt_path.write_text(json.dumps(receipt,indent=2)+"\n")
-    print("PASS: approved mean fan 25/50/75/95; median 10/25 empirical bands; archived points and 100000 horizon.")
+    print("PASS: approved mean fan 25/50/75/95; median 5/10 empirical bands; archived points and 100000 horizon.")
 
 if __name__ == "__main__":
     main()

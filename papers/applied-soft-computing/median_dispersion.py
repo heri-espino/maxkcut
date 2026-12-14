@@ -2,8 +2,8 @@
 import numpy as np
 from matplotlib.patches import Patch
 from matplotlib.ticker import FixedLocator
-TAILS=(.45,.375)
-LEVELS=(10,25)
+TAILS=(.475,.45)
+LEVELS=(5,10)
 ALPHAS=(.07,.18)
 YLIM=(84,100)
 
@@ -33,7 +33,7 @@ def draw(ax,x,c,b,colors,labels):
     assert ax.get_ylim()==YLIM
 
 def legend_handles():
-    return [Patch(facecolor="#333333",alpha=a,label=l) for l,a in zip(("37.5–62.5%","45–55%"),ALPHAS)]
+    return [Patch(facecolor="#333333",alpha=a,label=l) for l,a in zip(("45–55%","47.5–52.5%"),ALPHAS)]
 
 def export_npz(path,x,c,b):
     np.savez_compressed(path,grid=x,median=c,bands=b,tail_probabilities=TAILS,central_levels=LEVELS,ylim=YLIM)
