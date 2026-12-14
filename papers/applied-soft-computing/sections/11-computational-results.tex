@@ -52,37 +52,36 @@ relative to \(A\). Intervals are not adjusted for multiplicity.}
 \input{generated/six-pairs.tex}
 \end{table*}
 
-Figure~\ref{fig:terminal-paired-heatmap} combines the 15 paired
-mean differences with their graphwise distributions. The heatmap
-shows the larger separation between baseline and sweep policies
-than within the sweep family. The scatter matrix reveals how
-these differences vary across individual graphs; the equality
-line separates wins from losses.
+Figure~\ref{fig:terminal-paired-heatmap} shows the complete
+matrix of paired mean differences. The separation between
+baseline and sweep policies is larger than the differences
+within the sweep family. Figure~\ref{fig:terminal-pairplot}
+shows the corresponding graphwise observations; the equality
+line separates wins from losses, and point colors identify
+the winning method on each graph.
 
 \begin{figure*}[pos=!tp]
 \centering
-\begin{minipage}[t]{.37\textwidth}
-  \vspace{0pt}
-  \centering
-  \textbf{(a) Paired mean differences}\par\smallskip
-  \includegraphics[width=\linewidth]{figures/six-paired-terminal-heatmap.pdf}
-\end{minipage}\hfill%
-\begin{minipage}[t]{.61\textwidth}
-  \vspace{0pt}
-  \centering
-  \textbf{(b) Graphwise scatter matrix}\par\smallskip
-  \includegraphics[width=\linewidth]{figures/six-terminal-pairplot.pdf}
-\end{minipage}
-\caption{Paired terminal quality comparison. (a, left) Strict upper-triangular
-heatmap of column minus row differences (pp). (b, right) Pairplot of
-terminal reference quality on the 71 G-set instances. Each
-scatter panel contains one observation per graph; blue points
-favor the row method, red points favor the column method, and
-gray points denote ties. The dashed line indicates equality,
-and the diagonal histograms summarize marginal quality.
-Confidence intervals and win/tie/loss counts appear in
-Table~\ref{tab:all-pairs}.}
+\includegraphics[width=.72\textwidth]{figures/six-paired-terminal-heatmap.pdf}
+\caption{Complete heatmap of paired terminal mean differences
+(pp). Each entry is the column method minus the row method;
+positive values favor the column method. The matrix is
+antisymmetric with a zero diagonal. Confidence intervals and
+win/tie/loss counts are reported in Table~\ref{tab:all-pairs}.}
 \label{fig:terminal-paired-heatmap}
+\end{figure*}
+
+\begin{figure*}[pos=!tp]
+\centering
+\includegraphics[width=.98\textwidth,height=.72\textheight,keepaspectratio]{figures/six-terminal-pairplot.png}
+\caption{Complete graphwise scatter matrix of terminal reference
+quality on the 71 G-set instances. Each off-diagonal panel
+contains one observation per graph. Points above the dashed
+equality line take the row method's color, and points below
+it take the column method's color, matching the diagonal
+histograms; ties are gray. Win/tie/loss counts refer to the
+row method relative to the column method.}
+\label{fig:terminal-pairplot}
 \end{figure*}
 
 % Flush terminal-quality figures and tables before the next topic.

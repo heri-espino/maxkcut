@@ -8,6 +8,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import TwoSlopeNorm
 from matplotlib.ticker import MaxNLocator
+from PIL import Image
 from plot_evaluation_dashboards import ROOT, LABELS, METHODS, COLORS
 
 OUT = ROOT / "figures"
@@ -50,11 +51,11 @@ def heatmap(matrix):
     norm=TwoSlopeNorm(vmin=-limit,vcenter=0,vmax=limit)
     cmap=plt.get_cmap("RdBu").copy()
     cmap.set_bad((1,1,1,0))
-    # Strict upper triangle: one cell per unordered pair, no diagonal.
-    hidden=np.tril(np.ones_like(matrix,dtype=bool))
-    shown=np.ma.masked_where(hidden,matrix)
-    assert shown.count()==15
-    im=ax.imshow(shown,cmap=cmap,norm=norm)
+    # Complete antisymmetric matrix, including its zero diagonal.
+    assert matrix.shape==(6,6) and np.isfinite(matrix).all()
+    np.testing.assert_allclose(matrix,-matrix.T,atol=1e-12)
+    np.testing.assert_array_equal(np.diag(matrix),np.zeros(6))
+    im=ax.imshow(matrix,cmap=cmap,norm=norm)
     ax.set_xticks(range(6),LABELS,rotation=30,ha="right",rotation_mode="anchor",fontsize=14)
     ax.set_yticks(range(6),LABELS,fontsize=14)
     ax.set_xlabel("Method B (column)",fontsize=13)
@@ -65,63 +66,77 @@ def heatmap(matrix):
     ax.tick_params(which="both",length=0)
     for spine in ax.spines.values():spine.set_visible(False)
     for i in range(6):
-        for j in range(i+1,6):
+        for j in range(6):
             val=matrix[i,j]
             rgb=cmap(norm(val))[:3]
             luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
-            ax.text(j,i,f"{val:+.3f}",ha="center",va="center",
+            ax.text(j,i,"0.000" if i==j else f"{val:+.3f}",ha="center",va="center",
                     fontsize=14,color="white" if luminance<.47 else "black")
     cb=fig.colorbar(im,ax=ax,shrink=.83,label="B − A (percentage points)")
     cb.ax.tick_params(labelsize=13)
     save(fig,"six-paired-terminal-heatmap")
 
 def pairplot(q):
-    # Lower triangle only: every unordered pair exactly once.
+    # Full matrix: 30 ordered comparisons plus six marginal histograms.
     low=float(np.floor(q.min()/5)*5)
     high=float(np.ceil(q.max()/5)*5)
     if low==high: high=low+5
     bins=np.linspace(low,high,16)
-    fig,axes=plt.subplots(6,6,figsize=(10.5,10.2))
-    fig.subplots_adjust(left=.10,right=.985,bottom=.10,top=.94,wspace=.15,hspace=.15)
+    fig,axes=plt.subplots(6,6,figsize=(11.0,10.5))
+    fig.subplots_adjust(left=.105,right=.985,bottom=.095,top=.94,wspace=.13,hspace=.13)
+    counts=[]
     for i in range(6):
         for j in range(6):
             ax=axes[i,j]
-            if j>i:
-                ax.axis("off")
-                continue
             if i==j:
-                ax.hist(q[:,i],bins=bins,color=COLORS[i],alpha=.8,edgecolor="white",linewidth=.4)
+                ax.hist(q[:,i],bins=bins,color=COLORS[i],edgecolor="white",linewidth=.4)
                 ax.set_xlim(low,high)
                 ax.set_yticks([])
-                ax.set_title(LABELS[i],color=COLORS[i],fontsize=16,pad=3)
                 ax.text(.96,.92,"n = 71",transform=ax.transAxes,ha="right",va="top",fontsize=11)
             else:
                 d=q[:,i]-q[:,j]
-                # All points shown, no jitter or aggregation. Tie tolerance matches Table 2.
                 ax.plot([low,high],[low,high],color=".40",ls="--",lw=.85,zorder=1)
-                for mask,color in ((d< -1e-9,"#B64B37"),(abs(d)<=1e-9,"#777777"),(d>1e-9,"#286C9B")):
-                    ax.scatter(q[mask,j],q[mask,i],s=14,color=color,alpha=.8,
-                               edgecolors="white",linewidths=.2,zorder=2)
+                # Each graph has the same winner hue in both mirrored panels.
+                # The row method wins above equality; column method wins below.
+                masks=(d< -1e-9,abs(d)<=1e-9,d>1e-9)
+                for mask,color in zip(masks,(COLORS[j],"#777777",COLORS[i])):
+                    ax.scatter(q[mask,j],q[mask,i],s=19,color=color,alpha=.9,
+                               edgecolors="white",linewidths=.2,zorder=2,rasterized=True)
                 ax.set(xlim=(low,high),ylim=(low,high),aspect="equal")
-                w,t,l=(int((d>1e-9).sum()),int((abs(d)<=1e-9).sum()),int((d< -1e-9).sum()))
+                w,t,l=(int(masks[2].sum()),int(masks[1].sum()),int(masks[0].sum()))
+                counts.append((i,j,w,t,l))
+                assert w+t+l==71
                 ax.text(.04,.96,f"{w}/{t}/{l}",transform=ax.transAxes,ha="left",va="top",
-                        fontsize=13,bbox=dict(facecolor="white",alpha=.85,edgecolor="none",pad=1.5))
+                        fontsize=12,bbox=dict(facecolor="white",alpha=.88,edgecolor="none",pad=1.2))
                 ax.yaxis.set_major_locator(MaxNLocator(3,integer=True))
             ax.xaxis.set_major_locator(MaxNLocator(3,integer=True))
-            ax.tick_params(labelsize=12,length=2)
+            ax.tick_params(labelsize=11,length=2)
+            if i==0: ax.set_title(LABELS[j],color=COLORS[j],fontsize=15,pad=5)
             if i!=5: ax.tick_params(labelbottom=False)
-            else: ax.set_xlabel(LABELS[j],fontsize=15)
+            else: ax.set_xlabel(LABELS[j],fontsize=14,color=COLORS[j])
             if j!=0: ax.tick_params(labelleft=False)
-            elif i>0: ax.set_ylabel(LABELS[i],fontsize=15)
-    fig.text(.52,.976,"Graphwise terminal reference quality (%) — 71 instances",ha="center",fontsize=15)
-    fig.text(.52,.035,"Blue: row wins; red: column wins; gray: ties. W/T/L per panel.",ha="center",fontsize=12)
-    save(fig,"six-terminal-pairplot")
+            else: ax.set_ylabel(LABELS[i],fontsize=14,color=COLORS[i])
+    assert len(counts)==30
+    cmap={(i,j):(w,t,l) for i,j,w,t,l in counts}
+    for i,j,w,t,l in counts:
+        assert cmap[j,i]==(l,t,w)
+    fig.text(.545,.977,"Graphwise terminal reference quality (%) — 71 instances",ha="center",fontsize=15)
+    fig.text(.545,.030,"Point color: winning method (diagonal histogram color); gray: ties. W/T/L: row relative to column.",ha="center",fontsize=12)
+    # Fully rasterized, not just scatter artists. Lossless PNG is the actual
+    # LaTeX asset; a raster-only PDF is supplied as a convenient standalone copy.
+    stem=OUT/"six-terminal-pairplot"
+    fig.savefig(stem.with_suffix(".png"),dpi=600,bbox_inches="tight",pad_inches=.07,facecolor="white")
+    plt.close(fig)
+    with Image.open(stem.with_suffix(".png")) as im:
+        dimensions=list(im.size)
+        im.convert("RGB").save(stem.with_suffix(".pdf"),"PDF",resolution=600,quality=98,subsampling=0)
+    return dimensions
 
 def main():
     q,graphs,matrix=load()
     plt.rcParams.update({"font.family":"STIXGeneral","mathtext.fontset":"stix","font.size":11,
                          "pdf.fonttype":42,"axes.spines.top":False,"axes.spines.right":False})
-    heatmap(matrix);pairplot(q)
+    heatmap(matrix);dimensions=pairplot(q)
     with (GEN/"six-terminal-graphwise.csv").open("w",newline="") as f:
         w=csv.writer(f);w.writerow(["graph",*LABELS])
         w.writerows([g,*row] for g,row in zip(graphs,q))
@@ -132,8 +147,12 @@ def main():
         dict(graphs=71,starts=30,methods=list(LABELS),pairs=15,
              source_npz_sha256=digest(GEN/"evaluations-curves.npz"),
              source_table_sha256=digest(GEN/"six-pairs.csv"),
-             orientation="column minus row (pp)",heatmap_visible_cells=15,
-             heatmap_mask="strict upper triangle",pairplot_panels=15,table_means_and_wtl_verified=True,
+             orientation="column minus row (pp)",heatmap_visible_cells=36,
+             heatmap_mask="none",pairplot_panels=36,pairplot_scatter_panels=30,
+             pairplot_histograms=6,pairplot_raster_dpi=600,pairplot_png_dimensions=dimensions,
+             pairplot_png_sha256=digest(OUT/"six-terminal-pairplot.png"),
+             winner_colors=dict(zip(LABELS,COLORS)),tie_color="#777777",
+             table_means_and_wtl_verified=True,
              source_commit="f45e1d6837608b4fe2b319da007a452c3a9d2b38"),indent=2)+"\n")
     print("PASS: 71 graphs, 15 paired contrasts and W/T/L exactly reconcile with Table 2.")
 

@@ -22,8 +22,6 @@ jobs:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      RECOVER_SIDE_BY_SIDE: ${{ github.event_name == 'push' && github.event.head_commit.message == 'Repair dashboard coordinate validation and recover compiled SNAP-cited manuscript' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,42 +43,10 @@ jobs:
               a=pathlib.Path("papers/applied-soft-computing")
               assert (a/"figures"/name).read_bytes()==(a/"els-cas-templates/figures"/name).read_bytes()
           PY
-      - uses: actions/download-artifact@v4
-        if: env.RECOVER_SIDE_BY_SIDE == 'true'
-        with:
-          name: applied-soft-computing-e056-pdfs
-          run-id: 49195206358
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/recovered-dashboard
-      - name: Restore exact already compiled artifact
-        if: env.RECOVER_SIDE_BY_SIDE == 'true'
-        run: |
-          git fetch --depth=1 origin c401151464270406d23ca098f29dc028629aea3f
-          git diff --exit-code c401151464270406d23ca098f29dc028629aea3f HEAD -- papers/applied-soft-computing/main.tex papers/applied-soft-computing/sections papers/applied-soft-computing/references.bib papers/applied-soft-computing/figures papers/applied-soft-computing/generated papers/applied-soft-computing/plot_terminal_pairwise.py
-          python - <<'PY'
-          import os,pathlib,shutil
-          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"recovered-dashboard"
-          hits=list(root.rglob("main.pdf"))
-          assert len(hits)==1,hits
-          src=hits[0].parent
-          dst=pathlib.Path("papers/applied-soft-computing")
-          files=["main.pdf","main.log","generated/terminal-pairwise-provenance.json",
-                 "generated/six-terminal-graphwise.csv","generated/six-terminal-heatmap.csv"]
-          for stem in ("six-paired-terminal-heatmap","six-terminal-pairplot"):
-              files.extend("figures/"+stem+ext for ext in (".pdf",".png"))
-          for name in files:
-              assert (src/name).is_file(),name
-              shutil.copy2(src/name,dst/name)
-          assert (dst/"main.pdf").stat().st_size==916523
-          print("Restored exact 23-page build from run 49195206358")
-          PY
-          command -v pdftotext >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y poppler-utils)
       - uses: actions/setup-python@v5
-        if: env.RECOVER_SIDE_BY_SIDE != 'true'
         with:
           python-version: '3.12'
       - name: Validate approved evaluation dashboards against archived curves
-        if: env.RECOVER_SIDE_BY_SIDE != 'true'
         env:
           OPENBLAS_NUM_THREADS: '2'
         run: |
@@ -88,16 +54,13 @@ jobs:
           python papers/applied-soft-computing/plot_evaluation_dashboards.py --verify-only
           python papers/applied-soft-computing/plot_terminal_pairwise.py
       - name: Install LaTeX and rendering tools
-        if: env.RECOVER_SIDE_BY_SIDE != 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-publishers texlive-fonts-recommended texlive-fonts-extra poppler-utils
       - name: Compile active double-column manuscript
         working-directory: papers/applied-soft-computing
         run: |
-          if [ "$RECOVER_SIDE_BY_SIDE" != "true" ]; then
-            latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
-          fi
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
           if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|There were undefined citations' main.log; then exit 1; fi
           pdfinfo main.pdf
           pdftotext main.pdf "$RUNNER_TEMP/manuscript.txt"
@@ -124,56 +87,27 @@ jobs:
           import json
           p=pathlib.Path("generated/terminal-pairwise-provenance.json")
           r=json.loads(p.read_text())
-          assert r["heatmap_visible_cells"]==15 and r["pairplot_panels"]==15
-          assert r["table_means_and_wtl_verified"]
-          assert "Method B (column)" in normalized and "Method A (row)" in normalized
+          assert r["heatmap_visible_cells"]==36 and r["pairplot_panels"]==36
+          assert r["pairplot_scatter_panels"]==30 and r["pairplot_histograms"]==6
+          assert r["pairplot_raster_dpi"]==600 and r["table_means_and_wtl_verified"]
           import re,hashlib
-          # CAS may omit/reorder free-standing text inside floats. Verify actual
-          # embedded plot labels and scatter count annotations, not panel headings.
           pages=s.split("\f")
           def compact(t):return re.sub(r"\s+","",t).casefold()
-          panels=[i+1 for i,page in enumerate(pages) if
-              "methodb(column)" in compact(page) and
-              "graphwiseterminalreferencequality" in compact(page) and
-              "69/2/0" in compact(page) and "61/3/7" in compact(page)]
-          assert len(panels)==1, f"Expected both embedded plots on one PDF page: {panels}"
           assert r["source_npz_sha256"]==hashlib.sha256(pathlib.Path("generated/evaluations-curves.npz").read_bytes()).hexdigest()
           assert r["source_table_sha256"]==hashlib.sha256(pathlib.Path("generated/six-pairs.csv").read_bytes()).hexdigest()
-          pathlib.Path(os.environ["RUNNER_TEMP"],"dashboard-page.txt").write_text(str(panels[0]))
-          # Poppler bbox output can contain literal non-XML control characters
-          # from CAS fonts. HTMLParser tolerates these without dropping the
-          # word coordinates or changing the actual PDF.
-          from html.parser import HTMLParser
-          class WordParser(HTMLParser):
-              def __init__(self):
-                  super().__init__(convert_charrefs=True)
-                  self.words=[]
-                  self.current=None
-              def handle_starttag(self,tag,attrs):
-                  if tag=="word":
-                      a=dict(attrs)
-                      self.current=[float(a["xmin"]),float(a["ymin"]),""]
-              def handle_data(self,data):
-                  if self.current is not None:
-                      self.current[2]+=data
-              def handle_endtag(self,tag):
-                  if tag=="word" and self.current is not None:
-                      self.words.append(tuple(self.current))
-                      self.current=None
-          bbox=subprocess.check_output(["pdftotext","-f",str(panels[0]),"-l",str(panels[0]),"-bbox","main.pdf","-"],text=True,errors="replace")
-          parser=WordParser()
-          parser.feed(bbox)
-          words=parser.words
-          left=[(x,y) for x,y,t in words if t.strip()=="(column)"]
-          right=[(x,y) for x,y,t in words if t.strip()=="Graphwise"]
-          assert left and right, f"Missing plot coordinate anchors: {left}, {right}"
-          assert min(x for x,y in left)<max(x for x,y in right), (left,right)
-          # Panel headings are horizontally separated and top-aligned.
-          aa=[(x,y) for x,y,t in words if t.strip()=="(a)"]
-          bb=[(x,y) for x,y,t in words if t.strip()=="(b)"]
-          aligned=[(a,b) for a in aa for b in bb if b[0]>a[0]+60 and abs(a[1]-b[1])<12]
-          assert aligned, f"Panel headings not side by side: {aa}, {bb}"
-          print(f"Verified side-by-side triangular heatmap and pairplot on page {panels[0]}: {aligned}")
+          assert r["pairplot_png_sha256"]==hashlib.sha256(pathlib.Path("figures/six-terminal-pairplot.png").read_bytes()).hexdigest()
+          # The complete pairplot is rasterized, so do not test its internal
+          # labels via text extraction. Verify its exact image dimensions and
+          # effective resolution in the compiled manuscript using pdfimages.
+          width,height=r["pairplot_png_dimensions"]
+          image_rows=subprocess.check_output(["pdfimages","-list","main.pdf"],text=True).splitlines()[2:]
+          matches=[]
+          for line in image_rows:
+              fields=line.split()
+              if len(fields)>=14 and fields[2]=="image" and fields[3:5]==[str(width),str(height)]:
+                  matches.append((int(fields[0]),int(fields[12]),int(fields[13])))
+          assert len(matches)==1 and min(matches[0][1:])>=600, matches
+          print("Verified fully rasterized pairplot embedded at page and effective DPI",matches[0])
           # Physical PDF page order, not CAS's displayed page numbers.
           def locate(phrase):
               hits=[i+1 for i,page in enumerate(pages) if compact(phrase) in compact(page)]
@@ -185,24 +119,30 @@ jobs:
           extended=locate("Extended directional budgets")
           discussion=locate("Discussion and limitations")
           figure_pages={
-              "paired_dashboard":panels[0],
+              "terminal_heatmap":locate("Complete heatmap of paired terminal mean differences"),
+              "terminal_pairplot":locate("Complete graphwise scatter matrix of terminal reference quality"),
               "evaluation_mean":locate("Graph-equal mean incumbent quality through"),
               "evaluation_median":locate("Median of graphwise median incumbent quality through"),
               "wall_mean":locate("Graph-equal mean incumbent quality versus elapsed"),
               "wall_median":locate("Median of graphwise median incumbent quality versus elapsed"),
               "extended_budget":locate("Extended-budget results on six graphs")
           }
-          assert terminal<=figure_pages["paired_dashboard"]<evaluation,(terminal,figure_pages,evaluation)
+          assert terminal<=figure_pages["terminal_heatmap"]<=figure_pages["terminal_pairplot"]<evaluation,(terminal,figure_pages,evaluation)
+          assert matches[0][0]==figure_pages["terminal_pairplot"]
+          for kind in ("terminal_heatmap","terminal_pairplot"):
+              pathlib.Path(os.environ["RUNNER_TEMP"],kind+"-page.txt").write_text(str(figure_pages[kind]))
           assert all(evaluation<=figure_pages[k]<timing for k in ("evaluation_mean","evaluation_median")),(evaluation,figure_pages,timing)
           assert all(timing<=figure_pages[k]<extended for k in ("wall_mean","wall_median")),(timing,figure_pages,extended)
           assert extended<=figure_pages["extended_budget"]<discussion,(extended,figure_pages,discussion)
-          receipt={"dashboard_layout":"one row, two columns","panel_heading_coordinates":aligned,"snap_partial_link_verified":True,"section_pages":{"terminal":terminal,"evaluation":evaluation,"timing":timing,"extended":extended,"discussion":discussion},"figure_pages":figure_pages}
+          receipt={"terminal_layout":"two separate full matrices","pairplot_effective_dpi":list(matches[0][1:]),"snap_partial_link_verified":True,"section_pages":{"terminal":terminal,"evaluation":evaluation,"timing":timing,"extended":extended,"discussion":discussion},"figure_pages":figure_pages}
           pathlib.Path("generated/figure-placement.json").write_text(json.dumps(receipt,indent=2)+"\n")
-          print("PASS: all six figures are within their respective results subsections",receipt)
+          print("PASS: all seven figures are within their respective results subsections",receipt)
           PY
           mkdir -p "$RUNNER_TEMP/rendered"
-          page=$(cat "$RUNNER_TEMP/dashboard-page.txt")
-          pdftoppm -f "$page" -l "$page" -singlefile -r 140 -png main.pdf figures/terminal-dashboard-page
+          for kind in terminal_heatmap terminal_pairplot; do
+            page=$(cat "$RUNNER_TEMP/$kind-page.txt")
+            pdftoppm -f "$page" -l "$page" -singlefile -r 160 -png main.pdf "figures/${kind}-page"
+          done
           for kind in six-paired-terminal-heatmap six-terminal-pairplot; do
             pdftoppm -r 150 -png "figures/$kind.pdf" "$RUNNER_TEMP/rendered/$kind"
           done
@@ -221,7 +161,7 @@ jobs:
             papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
             papers/applied-soft-computing/figures/six-paired-terminal-heatmap.*
             papers/applied-soft-computing/figures/six-terminal-pairplot.*
-            papers/applied-soft-computing/figures/terminal-dashboard-page.png
+            papers/applied-soft-computing/figures/terminal_*-page.png
             papers/applied-soft-computing/generated/six-terminal-*.csv
             papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
             papers/applied-soft-computing/generated/figure-placement.json
@@ -235,6 +175,7 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/six-evaluations-mean.pdf papers/applied-soft-computing/figures/six-evaluations-median.pdf papers/applied-soft-computing/figures/six-evaluations-mean.png papers/applied-soft-computing/figures/six-evaluations-median.png papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
           git add -f papers/applied-soft-computing/figures/six-paired-terminal-heatmap.* papers/applied-soft-computing/figures/six-terminal-pairplot.* papers/applied-soft-computing/generated/six-terminal-*.csv papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
-          git add -f papers/applied-soft-computing/figures/terminal-dashboard-page.png papers/applied-soft-computing/generated/figure-placement.json
-          git diff --cached --quiet || git commit -m "Publish compact side-by-side terminal dashboard and SNAP citation"
+          git add -f papers/applied-soft-computing/figures/terminal_*-page.png papers/applied-soft-computing/generated/figure-placement.json
+          git rm -f --ignore-unmatch papers/applied-soft-computing/figures/terminal-dashboard-page.png
+          git diff --cached --quiet || git commit -m "Publish separate full heatmap and rasterized winner-colored pairplot"
           git push origin HEAD:refs/heads/main
