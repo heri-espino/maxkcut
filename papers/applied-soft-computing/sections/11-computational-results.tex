@@ -52,6 +52,25 @@ relative to \(A\). Intervals are not adjusted for multiplicity.}
 \input{generated/six-pairs.tex}
 \end{table*}
 
+Figure~\ref{fig:terminal-paired-heatmap} visualizes the same paired
+mean differences. The contrast between the baseline and sweep
+methods is substantially larger than the differences within the
+sweep family. A supplementary
+\href{https://github.com/heri-espino/maxkcut/blob/main/papers/applied-soft-computing/figures/six-terminal-pairplot.pdf}{graphwise scatter matrix}
+shows the distribution of the paired observations: each point is
+one graph, and the equality line separates wins from losses.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=.72\textwidth]{figures/six-paired-terminal-heatmap.pdf}
+\caption{Paired terminal mean differences for the six methods
+(pp). Each cell shows the column method minus the row method;
+positive values favor the column method. The diagonal is omitted.
+Confidence intervals and win/tie/loss counts appear in
+Table~\ref{tab:all-pairs}.}
+\label{fig:terminal-paired-heatmap}
+\end{figure*}
+
 \subsection{Convergence under common evaluation budgets}
 Figures~\ref{fig:attempt-mean} and~\ref{fig:attempt-median}
 show the incumbent profiles through \(10^5\) evaluations.

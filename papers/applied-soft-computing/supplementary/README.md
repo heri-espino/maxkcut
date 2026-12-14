@@ -15,3 +15,7 @@ All reports include the six policies on the 71 graphs; iteration counts for PHS 
 ## Historical methodology
 
 The former four/five-method replay narrative and planned large-network protocol are preserved in [the previous methodology](section10-previous-methodology.tex) and the [prior complete manuscript](https://github.com/heri-espino/maxkcut/blob/0a9ed8a1b22e3bae92349685ec9e9dbb791aa125/papers/applied-soft-computing/main.pdf). These are not part of the active six-method benchmark. The old bibliography is retained at the same commit.
+
+## Terminal paired comparison visualizations
+
+[Heatmap](../figures/six-paired-terminal-heatmap.pdf) shows column minus row in pp, matching Table 2. [Pairplot](../figures/six-terminal-pairplot.pdf) uses the actual 71 graphwise terminal means, with each pair once and histograms on the diagonal. [Graphwise CSV](../generated/six-terminal-graphwise.csv), [matrix CSV](../generated/six-terminal-heatmap.csv), [provenance](../generated/terminal-pairwise-provenance.json). Reproduce with `python papers/applied-soft-computing/plot_terminal_pairwise.py` (NumPy 2.2.6, Matplotlib 3.10.8).
