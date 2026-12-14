@@ -25,7 +25,7 @@
   "awesomefigures_commit": "d673decd59132094d0763c9e22d4fd6098ff6def",
   "solid_lines": true,
   "markers": false,
-  "uncertainty": "mean central 25/50/75/95% pointwise bootstrap fan; median unchanged IQR",
+  "uncertainty": "mean central 25/50/75/95% pointwise bootstrap fan; median empirical 50/70/80/90% bands",
   "mean_selection": "C-25-50-75-95-mean",
   "mean_levels": [
     25,
@@ -34,7 +34,20 @@
     95
   ],
   "median_levels": [
-    50
+    50,
+    70,
+    80,
+    90
+  ],
+  "median_tail_probabilities": [
+    0.25,
+    0.15,
+    0.1,
+    0.05
+  ],
+  "median_ylim": [
+    84,
+    100
   ],
   "note": "Right panel omits zero only; both panels use identical positive-budget coordinates."
 }
