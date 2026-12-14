@@ -76,6 +76,7 @@ jobs:
           assert "interquartile range across graphwise medians" in normalized, "median dispersion caption"
           import subprocess
           links = subprocess.check_output(["pdfinfo","-url","main.pdf"], text=True)
+          assert "https://github.com/heri-espino/maxkcut/blob/532550ed034d308ebda30ca0413fd8290500ac64/results/snap/SNAP_Partial_Report.pdf" in links, "missing SNAP partial report hyperlink"
           for url in ("https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-mean/Experiment038_iterations_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-median/Experiment038_iterations_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-mean/Experiment038_seconds_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-median/Experiment038_seconds_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/comparisons/Experiment038_Six_Method_Comparisons.pdf"):
               assert url in links, f"missing PDF hyperlink: {url}"
           for heading in ("Terminal cut quality","Convergence under common evaluation budgets","Elapsed-time and computational resource comparisons"):
@@ -102,7 +103,21 @@ jobs:
           assert r["source_npz_sha256"]==hashlib.sha256(pathlib.Path("generated/evaluations-curves.npz").read_bytes()).hexdigest()
           assert r["source_table_sha256"]==hashlib.sha256(pathlib.Path("generated/six-pairs.csv").read_bytes()).hexdigest()
           pathlib.Path(os.environ["RUNNER_TEMP"],"dashboard-page.txt").write_text(str(panels[0]))
-          print(f"Verified combined triangular heatmap and pairplot on page {panels[0]}")
+          # Confirm left/right placement from the actual PDF text bounding boxes.
+          import xml.etree.ElementTree as ET
+          bbox=subprocess.check_output(["pdftotext","-f",str(panels[0]),"-l",str(panels[0]),"-bbox","main.pdf","-"])
+          root=ET.fromstring(bbox)
+          words=[e for e in root.iter() if e.tag.endswith("}word")]
+          def find_seq(tokens):
+              for i in range(len(words)-len(tokens)+1):
+                  if [w.text for w in words[i:i+len(tokens)]]==tokens:
+                      return [min(float(w.attrib["xMin"]) for w in words[i:i+len(tokens)]), min(float(w.attrib["yMin"]) for w in words[i:i+len(tokens)])]
+              return None
+          left=find_seq(["Method","B","(column)"])
+          right=find_seq(["Graphwise","terminal","reference","quality"])
+          # The bottom heatmap xlabel must be to the left of the pairplot title.
+          assert left and right and left[0]<right[0], (left,right)
+          print(f"Verified side-by-side triangular heatmap and pairplot on page {panels[0]}: {left}, {right}")
           # Physical PDF page order, not CAS's displayed page numbers.
           def locate(phrase):
               hits=[i+1 for i,page in enumerate(pages) if compact(phrase) in compact(page)]
@@ -165,5 +180,5 @@ jobs:
           git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/six-evaluations-mean.pdf papers/applied-soft-computing/figures/six-evaluations-median.pdf papers/applied-soft-computing/figures/six-evaluations-mean.png papers/applied-soft-computing/figures/six-evaluations-median.png papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
           git add -f papers/applied-soft-computing/figures/six-paired-terminal-heatmap.* papers/applied-soft-computing/figures/six-terminal-pairplot.* papers/applied-soft-computing/generated/six-terminal-*.csv papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
           git add -f papers/applied-soft-computing/figures/terminal-dashboard-page.png papers/applied-soft-computing/generated/figure-placement.json
-          git diff --cached --quiet || git commit -m "Publish manuscript with results figures in their own subsections"
+          git diff --cached --quiet || git commit -m "Publish compact side-by-side terminal dashboard and SNAP citation"
           git push origin HEAD:refs/heads/main

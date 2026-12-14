@@ -55,10 +55,10 @@ def heatmap(matrix):
     shown=np.ma.masked_where(hidden,matrix)
     assert shown.count()==15
     im=ax.imshow(shown,cmap=cmap,norm=norm)
-    ax.set_xticks(range(6),LABELS,rotation=30,ha="right",rotation_mode="anchor",fontsize=12)
-    ax.set_yticks(range(6),LABELS,fontsize=12)
-    ax.set_xlabel("Method B (column)")
-    ax.set_ylabel("Method A (row)")
+    ax.set_xticks(range(6),LABELS,rotation=30,ha="right",rotation_mode="anchor",fontsize=14)
+    ax.set_yticks(range(6),LABELS,fontsize=14)
+    ax.set_xlabel("Method B (column)",fontsize=13)
+    ax.set_ylabel("Method A (row)",fontsize=13)
     ax.set_xticks(np.arange(-.5,6,1),minor=True)
     ax.set_yticks(np.arange(-.5,6,1),minor=True)
     ax.grid(which="minor",color="white",linewidth=1.2)
@@ -70,9 +70,9 @@ def heatmap(matrix):
             rgb=cmap(norm(val))[:3]
             luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
             ax.text(j,i,f"{val:+.3f}",ha="center",va="center",
-                    fontsize=12,color="white" if luminance<.47 else "black")
+                    fontsize=14,color="white" if luminance<.47 else "black")
     cb=fig.colorbar(im,ax=ax,shrink=.83,label="B − A (percentage points)")
-    cb.ax.tick_params(labelsize=12)
+    cb.ax.tick_params(labelsize=13)
     save(fig,"six-paired-terminal-heatmap")
 
 def pairplot(q):
@@ -93,7 +93,7 @@ def pairplot(q):
                 ax.hist(q[:,i],bins=bins,color=COLORS[i],alpha=.8,edgecolor="white",linewidth=.4)
                 ax.set_xlim(low,high)
                 ax.set_yticks([])
-                ax.set_title(LABELS[i],color=COLORS[i],fontsize=14,pad=3)
+                ax.set_title(LABELS[i],color=COLORS[i],fontsize=16,pad=3)
                 ax.text(.96,.92,"n = 71",transform=ax.transAxes,ha="right",va="top",fontsize=11)
             else:
                 d=q[:,i]-q[:,j]
@@ -105,16 +105,16 @@ def pairplot(q):
                 ax.set(xlim=(low,high),ylim=(low,high),aspect="equal")
                 w,t,l=(int((d>1e-9).sum()),int((abs(d)<=1e-9).sum()),int((d< -1e-9).sum()))
                 ax.text(.04,.96,f"{w}/{t}/{l}",transform=ax.transAxes,ha="left",va="top",
-                        fontsize=11,bbox=dict(facecolor="white",alpha=.85,edgecolor="none",pad=1.5))
+                        fontsize=13,bbox=dict(facecolor="white",alpha=.85,edgecolor="none",pad=1.5))
                 ax.yaxis.set_major_locator(MaxNLocator(3,integer=True))
             ax.xaxis.set_major_locator(MaxNLocator(3,integer=True))
-            ax.tick_params(labelsize=11,length=2)
+            ax.tick_params(labelsize=12,length=2)
             if i!=5: ax.tick_params(labelbottom=False)
-            else: ax.set_xlabel(LABELS[j],fontsize=13)
+            else: ax.set_xlabel(LABELS[j],fontsize=15)
             if j!=0: ax.tick_params(labelleft=False)
-            elif i>0: ax.set_ylabel(LABELS[i],fontsize=13)
+            elif i>0: ax.set_ylabel(LABELS[i],fontsize=15)
     fig.text(.52,.976,"Graphwise terminal reference quality (%) — 71 instances",ha="center",fontsize=15)
-    fig.text(.52,.035,"Above diagonal: row method wins (blue); below: loses (red); ties: gray. W/T/L shown per panel.",ha="center",fontsize=12)
+    fig.text(.52,.035,"Blue: row wins; red: column wins; gray: ties. W/T/L per panel.",ha="center",fontsize=12)
     save(fig,"six-terminal-pairplot")
 
 def main():
