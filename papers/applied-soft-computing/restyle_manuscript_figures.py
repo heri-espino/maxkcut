@@ -8,6 +8,7 @@ import matplotlib.pyplot as plt
 from plot_evaluation_dashboards import ROOT,LABELS,METHODS,COLORS,STYLES,main as evaluation_main
 from paper_palette import AWESOMEFIGURES_COMMIT,HUES
 from plot_terminal_pairwise import main as terminal_main
+from median_dispersion import bands as empirical_bands, draw, legend_handles, export_npz, YLIM
 
 FIG=ROOT/"figures"
 GEN=ROOT/"generated"
@@ -21,15 +22,28 @@ def other_clocks():
             assert tuple(z["methods"])==METHODS and len(z["graphs"])==71
             x=z["grid"]/(1e9 if axis in ("wall","cpu") else 1)
             for stat,c,b in (("mean",z["mean"],z["mean_ci"]),("median",z["median"],z["iqr"])):
-                fig,ax=plt.subplots(figsize=(7.2,3.5),layout="constrained")
-                for i,name in enumerate(LABELS):
-                    ax.fill_between(x,b[i,0],b[i,1],step="post",color=COLORS[i],alpha=.10,linewidth=0)
-                for i,name in enumerate(LABELS):
-                    ax.step(x,c[i],where="post",color=COLORS[i],lw=1.5,linestyle="-",marker=None,label=name)
-                    np.testing.assert_array_equal(ax.lines[-1].get_ydata(),c[i])
+                fig,ax=plt.subplots(figsize=(7.2,4.0) if stat=="median" else (7.2,3.5),layout="constrained" if stat=="mean" else None)
+                if stat=="median":
+                    fig.subplots_adjust(left=.12,right=.98,top=.96,bottom=.31)
+                    fan=empirical_bands(z["graphmedian"],c,b)
+                    draw(ax,x,c,fan,COLORS,LABELS)
+                    export_npz(GEN/(axis+"-median-dispersion.npz"),x,c,fan)
+                else:
+                    for i,name in enumerate(LABELS):
+                        ax.fill_between(x,b[i,0],b[i,1],step="post",color=COLORS[i],alpha=.10,linewidth=0)
+                    for i,name in enumerate(LABELS):
+                        ax.step(x,c[i],where="post",color=COLORS[i],lw=1.5,linestyle="-",marker=None,label=name)
+                        np.testing.assert_array_equal(ax.lines[-1].get_ydata(),c[i])
                 ax.set_xscale("symlog",linthresh=.001 if axis in ("wall","cpu") else 1)
                 ax.set(xlim=(0,x[-1]),xlabel=label,ylabel=stat.capitalize()+" reference quality (%)")
-                ax.legend(ncol=3,loc="lower right",frameon=False);ax.grid(False)
+                if stat=="median":
+                    handles,labels=ax.get_legend_handles_labels()
+                    fig.legend(handles,labels,ncol=6,loc="lower center",bbox_to_anchor=(.5,.105),frameon=False,fontsize=9)
+                    fig.legend(handles=legend_handles(),loc="lower center",bbox_to_anchor=(.5,.01),ncol=4,frameon=False,fontsize=9,title="Empirical percentile intervals")
+                    assert ax.get_ylim()==YLIM
+                else:
+                    ax.legend(ncol=3,loc="lower right",frameon=False)
+                ax.grid(False)
                 for ext in ("pdf","png"):
                     fig.savefig(FIG/("six-"+axis+"-"+stat+"."+ext),dpi=600 if ext=="png" else 300,bbox_inches="tight",pad_inches=.06)
                 plt.close(fig)
@@ -66,7 +80,7 @@ def main():
     receipt=dict(awesomefigures_commit=AWESOMEFIGURES_COMMIT,hues=list(HUES),ratio=1.4,
                  start_luminance=.66,chroma=.35,alpha=.8,background="#ffffff",
                  preserve_apparent=True,colors=dict(zip(LABELS,COLORS)),linestyle="solid",markers=False,
-                 source_hashes=hashes,heatmap="signed diverging scale",pairplot="winner colors, gray ties; 600 DPI")
+                 source_hashes=hashes,median_levels=[50,70,80,90],median_ylim=[84,100],heatmap="signed diverging scale",pairplot="winner colors, gray ties; 600 DPI")
     (GEN/"paper-palette-provenance.json").write_text(json.dumps(receipt,indent=2)+"\n")
     print("PASS: manuscript palette",receipt["colors"],"all numeric archives unchanged.")
 if __name__=="__main__":main()

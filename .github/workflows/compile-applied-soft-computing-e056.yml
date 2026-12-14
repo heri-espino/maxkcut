@@ -13,6 +13,9 @@ on:
       - 'papers/applied-soft-computing/plot_evaluation_fan_options.py'
       - 'papers/applied-soft-computing/paper_palette.py'
       - 'papers/applied-soft-computing/restyle_manuscript_figures.py'
+      - 'papers/applied-soft-computing/median_dispersion.py'
+      - 'papers/applied-soft-computing/verify_reference_normalization.py'
+      - 'papers/applied-soft-computing/supplementary/gset-reference-values.csv'
   workflow_dispatch:
 permissions:
   contents: write
@@ -35,6 +38,7 @@ jobs:
       - name: Validate existing sources and frozen numerical evidence
         run: |
           python papers/applied-soft-computing/check_references.py
+          python papers/applied-soft-computing/verify_reference_normalization.py
           python - <<'PY'
           import csv,json,pathlib
           p=pathlib.Path("results/gset/experiment056-extreme-budget/interim-10m")
@@ -76,9 +80,11 @@ jobs:
           assert "Central band coverage" in s
           assert "25/50/75/95%" in s.replace("\u200b","").replace(" ","").replace("\n","")
           normalized = " ".join(s.split())
-          assert "interquartile range across graphwise medians" in normalized, "median dispersion caption"
+          assert "Empirical percentile intervals" in s, "median fan legend"
           import subprocess
           links = subprocess.check_output(["pdfinfo","-url","main.pdf"], text=True)
+          for url in ("https://github.com/heri-espino/maxkcut/blob/main/papers/applied-soft-computing/supplementary/gset-reference-values.csv","https://arxiv.org/abs/2606.28478","https://github.com/Quicopt/Benchmarks/blob/4ef288bf9f7cc697ed867df2da403eade45a9c14/docs/gset.md","https://github.com/KULeuven-MICAS/openising/blob/5a22c619cbdaef06637c1a4a43c0d2c96fc3fa05/ising/benchmarks/G/README.md"):
+              assert url in links, f"missing reference normalization hyperlink: {url}"
           assert "https://github.com/heri-espino/maxkcut/blob/532550ed034d308ebda30ca0413fd8290500ac64/results/snap/SNAP_Partial_Report.pdf" in links, "missing SNAP partial report hyperlink"
           for url in ("https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-mean/Experiment038_iterations_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-median/Experiment038_iterations_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-mean/Experiment038_seconds_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-median/Experiment038_seconds_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/comparisons/Experiment038_Six_Method_Comparisons.pdf"):
               assert url in links, f"missing PDF hyperlink: {url}"
@@ -174,6 +180,8 @@ jobs:
             papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
             papers/applied-soft-computing/generated/figure-placement.json
             papers/applied-soft-computing/generated/paper-palette-provenance.json
+            papers/applied-soft-computing/generated/*-median-dispersion.npz
+            papers/applied-soft-computing/generated/reference-normalization-provenance.json
             papers/applied-soft-computing/figures/six-wall-*
             papers/applied-soft-computing/figures/six-cpu-*
             papers/applied-soft-computing/figures/six-rounds-*
@@ -190,5 +198,6 @@ jobs:
           git add -f papers/applied-soft-computing/figures/six-paired-terminal-heatmap.* papers/applied-soft-computing/figures/six-terminal-pairplot.* papers/applied-soft-computing/generated/six-terminal-*.csv papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
           git add -f papers/applied-soft-computing/figures/terminal_*-page.png papers/applied-soft-computing/generated/figure-placement.json
           git add -f papers/applied-soft-computing/generated/paper-palette-provenance.json papers/applied-soft-computing/figures/six-wall-* papers/applied-soft-computing/figures/six-cpu-* papers/applied-soft-computing/figures/six-rounds-* papers/applied-soft-computing/figures/e056-interim-10m-paper-palette.*
-          git diff --cached --quiet || git commit -m "Publish AwesomeFigures palette manuscript with solid marker-free curves"
+          git add -f papers/applied-soft-computing/generated/*-median-dispersion.npz papers/applied-soft-computing/generated/reference-normalization-provenance.json
+          git diff --cached --quiet || git commit -m "Publish median percentile fans and documented reference-cut normalization"
           git push origin HEAD:refs/heads/main

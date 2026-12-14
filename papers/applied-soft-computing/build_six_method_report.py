@@ -225,6 +225,21 @@ for axis in AXES:
             from plot_evaluation_dashboards import plot_dashboard
             plot_dashboard(x, c, bands, stat, FIG)
             continue
+        if stat == "median":
+            from median_dispersion import bands as empirical_bands, draw, legend_handles, export_npz
+            b=empirical_bands(graphmed,c,bands)
+            fig,ax=plt.subplots(figsize=(7.2,4.0))
+            fig.subplots_adjust(left=.12,right=.98,top=.96,bottom=.31)
+            draw(ax,x,c,b,COLORS,LABELS)
+            ax.set_xscale("symlog",linthresh=(.001 if axis in ("wall","cpu") else 1))
+            ax.set(xlim=(0,x[-1]),xlabel=AXLABELS[axis],ylabel="Median reference quality (%)")
+            handles,labels=ax.get_legend_handles_labels()
+            fig.legend(handles,labels,ncol=6,loc="lower center",bbox_to_anchor=(.5,.105),frameon=False,fontsize=9)
+            fig.legend(handles=legend_handles(),loc="lower center",bbox_to_anchor=(.5,.01),ncol=4,frameon=False,fontsize=9,title="Empirical percentile intervals")
+            ax.grid(False)
+            export_npz(OUT/(axis+"-median-dispersion.npz"),x,c,b)
+            save(fig,"six-"+axis+"-"+stat)
+            continue
         fig,ax=plt.subplots(figsize=(7.2,3.5),layout="constrained")
         for i,label in enumerate(LABELS):
             ax.fill_between(x,bands[i,0],bands[i,1],step="post",color=COLORS[i],alpha=.10,linewidth=0)

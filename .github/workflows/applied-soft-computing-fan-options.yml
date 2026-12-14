@@ -1,8 +1,6 @@
 name: Applied Soft Computing - fan chart alternatives
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/applied-soft-computing-fan-options.yml','papers/applied-soft-computing/plot_evaluation_fan_options.py']
+  # Historical alternatives are regenerated only on explicit dispatch to avoid racing the paper publication.
   workflow_dispatch:
 permissions:
   contents: write
@@ -24,13 +22,14 @@ jobs:
           sparse-checkout: |
             /papers/applied-soft-computing/generated/
             /papers/applied-soft-computing/plot_evaluation_dashboards.py
+            /papers/applied-soft-computing/paper_palette.py
             /papers/applied-soft-computing/plot_evaluation_fan_options.py
             /papers/applied-soft-computing/figures/fan-chart-options/
           sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m pip install numpy==2.2.6 matplotlib==3.10.8 pypdf==5.9.0
+      - run: python -m pip install numpy==2.2.6 matplotlib==3.10.8 pypdf==5.9.0 "awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def"
       - name: Recompute exact nested bands and render
         run: |
           python papers/applied-soft-computing/plot_evaluation_fan_options.py
