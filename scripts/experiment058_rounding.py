@@ -11,6 +11,8 @@ from threadpoolctl import threadpool_limits
 from experiment052_rounding import (unit,tangent,score,guard,project,sweep_round,save,audit,proj,e36)
 import experiment058_snap_rank100 as e58
 
+GIB=2**30
+
 METHODS=("gw","random-sweep","kmeansnm","centroid-sweep","parallel-sweep32","parallel-sweep96")
 SETTINGS=dict(protocol="e058-rank100-six-method-pilot-v1",starts=1,threads=32,
     patience_directions=10,patience_parallel_batches=10,min_directions=1000,
