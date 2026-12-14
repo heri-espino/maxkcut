@@ -20,16 +20,15 @@ ROOT = Path(__file__).resolve().parent
 LABELS = ("GW", "KMeansNM", "HS", "CHS", "PHS32", "PHS96")
 METHODS = ("gw", "kmeansnm", "random-sweep", "centroid-sweep",
            "parallel-sweep32", "parallel-sweep96")
-COLORS = ("#4477AA", "#AA3377", "#228833", "#CC6677", "#CCBB44", "#332288")
-STYLES = ("-", "-", "-", "-", "--", "-.")
+from paper_palette import COLORS, STYLES, AWESOMEFIGURES_COMMIT
 HORIZON = 100_000
 SELECTED_MEAN = "C-25-50-75-95-mean"
 SELECTED_LEVELS = (25, 50, 75, 95)
 
 def selected_mean(x, center, bands, output=ROOT / "figures", verify_only=False):
-    """Install the approved exact rendering, only if its frozen arrays agree.
+    """Render the approved fan levels using the current publication palette.
 
-    If the source changes, regenerate all fan alternatives before selecting a
+    If the numerical source changes, regenerate all fan alternatives before selecting a
     replacement. Never silently revert to a single 95% mean band.
     """
     folder = ROOT / "figures" / "fan-chart-options"
@@ -46,12 +45,16 @@ def selected_mean(x, center, bands, output=ROOT / "figures", verify_only=False):
         k = int(np.flatnonzero(z["levels"]==95)[0])
         np.testing.assert_allclose(z["mean_bands"][:,k], bands[:,:,keep], rtol=0, atol=1e-9)
     output.mkdir(parents=True, exist_ok=True)
-    for ext in ("pdf", "png"):
-        selected = folder / (SELECTED_MEAN+"."+ext)
-        active = output / ("six-evaluations-mean."+ext)
-        if not verify_only:
-            shutil.copyfile(selected, active)
-        assert active.read_bytes() == selected.read_bytes(), active
+    if not verify_only:
+        from plot_evaluation_fan_options import figure
+        with np.load(folder/"fan-bands.npz",allow_pickle=False) as z:
+            fig=figure(z["grid"],z["mean"],z["mean_bands"],"mean",SELECTED_LEVELS)
+        for ext in ("pdf","png"):
+            fig.savefig(output/("six-evaluations-mean."+ext),dpi=600 if ext=="png" else 300,bbox_inches="tight",pad_inches=.06)
+        plt.close(fig)
+    else:
+        for ext in ("pdf","png"):
+            assert (output/("six-evaluations-mean."+ext)).is_file()
 
 def plot_dashboard(x, center, bands, stat, output=ROOT / "figures"):
     x, center, bands = map(np.asarray, (x, center, bands))
@@ -146,7 +149,7 @@ def main():
                    source_csv_sha256=hashlib.sha256(csv_path.read_bytes()).hexdigest(),
                    graphs=71, starts_per_graph=30, trajectories=12780,
                    horizon=HORIZON, linear_domain=[0,HORIZON], log_domain=[1,HORIZON],
-                   shared_vertical_limits=True, uncertainty="mean central 25/50/75/95% pointwise bootstrap fan; median unchanged IQR",
+                   shared_vertical_limits=True, palette=list(COLORS), awesomefigures_commit=AWESOMEFIGURES_COMMIT, solid_lines=True, markers=False, uncertainty="mean central 25/50/75/95% pointwise bootstrap fan; median unchanged IQR",
                    mean_selection=SELECTED_MEAN, mean_levels=list(SELECTED_LEVELS), median_levels=[50],
                    note="Right panel omits zero only; both panels use identical positive-budget coordinates.")
     receipt_path = ROOT/"generated"/"evaluation-dashboard-provenance.json"
@@ -155,6 +158,7 @@ def main():
         assert old["source_npz_sha256"] == receipt["source_npz_sha256"]
         assert old["source_csv_sha256"] == receipt["source_csv_sha256"]
         assert old["mean_selection"] == SELECTED_MEAN and old["median_levels"] == [50]
+        assert old["palette"] == list(COLORS) and old["solid_lines"] and not old["markers"]
     else:
         receipt_path.write_text(json.dumps(receipt,indent=2)+"\n")
     print("PASS: approved mean fan 25/50/75/95; median IQR; archived points and 100000 horizon.")

@@ -10,6 +10,9 @@ on:
       - 'papers/applied-soft-computing/sections/14-declarations.tex'
       - 'papers/applied-soft-computing/plot_evaluation_dashboards.py'
       - 'papers/applied-soft-computing/plot_terminal_pairwise.py'
+      - 'papers/applied-soft-computing/plot_evaluation_fan_options.py'
+      - 'papers/applied-soft-computing/paper_palette.py'
+      - 'papers/applied-soft-computing/restyle_manuscript_figures.py'
   workflow_dispatch:
 permissions:
   contents: write
@@ -22,8 +25,6 @@ jobs:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      RECOVER_FULL_MATRICES: ${{ github.event_name == 'push' && github.event.head_commit.message == 'Recover compiled full-matrix figures and verify PDF placement using actual plot content' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,59 +46,24 @@ jobs:
               a=pathlib.Path("papers/applied-soft-computing")
               assert (a/"figures"/name).read_bytes()==(a/"els-cas-templates/figures"/name).read_bytes()
           PY
-      - uses: actions/download-artifact@v4
-        if: env.RECOVER_FULL_MATRICES == 'true'
-        with:
-          name: applied-soft-computing-e056-pdfs
-          run-id: 49197083232
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/recovered-matrices
-      - name: Restore exact compiled full-matrix manuscript
-        if: env.RECOVER_FULL_MATRICES == 'true'
-        run: |
-          git fetch --depth=1 origin 17aa3fbe807a8a8f9e8ee221a436783d11b828e2
-          git diff --exit-code 17aa3fbe807a8a8f9e8ee221a436783d11b828e2 HEAD -- papers/applied-soft-computing/main.tex papers/applied-soft-computing/sections papers/applied-soft-computing/references.bib papers/applied-soft-computing/figures papers/applied-soft-computing/generated papers/applied-soft-computing/plot_terminal_pairwise.py
-          python - <<'PY'
-          import os,pathlib,shutil
-          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"recovered-matrices"
-          hits=list(root.rglob("main.pdf"))
-          assert len(hits)==1,hits
-          src=hits[0].parent
-          dst=pathlib.Path("papers/applied-soft-computing")
-          files=["main.pdf","main.log","generated/terminal-pairwise-provenance.json",
-                 "generated/six-terminal-graphwise.csv","generated/six-terminal-heatmap.csv"]
-          for stem in ("six-paired-terminal-heatmap","six-terminal-pairplot"):
-              files.extend("figures/"+stem+ext for ext in (".pdf",".png"))
-          for name in files:
-              assert (src/name).is_file(),name
-              shutil.copy2(src/name,dst/name)
-          assert (dst/"main.pdf").stat().st_size==2700227
-          print("Restored exact 24-page build from run 49197083232")
-          PY
-          command -v pdfimages >/dev/null && command -v pdftotext >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y poppler-utils)
       - uses: actions/setup-python@v5
-        if: env.RECOVER_FULL_MATRICES != 'true'
         with:
           python-version: '3.12'
       - name: Validate approved evaluation dashboards against archived curves
-        if: env.RECOVER_FULL_MATRICES != 'true'
         env:
           OPENBLAS_NUM_THREADS: '2'
         run: |
-          python -m pip install numpy==2.2.6 matplotlib==3.10.8
+          python -m pip install numpy==2.2.6 matplotlib==3.10.8 "awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def"
+          python papers/applied-soft-computing/restyle_manuscript_figures.py
           python papers/applied-soft-computing/plot_evaluation_dashboards.py --verify-only
-          python papers/applied-soft-computing/plot_terminal_pairwise.py
       - name: Install LaTeX and rendering tools
-        if: env.RECOVER_FULL_MATRICES != 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-publishers texlive-fonts-recommended texlive-fonts-extra poppler-utils
       - name: Compile active double-column manuscript
         working-directory: papers/applied-soft-computing
         run: |
-          if [ "$RECOVER_FULL_MATRICES" != "true" ]; then
-            latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
-          fi
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
           if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|There were undefined citations' main.log; then exit 1; fi
           pdfinfo main.pdf
           pdftotext main.pdf "$RUNNER_TEMP/manuscript.txt"
@@ -127,6 +93,8 @@ jobs:
           assert r["heatmap_visible_cells"]==36 and r["pairplot_panels"]==36
           assert r["pairplot_scatter_panels"]==30 and r["pairplot_histograms"]==6
           assert r["pairplot_raster_dpi"]==600 and r["table_means_and_wtl_verified"]
+          palette=json.loads(pathlib.Path("generated/paper-palette-provenance.json").read_text())
+          assert palette["linestyle"]=="solid" and not palette["markers"] and palette["colors"]==r["winner_colors"]
           import re,hashlib
           pages=s.split("\f")
           def compact(t):return re.sub(r"\s+","",t).casefold()
@@ -205,6 +173,11 @@ jobs:
             papers/applied-soft-computing/generated/six-terminal-*.csv
             papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
             papers/applied-soft-computing/generated/figure-placement.json
+            papers/applied-soft-computing/generated/paper-palette-provenance.json
+            papers/applied-soft-computing/figures/six-wall-*
+            papers/applied-soft-computing/figures/six-cpu-*
+            papers/applied-soft-computing/figures/six-rounds-*
+            papers/applied-soft-computing/figures/e056-interim-10m-paper-palette.*
             ${{ runner.temp }}/rendered/
       - name: Publish compiled PDFs to main
         if: github.ref == 'refs/heads/main'
@@ -216,6 +189,6 @@ jobs:
           git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/six-evaluations-mean.pdf papers/applied-soft-computing/figures/six-evaluations-median.pdf papers/applied-soft-computing/figures/six-evaluations-mean.png papers/applied-soft-computing/figures/six-evaluations-median.png papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
           git add -f papers/applied-soft-computing/figures/six-paired-terminal-heatmap.* papers/applied-soft-computing/figures/six-terminal-pairplot.* papers/applied-soft-computing/generated/six-terminal-*.csv papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
           git add -f papers/applied-soft-computing/figures/terminal_*-page.png papers/applied-soft-computing/generated/figure-placement.json
-          git rm -f --ignore-unmatch papers/applied-soft-computing/figures/terminal-dashboard-page.png
-          git diff --cached --quiet || git commit -m "Publish separate full heatmap and rasterized winner-colored pairplot"
+          git add -f papers/applied-soft-computing/generated/paper-palette-provenance.json papers/applied-soft-computing/figures/six-wall-* papers/applied-soft-computing/figures/six-cpu-* papers/applied-soft-computing/figures/six-rounds-* papers/applied-soft-computing/figures/e056-interim-10m-paper-palette.*
+          git diff --cached --quiet || git commit -m "Publish AwesomeFigures palette manuscript with solid marker-free curves"
           git push origin HEAD:refs/heads/main

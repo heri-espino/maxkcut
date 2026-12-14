@@ -23,7 +23,7 @@ FIG.mkdir(exist_ok=True)
 METHODS = ["gw", "kmeansnm", "random-sweep", "centroid-sweep",
            "parallel-sweep32", "parallel-sweep96"]
 LABELS = ["GW", "KMeansNM", "HS", "CHS", "PHS32", "PHS96"]
-COLORS = ["#4477AA", "#AA3377", "#228833", "#CC6677", "#CCBB44", "#332288"]
+from paper_palette import COLORS, STYLES
 WIDTHS = dict(zip(METHODS, [1, 1, 1, 1, 32, 96]))
 AXES = ["evaluations", "wall", "cpu", "rounds"]
 AXLABELS = dict(evaluations="Completed directions or Lloyd assignments",
@@ -229,7 +229,7 @@ for axis in AXES:
         for i,label in enumerate(LABELS):
             ax.fill_between(x,bands[i,0],bands[i,1],step="post",color=COLORS[i],alpha=.10,linewidth=0)
             ax.step(x,c[i],where="post",color=COLORS[i],lw=1.5,label=label,
-                    linestyle=("--" if i==4 else "-." if i==5 else "-"))
+                    linestyle=STYLES[i], marker=None)
         ax.set_xscale("symlog",linthresh=(.001 if axis in ("wall","cpu") else 1))
         ax.set_xlim(0,x[-1])
         ax.set_xlabel(AXLABELS[axis])

@@ -25,3 +25,6 @@ The active manuscript presents two separate complete 6-by-6 figures. The heatmap
 ## Incomplete large-network evaluation
 
 [SNAP/DIMACS10 consolidated partial numerical report](https://github.com/heri-espino/maxkcut/blob/532550ed034d308ebda30ca0413fd8290500ac64/results/snap/SNAP_Partial_Report.pdf). Frozen incomplete snapshot, not a completed benchmark; no results pooled with G-set.
+
+**Latest visual style:** use authors' AwesomeFigures palette (hues 79/204/319/144/19/264, contrast ratio 1.4, start luminance .66, chroma .35, alpha .8, white background and preserve_apparent), pinned to package commit d673decd59132094d0763c9e22d4fd6098ff6def. Method order GW, KMeansNM, HS, CHS, PHS32, PHS96. Curves solid, no markers; retain exact step geometry and original 25/50/75/95 fan and IQR. Pairplot winner colors match histograms; equality line solid, ties gray, full 600-dpi raster retained. Keep heatmap diverging and manuscript STIX typography. Restyle active figures using `restyle_manuscript_figures.py` from archived arrays; preserve original fan alternatives and historical numerical reports. Paper-specific 10M figure derived from frozen matched curves and paired contrasts. Validate input hashes, all figures in Section 11 and SNAP link. No new optimization. Prior manuscript at 14cdbba4b15c64750106831e8c71e61d4e7a3e51.
+

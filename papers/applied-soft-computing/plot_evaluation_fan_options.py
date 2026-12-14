@@ -84,7 +84,7 @@ def figure(x,center,bands,stat,levels):
                                 step="post",color=COLORS[i],alpha=alphas[-1],linewidth=0)
             for i,name in enumerate(LABELS):
                 ax.step(xx,center[i,keep],where="post",color=COLORS[i],
-                        lw=1.45,linestyle=STYLES[i],label=name)
+                        lw=1.45,linestyle=STYLES[i],marker=None,label=name)
                 np.testing.assert_array_equal(ax.lines[-1].get_ydata(),center[i,keep])
             ax.set_xscale("log" if log else "linear")
             ax.set_xlim(1 if log else 0,HORIZON)

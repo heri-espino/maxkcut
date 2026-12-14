@@ -95,12 +95,12 @@ def pairplot(q):
                 ax.text(.96,.92,"n = 71",transform=ax.transAxes,ha="right",va="top",fontsize=11)
             else:
                 d=q[:,i]-q[:,j]
-                ax.plot([low,high],[low,high],color=".40",ls="--",lw=.85,zorder=1)
+                ax.plot([low,high],[low,high],color=".40",ls="-",lw=.85,zorder=1)
                 # Each graph has the same winner hue in both mirrored panels.
                 # The row method wins above equality; column method wins below.
                 masks=(d< -1e-9,abs(d)<=1e-9,d>1e-9)
                 for mask,color in zip(masks,(COLORS[j],"#777777",COLORS[i])):
-                    ax.scatter(q[mask,j],q[mask,i],s=19,color=color,alpha=.9,
+                    ax.scatter(q[mask,j],q[mask,i],s=19,color=color,alpha=1,
                                edgecolors="white",linewidths=.2,zorder=2,rasterized=True)
                 ax.set(xlim=(low,high),ylim=(low,high),aspect="equal")
                 w,t,l=(int(masks[2].sum()),int(masks[1].sum()),int(masks[0].sum()))
