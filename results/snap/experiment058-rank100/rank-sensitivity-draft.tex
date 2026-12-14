@@ -1,0 +1,15 @@
+\section{Sensitivity to the embedding dimension (planned)}
+\label{app:rank-sensitivity}
+The prescribed dimension \(p_{\mathrm{rec}}=\lceil\sqrt{2(n+1)}\rceil\) becomes expensive for large sparse graphs, while the original EVA large-graph benchmark used \(p\in\{25,50,100\}\) with a 1200-second budget (Gonzalez-Torres et al., 2026, Table 3). We designate \(p=100\) as the primary large-graph setting, and retain the lower-rank and prescribed-rank results as sensitivity evidence. The table below contains published external results only, not measurements from our solver.
+\begin{center}
+\begin{tabular}{rrr}
+\hline
+Rank & Relaxed objective & Rounded cut\\
+\hline
+25 & 8,106,149.7 & 7,912,861\\
+50 & 8,105,796.6 & 7,908,901\\
+100 & 8,104,770.6 & 7,899,867\\
+\hline
+\end{tabular}
+\end{center}
+For Great Britain, the prescribed dimension is 3933. The published cuts are obtained using the rounding procedure referenced in the EVA paper, not our six methods. Our interrupted prescribed-rank run is not a completed comparison. Future inclusion of our measured rows requires validated factor and cut receipts, with actual solver times, precision, backend, and rounding budgets disclosed. Historical differences in these settings preclude interpreting their contrast as a controlled causal effect of rank. No computed low-rank primal value is asserted to be an SDP upper bound.

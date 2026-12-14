@@ -1,0 +1,158 @@
+name: Experiment058 - SNAP rank100 EVA
+on:
+  push:
+    branches: [experiment058-snap-rank100]
+    paths: ['.github/workflows/experiment058-snap-rank100.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: experiment058-snap-rank100
+  cancel-in-progress: false
+jobs:
+  source:
+    if: github.ref == 'refs/heads/experiment058-snap-rank100'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - name: Cancel only the superseded E057 run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/49358931111"
+          name=$(gh api "$endpoint" --jq .head_branch)
+          test "$name" = experiment057-great-britain-hybrid-eva
+          status=$(gh api "$endpoint" --jq .status)
+          if [ "$status" != completed ]; then
+            gh api --method POST "$endpoint/cancel"
+          fi
+          for i in $(seq 1 24); do
+            status=$(gh api "$endpoint" --jq .status)
+            if [ "$status" = completed ]; then
+              gh api "$endpoint" --jq '{id,status,conclusion}'
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "E057 not terminal; refusing to compete for runner"
+          exit 1
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' 'threadpoolctl>=3.4' 'psutil==7.2.2' 'h5py>=3.12,<4'
+      - run: |
+          python -m py_compile scripts/experiment058_snap_rank100.py
+          python -u scripts/experiment058_snap_rank100.py test
+          find src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
+          git rev-parse HEAD > source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e058-source
+          path: |
+            src/
+            scripts/
+            configs/
+            environment-eva047.yml
+            source-commit.txt
+          if-no-files-found: error
+  factor:
+    needs: source
+    runs-on: [self-hosted, Windows, X64, pcag103a-13]
+    timeout-minutes: 480
+    steps:
+      - name: Exact runner and concurrency guard
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_NAME -ine 'PCAG103A-13' -or $env:COMPUTERNAME -ine 'PCAG103A-13') { throw 'Wrong runner' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[23456]' }
+          if ($active) { throw 'Another numerical process is active; preserve its work' }
+          $src = Join-Path $env:RUNNER_TEMP "e058-source-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $out = Join-Path $env:RUNNER_TEMP "e058-result-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E058_SOURCE=$src"
+          Add-Content $env:GITHUB_ENV "E058_SUMMARY=$out"
+      - uses: actions/download-artifact@v4
+        with:
+          name: e058-source
+          path: ${{ env.E058_SOURCE }}
+      - name: Isolated conda and fixed-rank campaign
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:E058_SOURCE
+          if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
+          $cmd = Get-Command conda.exe -ErrorAction SilentlyContinue
+          $candidates = @()
+          if ($cmd) { $candidates += $cmd.Source }
+          foreach ($root in @("$env:USERPROFILE\miniforge3","$env:LOCALAPPDATA\miniforge3","$env:USERPROFILE\miniconda3","$env:LOCALAPPDATA\miniconda3","C:\ProgramData\miniconda3","C:\Miniconda3")) {
+            $candidates += Join-Path $root 'Scripts\conda.exe'
+          }
+          $conda = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $conda) { throw 'Conda not found' }
+          $envs = (& $conda env list --json | Out-String | ConvertFrom-Json).envs
+          $prefix = @($envs | Where-Object { (Split-Path $_ -Leaf) -in @('maxkcut-eva047','maxkcut-eva049','maxkcut-eva057') -and (Test-Path "$_\python.exe") }) | Select-Object -First 1
+          if (-not $prefix) {
+            $prefix = Join-Path $env:LOCALAPPDATA 'maxkcut-runtime\envs\maxkcut-eva058'
+            if (-not (Test-Path "$prefix\python.exe")) {
+              & $conda env create --yes --prefix $prefix --file environment-eva047.yml
+              if ($LASTEXITCODE -ne 0) { throw 'Conda creation failed' }
+            }
+          }
+          $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
+          $env:OPENBLAS_NUM_THREADS = '1'
+          $env:MKL_NUM_THREADS = '1'
+          $env:OMP_NUM_THREADS = '1'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment058\snap-rank100-v1'
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment058_snap_rank100.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Live numerical test failed' }
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment058_snap_rank100.py run --archive $archive --summary $env:E058_SUMMARY
+          if ($LASTEXITCODE -ne 0) { throw 'Incomplete campaign; preserve all partial receipts' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E058_SUMMARY != '' }}
+        with:
+          name: e058-receipts-${{ github.run_attempt }}
+          path: ${{ env.E058_SUMMARY }}/
+          if-no-files-found: warn
+          retention-days: 90
+  report:
+    needs: factor
+    if: ${{ !cancelled() && needs.factor.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment058-snap-rank100
+          lfs: false
+          sparse-checkout: |
+            /results/snap/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e058-receipts-*
+          path: receipts
+      - run: |
+          set -euo pipefail
+          dest="results/snap/experiment058-rank100/run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$dest"
+          cp -a receipts/. "$dest/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$dest"
+          git diff --cached --quiet || git commit -m "Experiment058: publish verified rank-specific receipts"
+          git push origin HEAD:experiment058-snap-rank100
