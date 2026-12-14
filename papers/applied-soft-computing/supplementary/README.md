@@ -11,3 +11,7 @@ The original Section 11 source at commit `85f44de9f064ae4247b7ea6a0601170d1cd84e
 - [G-set six-method comparisons: per-instance quality, paired contrasts and computational resources](https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/comparisons/Experiment038_Six_Method_Comparisons.pdf)
 
 All reports include the six policies on the 71 graphs; iteration counts for PHS are completed batches.
+
+## Historical methodology
+
+The former four/five-method replay narrative and planned large-network protocol are preserved in [the previous methodology](section10-previous-methodology.tex) and the [prior complete manuscript](https://github.com/heri-espino/maxkcut/blob/0a9ed8a1b22e3bae92349685ec9e9dbb791aa125/papers/applied-soft-computing/main.pdf). These are not part of the active six-method benchmark. The old bibliography is retained at the same commit.

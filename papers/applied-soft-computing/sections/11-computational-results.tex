@@ -1,5 +1,5 @@
 \section{Computational results}
-The primary comparison comprises 12,780 rounding trajectories on the
+The paired benchmark comprises 12,780 rounding trajectories on the
 71 G-set instances (30 paired starts per method and graph), with a
 common EVA factor and initial partition for all six methods
 \citep{e038phs96}. All quality scores are percentages of the feasible
@@ -174,14 +174,12 @@ and per-instance quality, all paired contrasts, runtime
 and patience-sensitivity summaries \citep{sixcomparisons}.
 In the iteration-indexed reports, a parallel iteration is a
 complete batch, rather than an individual direction.
-The earlier frozen-factor extension \citep{e038phs32} uses
-a different worker configuration and is not pooled with
-these timings.
+
 
 \subsection{Extended directional budgets}
 \label{sec:budget-10m}
-To examine whether additional random proposals compensate for
-the absence of objective-aware sweeps, we remove patience and
+As a complementary analysis of directional budgets, we examine whether additional random proposals compensate for
+the absence of objective-aware sweeps. We remove patience and
 elapsed-time stopping and evaluate \(10^7\) post-initial
 directions per trajectory on the fixed fresh EVA factors.
 The available results comprise 246 trajectories
@@ -266,7 +264,7 @@ attainment budget by
 where \(B_{\mathrm{GW}}(N)\) includes the initial cut and
 all \(N\) completed random proposals. Across 210 GW starts
 on seven graphs, the number reaching the corresponding
-historical HS, CHS, PHS32 and PHS96 terminal targets increases
+patience-based HS, CHS, PHS32 and PHS96 terminal targets increases
 from 41, 37, 30 and 30 at \(10^4\) to 112, 87, 52 and 46
 at \(10^7\), respectively. For each method's graphwise
 best-of-30 target, 30 of 210 starts succeed at both budgets.

@@ -4,7 +4,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/compile-applied-soft-computing-e056.yml'
-      - 'papers/applied-soft-computing/sections/11-computational-results.tex'
+      - 'papers/applied-soft-computing/main.tex'
+      - 'papers/applied-soft-computing/sections/*.tex'
       - 'papers/applied-soft-computing/references.bib'
       - 'papers/applied-soft-computing/sections/14-declarations.tex'
       - 'papers/applied-soft-computing/plot_evaluation_dashboards.py'
@@ -76,7 +77,10 @@ jobs:
               assert url in links, f"missing PDF hyperlink: {url}"
           for heading in ("Terminal cut quality","Convergence under common evaluation budgets","Elapsed-time and computational resource comparisons"):
               assert heading in " ".join(s.split()), heading
-          print("Verified revised results structure and frozen numerical evidence")
+          assert "12,780" in normalized and "PCAG103A-15" in normalized
+          for stale in ("separate six-method patience study", "four-method controlled replay", "8,520 replayed", "PCAG103A-13", "Parallel G-set extensions"):
+              assert stale not in normalized, f"superseded protocol: {stale}"
+          print("Verified unified six-method narrative, references and numerical evidence")
           PY
           mkdir -p "$RUNNER_TEMP/rendered"
           pdftoppm -r 100 -png main.pdf "$RUNNER_TEMP/rendered/page"
@@ -101,5 +105,5 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/six-evaluations-mean.pdf papers/applied-soft-computing/figures/six-evaluations-median.pdf papers/applied-soft-computing/figures/six-evaluations-mean.png papers/applied-soft-computing/figures/six-evaluations-median.png papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
-          git diff --cached --quiet || git commit -m "Compile editorially revised Section 11"
+          git diff --cached --quiet || git commit -m "Compile unified six-method benchmark manuscript"
           git push origin HEAD:refs/heads/main
