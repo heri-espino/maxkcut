@@ -17,3 +17,6 @@ Source: Gonzalez-Torres et al. (2026), Results in Control and Optimization 24, 1
 
 ## Findings
 Pending execution and independent audit. Do not insert unmeasured values into the manuscript.
+
+## Execution and recovery, 2026-12-14
+Run 49395791280 confirmed E057 run 49358931111 cancelled and passed hosted synthetic/compile tests. The exact PCAG103A-13 factor job 152032449640 failed before downloading the source because the concurrent-process guard detected a numerical Python process. Its identity was not logged. No E058 solve began; the report job had no receipts. Revision 675ba8d permits stopping only surviving Python commands containing the E057 driver, factor subcommand and exact authorized E057 archive after the GitHub run is terminal; all unrelated numerical processes remain protected, and the runner guard now emits a compact PID receipt. No E057 archive files are deleted, but any last uncommitted sweep may be lost. No numerical results are claimed until the new run produces verified receipts. E044's frozen partial appendix evidence has been added (both rank arms only for Amazon and DBLP, eight paired mean contrasts).
