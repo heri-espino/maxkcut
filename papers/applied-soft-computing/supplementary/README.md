@@ -19,3 +19,5 @@ The former four/five-method replay narrative and planned large-network protocol 
 ## Terminal paired comparison visualizations
 
 [Heatmap](../figures/six-paired-terminal-heatmap.pdf) shows column minus row in pp, matching Table 2. [Pairplot](../figures/six-terminal-pairplot.pdf) uses the actual 71 graphwise terminal means, with each pair once and histograms on the diagonal. [Graphwise CSV](../generated/six-terminal-graphwise.csv), [matrix CSV](../generated/six-terminal-heatmap.csv), [provenance](../generated/terminal-pairwise-provenance.json). Reproduce with `python papers/applied-soft-computing/plot_terminal_pairwise.py` (NumPy 2.2.6, Matplotlib 3.10.8).
+
+The active manuscript now presents both plots together in a single dashboard. The heatmap displays only the strict upper triangle, while the pairplot retains the lower triangle and diagonal histograms. Standalone figures remain available at the links above.
