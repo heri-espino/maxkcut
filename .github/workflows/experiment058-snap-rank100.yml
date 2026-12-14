@@ -58,6 +58,8 @@ jobs:
       - run: |
           python -m py_compile scripts/experiment058_snap_rank100.py
           python -u scripts/experiment058_snap_rank100.py test
+          python -m py_compile scripts/experiment058_rounding.py
+          python -u scripts/experiment058_rounding.py test
           find src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
           git rev-parse HEAD > source-commit.txt
       - uses: actions/upload-artifact@v4
@@ -73,7 +75,7 @@ jobs:
   factor:
     needs: source
     runs-on: [self-hosted, Windows, X64, pcag103a-13]
-    timeout-minutes: 480
+    timeout-minutes: 4320
     steps:
       - name: Exact runner and concurrency guard
         shell: powershell -NoProfile -command ". '{0}'"
@@ -96,9 +98,19 @@ jobs:
           }
           foreach ($proc in $old) {
             Write-Host "Stopping residual authorized E057 process PID $($proc.ProcessId)"
-            Stop-Process -Id $proc.ProcessId -ErrorAction Stop
+            # Force only a revalidated E057 process, never its unrelated children.
+            $same = Get-CimInstance Win32_Process -Filter "ProcessId=$($proc.ProcessId)" -ErrorAction SilentlyContinue
+            if ($same -and $same.CreationDate -eq $proc.CreationDate -and $same.CommandLine -eq $proc.CommandLine) {
+              Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
+              Start-Sleep -Seconds 3
+              $same = Get-CimInstance Win32_Process -Filter "ProcessId=$($proc.ProcessId)" -ErrorAction SilentlyContinue
+              if ($same -and $same.CreationDate -eq $proc.CreationDate -and $same.CommandLine -eq $proc.CommandLine) {
+                & taskkill.exe /F /PID $proc.ProcessId
+                Write-Host "Targeted taskkill exit code $LASTEXITCODE"
+              }
+            }
           }
-          for ($attempt=0; $attempt -lt 12; $attempt++) {
+          for ($attempt=0; $attempt -lt 60; $attempt++) {
             $active = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[23456]|experiment05[78]' })
             if ($active.Count -eq 0) { break }
             Start-Sleep -Seconds 5
@@ -147,7 +159,13 @@ jobs:
           & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment058_snap_rank100.py test
           if ($LASTEXITCODE -ne 0) { throw 'Live numerical test failed' }
           & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment058_snap_rank100.py run --archive $archive --summary $env:E058_SUMMARY
-          if ($LASTEXITCODE -ne 0) { throw 'Incomplete campaign; preserve all partial receipts' }
+          $factorExit = $LASTEXITCODE
+          # Audit and round any completed primary factors even if some factor solves failed.
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment058_rounding.py test
+          if ($LASTEXITCODE -ne 0) { throw 'Live six-method test failed' }
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment058_rounding.py run --archive $archive --summary (Join-Path $env:E058_SUMMARY 'six-method-pilot')
+          $roundExit = $LASTEXITCODE
+          if ($factorExit -ne 0 -or $roundExit -ne 0) { throw "Incomplete campaign factor=$factorExit rounding=$roundExit; preserve partial receipts" }
       - uses: actions/upload-artifact@v4
         if: ${{ always() && env.E058_SUMMARY != '' }}
         with:
