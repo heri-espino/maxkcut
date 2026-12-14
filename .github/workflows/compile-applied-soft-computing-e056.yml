@@ -22,8 +22,6 @@ jobs:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    env:
-      RECOVER_DASHBOARD: ${{ github.event_name == 'push' && github.event.head_commit.message == 'Recover validated dashboard PDF and repair page verification' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,42 +43,10 @@ jobs:
               a=pathlib.Path("papers/applied-soft-computing")
               assert (a/"figures"/name).read_bytes()==(a/"els-cas-templates/figures"/name).read_bytes()
           PY
-      - uses: actions/download-artifact@v4
-        if: env.RECOVER_DASHBOARD == 'true'
-        with:
-          name: applied-soft-computing-e056-pdfs
-          run-id: 49192673993
-          github-token: ${{ github.token }}
-          path: ${{ runner.temp }}/recovered-dashboard
-      - name: Restore already compiled artifact from exact source
-        if: env.RECOVER_DASHBOARD == 'true'
-        run: |
-          git fetch --depth=1 origin e54e2bd9ead3689b88e9f91eedcc6f4ac65693ec
-          git diff --exit-code e54e2bd9ead3689b88e9f91eedcc6f4ac65693ec HEAD -- papers/applied-soft-computing/main.tex papers/applied-soft-computing/sections papers/applied-soft-computing/references.bib papers/applied-soft-computing/figures papers/applied-soft-computing/generated papers/applied-soft-computing/plot_terminal_pairwise.py
-          python - <<'PY'
-          import os,pathlib,shutil
-          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"recovered-dashboard"
-          hits=list(root.rglob("main.pdf"))
-          assert len(hits)==1,hits
-          src=hits[0].parent
-          dst=pathlib.Path("papers/applied-soft-computing")
-          files=["main.pdf","main.log","generated/terminal-pairwise-provenance.json",
-                 "generated/six-terminal-graphwise.csv","generated/six-terminal-heatmap.csv"]
-          for stem in ("six-paired-terminal-heatmap","six-terminal-pairplot"):
-              files.extend("figures/"+stem+ext for ext in (".pdf",".png"))
-          for name in files:
-              assert (src/name).is_file(),name
-              shutil.copy2(src/name,dst/name)
-          assert (dst/"main.pdf").stat().st_size==913279
-          print("Restored exact 20-page build from run 49192673993")
-          PY
-          command -v pdftotext >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y poppler-utils)
       - uses: actions/setup-python@v5
-        if: env.RECOVER_DASHBOARD != 'true'
         with:
           python-version: '3.12'
       - name: Validate approved evaluation dashboards against archived curves
-        if: env.RECOVER_DASHBOARD != 'true'
         env:
           OPENBLAS_NUM_THREADS: '2'
         run: |
@@ -88,16 +54,13 @@ jobs:
           python papers/applied-soft-computing/plot_evaluation_dashboards.py --verify-only
           python papers/applied-soft-computing/plot_terminal_pairwise.py
       - name: Install LaTeX and rendering tools
-        if: env.RECOVER_DASHBOARD != 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-publishers texlive-fonts-recommended texlive-fonts-extra poppler-utils
       - name: Compile active double-column manuscript
         working-directory: papers/applied-soft-computing
         run: |
-          if [ "$RECOVER_DASHBOARD" != "true" ]; then
-            latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
-          fi
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
           if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|There were undefined citations' main.log; then exit 1; fi
           pdfinfo main.pdf
           pdftotext main.pdf "$RUNNER_TEMP/manuscript.txt"
@@ -140,6 +103,31 @@ jobs:
           assert r["source_table_sha256"]==hashlib.sha256(pathlib.Path("generated/six-pairs.csv").read_bytes()).hexdigest()
           pathlib.Path(os.environ["RUNNER_TEMP"],"dashboard-page.txt").write_text(str(panels[0]))
           print(f"Verified combined triangular heatmap and pairplot on page {panels[0]}")
+          # Physical PDF page order, not CAS's displayed page numbers.
+          def locate(phrase):
+              hits=[i+1 for i,page in enumerate(pages) if compact(phrase) in compact(page)]
+              assert hits, f"Missing PDF content: {phrase}"
+              return hits[0]
+          terminal=locate("Terminal cut quality")
+          evaluation=locate("Convergence under common evaluation budgets")
+          timing=locate("Elapsed-time and computational resource comparisons")
+          extended=locate("Extended directional budgets")
+          discussion=locate("Discussion and limitations")
+          figure_pages={
+              "paired_dashboard":panels[0],
+              "evaluation_mean":locate("Graph-equal mean incumbent quality through"),
+              "evaluation_median":locate("Median of graphwise median incumbent quality through"),
+              "wall_mean":locate("Graph-equal mean incumbent quality versus elapsed"),
+              "wall_median":locate("Median of graphwise median incumbent quality versus elapsed"),
+              "extended_budget":locate("Extended-budget results on six graphs")
+          }
+          assert terminal<=figure_pages["paired_dashboard"]<evaluation,(terminal,figure_pages,evaluation)
+          assert all(evaluation<=figure_pages[k]<timing for k in ("evaluation_mean","evaluation_median")),(evaluation,figure_pages,timing)
+          assert all(timing<=figure_pages[k]<extended for k in ("wall_mean","wall_median")),(timing,figure_pages,extended)
+          assert extended<=figure_pages["extended_budget"]<discussion,(extended,figure_pages,discussion)
+          receipt={"section_pages":{"terminal":terminal,"evaluation":evaluation,"timing":timing,"extended":extended,"discussion":discussion},"figure_pages":figure_pages}
+          pathlib.Path("generated/figure-placement.json").write_text(json.dumps(receipt,indent=2)+"\n")
+          print("PASS: all six figures are within their respective results subsections",receipt)
           PY
           mkdir -p "$RUNNER_TEMP/rendered"
           page=$(cat "$RUNNER_TEMP/dashboard-page.txt")
@@ -165,6 +153,7 @@ jobs:
             papers/applied-soft-computing/figures/terminal-dashboard-page.png
             papers/applied-soft-computing/generated/six-terminal-*.csv
             papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
+            papers/applied-soft-computing/generated/figure-placement.json
             ${{ runner.temp }}/rendered/
       - name: Publish compiled PDFs to main
         if: github.ref == 'refs/heads/main'
@@ -175,6 +164,6 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/six-evaluations-mean.pdf papers/applied-soft-computing/figures/six-evaluations-median.pdf papers/applied-soft-computing/figures/six-evaluations-mean.png papers/applied-soft-computing/figures/six-evaluations-median.png papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
           git add -f papers/applied-soft-computing/figures/six-paired-terminal-heatmap.* papers/applied-soft-computing/figures/six-terminal-pairplot.* papers/applied-soft-computing/generated/six-terminal-*.csv papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
-          git add -f papers/applied-soft-computing/figures/terminal-dashboard-page.png
-          git diff --cached --quiet || git commit -m "Publish combined terminal comparison dashboard and compiled manuscript"
+          git add -f papers/applied-soft-computing/figures/terminal-dashboard-page.png papers/applied-soft-computing/generated/figure-placement.json
+          git diff --cached --quiet || git commit -m "Publish manuscript with results figures in their own subsections"
           git push origin HEAD:refs/heads/main

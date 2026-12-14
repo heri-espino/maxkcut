@@ -17,7 +17,7 @@ GW and KMeansNM are 93.877\% and 93.824\%, respectively.
 KMeansNM has a slightly higher mean best-of-30 score than GW
 (94.609\% versus 94.531\%), despite its lower mean and median.
 
-\begin{table*}[t]
+\begin{table*}[pos=!tp]
 \centering
 \small
 \caption{Terminal reference quality (\%) over 71 graphs and 30 paired
@@ -41,7 +41,7 @@ are smaller than the gain from replacing random rounding with a
 sweep. The parallel policies use larger directional budgets, however,
 so these terminal differences do not establish equal-cost superiority.
 
-\begin{table*}[t]
+\begin{table*}[pos=!tp]
 \centering
 \small
 \caption{Paired differences in graphwise mean terminal quality
@@ -59,7 +59,7 @@ than within the sweep family. The scatter matrix reveals how
 these differences vary across individual graphs; the equality
 line separates wins from losses.
 
-\begin{figure*}[t]
+\begin{figure*}[pos=p]
 \centering
 \textbf{(a) Paired mean differences}\par
 \includegraphics[width=.92\textwidth,height=.25\textheight,keepaspectratio]{figures/six-paired-terminal-heatmap.pdf}\par
@@ -78,6 +78,8 @@ Table~\ref{tab:all-pairs}.}
 \label{fig:terminal-paired-heatmap}
 \end{figure*}
 
+% Flush terminal-quality figures and tables before the next topic.
+\clearpage
 \subsection{Convergence under common evaluation budgets}
 Figures~\ref{fig:attempt-mean} and~\ref{fig:attempt-median}
 show the incumbent profiles through \(10^5\) evaluations.
@@ -90,7 +92,7 @@ and stopped trajectories retain their terminal incumbents. The
 parallel methods therefore remain at the common initial quality
 until their first batch of 32 or 96 directions finishes.
 
-\begin{figure*}[t]
+\begin{figure*}[pos=!tp]
 \centering
 \includegraphics[width=.98\textwidth]{figures/six-evaluations-mean.pdf}
 \caption{Graph-equal mean incumbent quality through \(10^5\)
@@ -101,7 +103,7 @@ intervals (darkest innermost).}
 \label{fig:attempt-mean}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[pos=!tp]
 \centering
 \includegraphics[width=.98\textwidth]{figures/six-evaluations-median.pdf}
 \caption{Median of graphwise median incumbent quality through
@@ -126,7 +128,7 @@ and medians to coincide. These plateaus reflect the finite
 recorded searches and their stopping rules, not certificates
 of directional stationarity.
 
-\begin{table*}[t]
+\begin{table*}[pos=!tp]
 \centering
 \small
 \caption{Graph-equal mean reference quality (\%) at common
@@ -137,6 +139,8 @@ are in seconds.}
 \input{generated/six-budgets.tex}
 \end{table*}
 
+% Keep evaluation-budget plots within their own subsection.
+\clearpage
 \subsection{Elapsed-time and computational resource comparisons}
 Figures~\ref{fig:seconds-mean} and~\ref{fig:seconds-median}
 compare the incumbents at common recorded elapsed search times.
@@ -149,7 +153,7 @@ construction and warm-up, and describe the recorded hardware
 and concurrency configuration rather than an isolated
 parallel speedup.
 
-\begin{figure*}[t]
+\begin{figure*}[pos=!tp]
 \centering
 \includegraphics[width=.82\textwidth]{figures/six-wall-mean.pdf}
 \caption{Graph-equal mean incumbent quality versus elapsed
@@ -157,7 +161,7 @@ rounding time. Shading: pointwise 95\% graph-bootstrap intervals.}
 \label{fig:seconds-mean}
 \end{figure*}
 
-\begin{figure*}[t]
+\begin{figure*}[pos=!tp]
 \centering
 \includegraphics[width=.82\textwidth]{figures/six-wall-median.pdf}
 \caption{Median of graphwise median incumbent quality versus
@@ -181,7 +185,7 @@ respectively, versus 94.943\% and 94.610\% for PHS32 and
 PHS96 (Table~\ref{tab:elapsed}). Zero measured CPU times
 reflect the limited resolution of the clock.
 
-\begin{table*}[t]
+\begin{table*}[pos=!tp]
 \centering
 \small
 \caption{Terminal resource use (median of graphwise medians).
@@ -202,6 +206,8 @@ In the iteration-indexed reports, a parallel iteration is a
 complete batch, rather than an individual direction.
 
 
+% Keep elapsed-time plots and resource tables beside their discussion.
+\clearpage
 \subsection{Extended directional budgets}
 \label{sec:budget-10m}
 As a complementary analysis of directional budgets, we examine whether additional random proposals compensate for
@@ -245,7 +251,7 @@ starts. The intervals resample six graphs, not 18 independent
 graph observations. Figure~\ref{fig:e056-10m} shows the
 convergence profiles and paired terminal gains.
 
-\begin{figure*}[t]
+\begin{figure*}[pos=!tp]
 \centering
 \includegraphics[width=.82\textwidth]{figures/e056-interim-10m.pdf}
 \caption{Extended-budget results on six graphs with three
