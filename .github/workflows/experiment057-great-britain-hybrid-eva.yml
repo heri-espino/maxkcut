@@ -1,0 +1,148 @@
+name: Experiment057 - Great Britain full-rank hybrid EVA
+on:
+  push:
+    branches: [experiment057-great-britain-hybrid-eva]
+    paths: ['.github/workflows/experiment057-great-britain-hybrid-eva.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment057-great-britain-hybrid-eva
+  cancel-in-progress: false
+jobs:
+  source:
+    if: github.ref == 'refs/heads/experiment057-great-britain-hybrid-eva'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PYTHONPATH: src:scripts
+      NUMBA_NUM_THREADS: '4'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /environment-eva047.yml
+            /environment-eva049.yml
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' 'threadpoolctl>=3.4' 'psutil==7.2.2' 'h5py>=3.12,<4'
+      - name: Validate inherited numerical kernels
+        run: |
+          python -m py_compile scripts/experiment057_great_britain.py
+          python -u scripts/experiment057_great_britain.py test
+          find src scripts -type d -name __pycache__ -prune -exec rm -rf {} +
+          git rev-parse HEAD > source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e057-source
+          path: |
+            src/
+            scripts/
+            configs/
+            environment-eva047.yml
+            environment-eva049.yml
+            source-commit.txt
+          if-no-files-found: error
+          retention-days: 90
+  factor:
+    needs: source
+    runs-on: [self-hosted, Windows, X64, pcag103a-13]
+    timeout-minutes: 480
+    steps:
+      - name: Exact runner and concurrent process guard
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_NAME -ine 'PCAG103A-13' -or $env:COMPUTERNAME -ine 'PCAG103A-13') { throw 'Wrong runner or physical machine' }
+          $active = Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[23456]' }
+          if ($active) { throw 'Another numerical process is active; preserve its work' }
+          $src = Join-Path $env:RUNNER_TEMP "e057-source-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $out = Join-Path $env:RUNNER_TEMP "e057-result-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E057_SOURCE=$src"
+          Add-Content $env:GITHUB_ENV "E057_SUMMARY=$out"
+      - uses: actions/download-artifact@v4
+        with:
+          name: e057-source
+          path: ${{ env.E057_SOURCE }}
+      - name: Discover or provision isolated CUDA environment
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:E057_SOURCE
+          if ((Get-Content source-commit.txt -Raw).Trim() -ne $env:GITHUB_SHA) { throw 'Source identity mismatch' }
+          $cmd = Get-Command conda.exe -ErrorAction SilentlyContinue
+          $candidates = @()
+          if ($cmd) { $candidates += $cmd.Source }
+          foreach ($root in @("$env:USERPROFILE\miniforge3","$env:LOCALAPPDATA\miniforge3","$env:USERPROFILE\miniconda3","$env:LOCALAPPDATA\miniconda3","C:\ProgramData\miniconda3","C:\Miniconda3")) {
+            $candidates += Join-Path $root 'Scripts\conda.exe'
+          }
+          $conda = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $conda) { throw 'Conda installation not found' }
+          $envs = (& $conda env list --json | Out-String | ConvertFrom-Json).envs
+          $prefix = @($envs | Where-Object { (Split-Path $_ -Leaf) -ieq 'maxkcut-eva049' -and (Test-Path "$_\python.exe") }) | Select-Object -First 1
+          if (-not $prefix) {
+            $prefix = Join-Path $env:LOCALAPPDATA 'maxkcut-runtime\envs\maxkcut-eva057'
+            if (-not (Test-Path "$prefix\python.exe")) {
+              & $conda env create --yes --prefix $prefix --file environment-eva049.yml
+              if ($LASTEXITCODE -ne 0) { throw 'Isolated CUDA environment creation failed' }
+            }
+          }
+          Add-Content $env:GITHUB_ENV "E057_CONDA=$conda"
+          Add-Content $env:GITHUB_ENV "E057_PREFIX=$prefix"
+      - name: Live preflight, actual CUDA tests, and Great Britain solve
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Set-Location $env:E057_SOURCE
+          $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
+          $env:CUDA_PATH = Join-Path $env:E057_PREFIX 'Library'
+          $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
+          $env:OPENBLAS_NUM_THREADS = '1'
+          $env:MKL_NUM_THREADS = '1'
+          $env:OMP_NUM_THREADS = '1'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment057\great-britain-hybrid-v1'
+          & $env:E057_CONDA run --no-capture-output --prefix $env:E057_PREFIX python -u scripts/experiment057_great_britain.py factor --archive $archive --summary $env:E057_SUMMARY
+          if ($LASTEXITCODE -ne 0) { throw 'Preflight or factor solve failed; preserve checkpoint and logs' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E057_SUMMARY != '' }}
+        with:
+          name: e057-receipts-${{ github.run_attempt }}
+          path: ${{ env.E057_SUMMARY }}/
+          if-no-files-found: warn
+          retention-days: 90
+  report:
+    needs: factor
+    if: ${{ !cancelled() && needs.factor.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment057-great-britain-hybrid-eva
+          lfs: false
+          sparse-checkout: |
+            /results/snap/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: e057-receipts-*
+          path: e057-receipts
+      - name: Publish compact evidence only
+        run: |
+          set -euo pipefail
+          target="results/snap/experiment057-great-britain-hybrid-eva/run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$target"
+          cp -a e057-receipts/. "$target/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Experiment057: archive Great Britain hybrid EVA receipts"
+          git push origin HEAD:experiment057-great-britain-hybrid-eva
