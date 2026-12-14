@@ -99,7 +99,7 @@ def plot_dashboard(x, center, bands, stat, output=ROOT / "figures"):
         fig.supxlabel("Completed directions or Lloyd assignments",y=.195,fontsize=11)
         handles,labels=axes[0].get_legend_handles_labels()
         fig.legend(handles,labels,loc="lower center",bbox_to_anchor=(.5,.092),ncol=6,frameon=False,columnspacing=1.15,handlelength=2.6)
-        fig.legend(handles=legend_handles(),loc="lower center",bbox_to_anchor=(.5,.015),ncol=4,frameon=False,title="Empirical percentile intervals",title_fontsize=9)
+        fig.legend(handles=legend_handles(),loc="lower center",bbox_to_anchor=(.5,.015),ncol=2,frameon=False,title="Empirical percentile intervals",title_fontsize=9)
         output.mkdir(parents=True,exist_ok=True)
         for ext in ("pdf","png"):
             fig.savefig(output/("six-evaluations-median."+ext),dpi=600 if ext=="png" else 300,bbox_inches="tight",pad_inches=.06)
@@ -138,19 +138,19 @@ def main():
                    source_csv_sha256=hashlib.sha256(csv_path.read_bytes()).hexdigest(),
                    graphs=71, starts_per_graph=30, trajectories=12780,
                    horizon=HORIZON, linear_domain=[0,HORIZON], log_domain=[1,HORIZON],
-                   shared_vertical_limits=True, palette=list(COLORS), awesomefigures_commit=AWESOMEFIGURES_COMMIT, solid_lines=True, markers=False, uncertainty="mean central 25/50/75/95% pointwise bootstrap fan; median empirical 50/70/80/90% bands",
-                   mean_selection=SELECTED_MEAN, mean_levels=list(SELECTED_LEVELS), median_levels=[50,70,80,90], median_tail_probabilities=[.25,.15,.10,.05], median_ylim=[84,100],
+                   shared_vertical_limits=True, palette=list(COLORS), awesomefigures_commit=AWESOMEFIGURES_COMMIT, solid_lines=True, markers=False, uncertainty="mean central 25/50/75/95% pointwise bootstrap fan; median empirical 10/25% bands",
+                   mean_selection=SELECTED_MEAN, mean_levels=list(SELECTED_LEVELS), median_levels=[10,25], median_tail_probabilities=[.45,.375], median_ylim=[84,100],
                    note="Right panel omits zero only; both panels use identical positive-budget coordinates.")
     receipt_path = ROOT/"generated"/"evaluation-dashboard-provenance.json"
     if args.verify_only:
         old = json.loads(receipt_path.read_text())
         assert old["source_npz_sha256"] == receipt["source_npz_sha256"]
         assert old["source_csv_sha256"] == receipt["source_csv_sha256"]
-        assert old["mean_selection"] == SELECTED_MEAN and old["median_levels"] == [50,70,80,90] and old["median_ylim"] == [84,100]
+        assert old["mean_selection"] == SELECTED_MEAN and old["median_levels"] == [10,25] and old["median_ylim"] == [84,100]
         assert old["palette"] == list(COLORS) and old["solid_lines"] and not old["markers"]
     else:
         receipt_path.write_text(json.dumps(receipt,indent=2)+"\n")
-    print("PASS: approved mean fan 25/50/75/95; median 50/70/80/90 empirical bands; archived points and 100000 horizon.")
+    print("PASS: approved mean fan 25/50/75/95; median 10/25 empirical bands; archived points and 100000 horizon.")
 
 if __name__ == "__main__":
     main()

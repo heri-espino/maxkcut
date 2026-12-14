@@ -1,7 +1,7 @@
 name: Applied Soft Computing - compile active double-column manuscript
 on:
   push:
-    branches: [main]
+    branches: [main, paper/refine-benchmark-figures-3-5]
     paths:
       - '.github/workflows/compile-applied-soft-computing-e056.yml'
       - 'papers/applied-soft-computing/main.tex'
@@ -81,6 +81,7 @@ jobs:
           assert "25/50/75/95%" in s.replace("\u200b","").replace(" ","").replace("\n","")
           normalized = " ".join(s.split())
           assert "Empirical percentile intervals" in s, "median fan legend"
+          assert "G48, G49 and G50" in normalized and "remaining 68" in normalized
           import subprocess
           links = subprocess.check_output(["pdfinfo","-url","main.pdf"], text=True)
           for url in ("https://github.com/heri-espino/maxkcut/blob/main/papers/applied-soft-computing/supplementary/gset-reference-values.csv","https://arxiv.org/abs/2606.28478","https://github.com/Quicopt/Benchmarks/blob/74e97fd46b0864a0d7f5bfa107ee9f13bf850dad/docs/gset.md","https://github.com/KULeuven-MICAS/openising/blob/8be362e01208ad8d484dd009e80c07550385e664/ising/benchmarks/G/README.md"):
@@ -90,7 +91,7 @@ jobs:
               assert url in links, f"missing PDF hyperlink: {url}"
           for heading in ("Terminal cut quality","Convergence under common evaluation budgets","Elapsed-time and computational resource comparisons"):
               assert heading in " ".join(s.split()), heading
-          assert "12,780" in normalized and "PCAG103A-15" in normalized
+          assert "12,780" in normalized and "32 logical processors" in normalized and "PCAG103A-15" not in normalized
           for stale in ("separate six-method patience study", "four-method controlled replay", "8,520 replayed", "PCAG103A-13", "Parallel G-set extensions"):
               assert stale not in normalized, f"superseded protocol: {stale}"
           import json
@@ -101,6 +102,7 @@ jobs:
           assert r["pairplot_raster_dpi"]==600 and r["table_means_and_wtl_verified"]
           palette=json.loads(pathlib.Path("generated/paper-palette-provenance.json").read_text())
           assert palette["linestyle"]=="solid" and not palette["markers"] and palette["colors"]==r["winner_colors"]
+          assert palette["median_levels"]==[10,25] and palette["wall_mean_levels"]==[25,50,75,95]
           import re,hashlib
           pages=s.split("\f")
           def compact(t):return re.sub(r"\s+","",t).casefold()
@@ -181,16 +183,17 @@ jobs:
             papers/applied-soft-computing/generated/figure-placement.json
             papers/applied-soft-computing/generated/paper-palette-provenance.json
             papers/applied-soft-computing/generated/*-median-dispersion.npz
+            papers/applied-soft-computing/generated/wall-mean-bootstrap-fan.npz
             papers/applied-soft-computing/generated/reference-normalization-provenance.json
             papers/applied-soft-computing/figures/six-wall-*
             papers/applied-soft-computing/figures/six-cpu-*
             papers/applied-soft-computing/figures/six-rounds-*
             papers/applied-soft-computing/figures/e056-interim-10m-paper-palette.*
             ${{ runner.temp }}/rendered/
-      - name: Publish compiled PDFs to main
-        if: github.ref == 'refs/heads/main'
+      - name: Publish compiled PDFs to the checked-out branch
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/paper/refine-benchmark-figures-3-5'
         run: |
-          git fetch origin main
+          git fetch origin "$GITHUB_REF_NAME"
           test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
@@ -198,6 +201,6 @@ jobs:
           git add -f papers/applied-soft-computing/figures/six-paired-terminal-heatmap.* papers/applied-soft-computing/figures/six-terminal-pairplot.* papers/applied-soft-computing/generated/six-terminal-*.csv papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
           git add -f papers/applied-soft-computing/figures/terminal_*-page.png papers/applied-soft-computing/generated/figure-placement.json
           git add -f papers/applied-soft-computing/generated/paper-palette-provenance.json papers/applied-soft-computing/figures/six-wall-* papers/applied-soft-computing/figures/six-cpu-* papers/applied-soft-computing/figures/six-rounds-* papers/applied-soft-computing/figures/e056-interim-10m-paper-palette.*
-          git add -f papers/applied-soft-computing/generated/*-median-dispersion.npz papers/applied-soft-computing/generated/reference-normalization-provenance.json
-          git diff --cached --quiet || git commit -m "Publish median percentile fans and documented reference-cut normalization"
-          git push origin HEAD:refs/heads/main
+          git add -f papers/applied-soft-computing/generated/*-median-dispersion.npz papers/applied-soft-computing/generated/wall-mean-bootstrap-fan.npz papers/applied-soft-computing/generated/reference-normalization-provenance.json
+          git diff --cached --quiet || git commit -m "Publish verified manuscript figure and benchmark revisions"
+          git push origin HEAD:"$GITHUB_REF"

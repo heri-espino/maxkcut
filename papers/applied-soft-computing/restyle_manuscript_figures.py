@@ -8,7 +8,9 @@ import matplotlib.pyplot as plt
 from plot_evaluation_dashboards import ROOT,LABELS,METHODS,COLORS,STYLES,main as evaluation_main
 from paper_palette import AWESOMEFIGURES_COMMIT,HUES
 from plot_terminal_pairwise import main as terminal_main
-from median_dispersion import bands as empirical_bands, draw, legend_handles, export_npz, YLIM
+from median_dispersion import bands as empirical_bands, draw, legend_handles, export_npz, YLIM, LEVELS as MEDIAN_LEVELS
+from plot_evaluation_fan_options import bootstrap_weights, quantile_bands, figure, LEVELS as FAN_LEVELS
+from plot_evaluation_dashboards import SELECTED_LEVELS
 
 FIG=ROOT/"figures"
 GEN=ROOT/"generated"
@@ -22,6 +24,20 @@ def other_clocks():
             assert tuple(z["methods"])==METHODS and len(z["graphs"])==71
             x=z["grid"]/(1e9 if axis in ("wall","cpu") else 1)
             for stat,c,b in (("mean",z["mean"],z["mean_ci"]),("median",z["median"],z["iqr"])):
+                if axis=="wall" and stat=="mean":
+                    gm=z["graphmean"]
+                    assert gm.shape==(6,71,len(x))
+                    np.testing.assert_allclose(gm.mean(1),c,rtol=0,atol=1e-10)
+                    weights=bootstrap_weights()
+                    fan=np.array([quantile_bands(weights@v) for v in gm])
+                    np.testing.assert_allclose(fan[:,-1],b,rtol=0,atol=1e-9)
+                    np.savez_compressed(GEN/"wall-mean-bootstrap-fan.npz",grid_seconds=x,
+                                        methods=METHODS,levels=FAN_LEVELS,mean=c,mean_bands=fan)
+                    fig=figure(x,c,fan,"mean",SELECTED_LEVELS,elapsed=True)
+                    for ext in ("pdf","png"):
+                        fig.savefig(FIG/("six-wall-mean."+ext),dpi=600 if ext=="png" else 300,bbox_inches="tight",pad_inches=.06)
+                    plt.close(fig)
+                    continue
                 fig,ax=plt.subplots(figsize=(7.2,4.0) if stat=="median" else (7.2,3.5),layout="constrained" if stat=="mean" else None)
                 if stat=="median":
                     fig.subplots_adjust(left=.12,right=.98,top=.96,bottom=.31)
@@ -39,7 +55,7 @@ def other_clocks():
                 if stat=="median":
                     handles,labels=ax.get_legend_handles_labels()
                     fig.legend(handles,labels,ncol=6,loc="lower center",bbox_to_anchor=(.5,.105),frameon=False,fontsize=9)
-                    fig.legend(handles=legend_handles(),loc="lower center",bbox_to_anchor=(.5,.01),ncol=4,frameon=False,fontsize=9,title="Empirical percentile intervals")
+                    fig.legend(handles=legend_handles(),loc="lower center",bbox_to_anchor=(.5,.01),ncol=2,frameon=False,fontsize=9,title="Empirical percentile intervals")
                     assert ax.get_ylim()==YLIM
                 else:
                     ax.legend(ncol=3,loc="lower right",frameon=False)
@@ -80,7 +96,7 @@ def main():
     receipt=dict(awesomefigures_commit=AWESOMEFIGURES_COMMIT,hues=list(HUES),ratio=1.4,
                  start_luminance=.66,chroma=.35,alpha=.8,background="#ffffff",
                  preserve_apparent=True,colors=dict(zip(LABELS,COLORS)),linestyle="solid",markers=False,
-                 source_hashes=hashes,median_levels=[50,70,80,90],median_ylim=[84,100],heatmap="signed diverging scale",pairplot="winner colors, gray ties; 600 DPI")
+                 source_hashes=hashes,median_levels=list(MEDIAN_LEVELS),wall_mean_levels=list(SELECTED_LEVELS),wall_mean_layout="linear and positive-log",median_ylim=[84,100],heatmap="signed diverging scale",pairplot="winner colors, gray ties; 600 DPI")
     (GEN/"paper-palette-provenance.json").write_text(json.dumps(receipt,indent=2)+"\n")
     print("PASS: manuscript palette",receipt["colors"],"all numeric archives unchanged.")
 if __name__=="__main__":main()

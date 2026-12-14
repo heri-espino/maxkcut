@@ -5,6 +5,13 @@ common EVA factor and initial partition for all six methods
 \citep{e038phs96}. All quality scores are percentages of the feasible
 reference cuts defined in Section~10; differences between these
 scores are expressed in percentage points (pp).
+Across all six methods and 30 paired starts per graph, the best
+rounding-only cuts match the frozen reference on three of the 71
+instances (G48, G49 and G50; 4.23\%); none exceeds its reference
+and the remaining 68 fall below it. No discrete post-refinement
+was applied. This comparison concerns the frozen reference
+values rather than claims of new public records or universal
+optimality.
 
 \subsection{Terminal cut quality}
 \label{sec:parallel-six}
@@ -115,7 +122,8 @@ intervals (darkest innermost).}
 \caption{Median of graphwise median incumbent quality through
 \(10^5\) evaluations, on linear (left) and logarithmic (right)
 horizontal scales. Shading: empirical percentile intervals
-5--95, 10--90, 15--85 and 25--75 (IQR) across graphwise medians;
+37.5--62.5 and 45--55 across graphwise medians (central 25\%
+and 10\%, respectively);
 vertical display limits 84--100\%.}
 \label{fig:attempt-median}
 \end{figure*}
@@ -162,9 +170,12 @@ parallel speedup.
 
 \begin{figure*}[pos=!tp]
 \centering
-\includegraphics[width=.82\textwidth]{figures/six-wall-mean.pdf}
+\includegraphics[width=.98\textwidth]{figures/six-wall-mean.pdf}
 \caption{Graph-equal mean incumbent quality versus elapsed
-rounding time. Shading: pointwise 95\% graph-bootstrap intervals.}
+rounding time. Linear (left) and logarithmic (right) horizontal
+scales; zero is omitted from the latter. Shading: central
+25\%, 50\%, 75\% and 95\% pointwise paired graph-bootstrap
+intervals (darkest innermost).}
 \label{fig:seconds-mean}
 \end{figure*}
 
@@ -173,7 +184,8 @@ rounding time. Shading: pointwise 95\% graph-bootstrap intervals.}
 \includegraphics[width=.82\textwidth]{figures/six-wall-median.pdf}
 \caption{Median of graphwise median incumbent quality versus
 elapsed rounding time. Shading: empirical percentile intervals
-5--95, 10--90, 15--85 and 25--75 (IQR) across graphwise medians;
+37.5--62.5 and 45--55 across graphwise medians (central 25\%
+and 10\%, respectively);
 vertical display limits 84--100\%.}
 \label{fig:seconds-median}
 \end{figure*}

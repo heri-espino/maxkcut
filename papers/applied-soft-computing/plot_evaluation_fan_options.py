@@ -47,7 +47,7 @@ def bands_for(graphmean, graphmed):
         assert (np.diff(b[:,:,1],axis=1)>=-1e-10).all()
     return mb,db
 
-def figure(x,center,bands,stat,levels):
+def figure(x,center,bands,stat,levels, *, elapsed=False):
     # All versions use the same y limits based on the outermost 95% band.
     idx=[int(np.flatnonzero(LEVELS==c)[0]) for c in levels]
     outer=bands[:,-1]
@@ -87,18 +87,31 @@ def figure(x,center,bands,stat,levels):
                         lw=1.45,linestyle=STYLES[i],marker=None,label=name)
                 np.testing.assert_array_equal(ax.lines[-1].get_ydata(),center[i,keep])
             ax.set_xscale("log" if log else "linear")
-            ax.set_xlim(1 if log else 0,HORIZON)
-            ticks=[1,10,100,1000,10000,100000] if log else list(range(0,100001,20000))
-            ax.xaxis.set_major_locator(FixedLocator(ticks))
-            ax.xaxis.set_major_formatter(FuncFormatter(lambda n,_:f"{n:,.0f}"))
-            ax.xaxis.set_minor_locator(NullLocator())
+            if elapsed:
+                from matplotlib.ticker import LogLocator, MaxNLocator, LogFormatterMathtext
+                ax.set_xlim(x[x>0][0] if log else 0,x[-1])
+                if log:
+                    ax.xaxis.set_major_locator(LogLocator(base=10,numticks=7))
+                    ax.xaxis.set_major_formatter(LogFormatterMathtext())
+                    ax.xaxis.set_minor_locator(NullLocator())
+                else:
+                    ax.xaxis.set_major_locator(MaxNLocator(nbins=5))
+            else:
+                ax.set_xlim(1 if log else 0,HORIZON)
+                ticks=[1,10,100,1000,10000,100000] if log else list(range(0,100001,20000))
+                ax.xaxis.set_major_locator(FixedLocator(ticks))
+                ax.xaxis.set_major_formatter(FuncFormatter(lambda n,_:f"{n:,.0f}"))
+                ax.xaxis.set_minor_locator(NullLocator())
             ax.tick_params(axis="x",labelsize=10)
             ax.set_title("(b) Semi-logarithmic scale" if log else "(a) Linear scale",pad=7)
             ax.set_ylim(ymin-pad,ymax+pad);ax.grid(False)
         axes[0].set_ylabel(stat.capitalize()+" reference quality (%)")
         assert axes[0].get_ylim()==axes[1].get_ylim()
-        assert axes[0].get_xlim()==(0,HORIZON) and axes[1].get_xlim()==(1,HORIZON)
-        fig.supxlabel("Completed directions or Lloyd assignments",y=.195,fontsize=11)
+        if elapsed:
+            assert axes[0].get_xlim()==(0,x[-1]) and axes[1].get_xlim()==(x[x>0][0],x[-1])
+        else:
+            assert axes[0].get_xlim()==(0,HORIZON) and axes[1].get_xlim()==(1,HORIZON)
+        fig.supxlabel("Elapsed search time (s)" if elapsed else "Completed directions or Lloyd assignments",y=.195,fontsize=11)
         handles,labels=axes[0].get_legend_handles_labels()
         fig.legend(handles,labels,loc="lower center",bbox_to_anchor=(.5,.092),
                    ncol=6,frameon=False,columnspacing=1.15,handlelength=2.6)
