@@ -11,6 +11,70 @@ CFG = Path("configs/experiment057-great-britain.json")
 GRAPH = "great-britain"
 GIB = 2**30
 
+def reuse_legacy_graph(spec, folder, archive):
+    """Adapt only solver storage metadata, not graph identity or cached bytes."""
+    old = archive.parent.parent / "experiment041" / "snap-rounding-v1" / spec["name"]
+    names = ("source.mat", "graph.npz", "graph.json")
+    if not all((old / name).is_file() for name in names):
+        return
+    meta = e47.read_json(old / "graph.json")
+    old_spec = meta.get("spec")
+    if not isinstance(old_spec, dict):
+        print("Legacy graph metadata invalid; use normal graph acquisition", flush=True)
+        return
+    def graph_spec(s):
+        return {k: v for k, v in s.items() if k != "storage"}
+    if graph_spec(old_spec) != graph_spec(spec):
+        print("Legacy graph identity differs; use normal graph acquisition", flush=True)
+        return
+    hashes = {"source.mat": meta.get("source_sha256"),
+              "graph.npz": meta.get("csr_file_sha256")}
+    if any(e47.sha256_file(old / name) != expected for name, expected in hashes.items()):
+        print("Legacy graph checksum mismatch; leave cache untouched", flush=True)
+        return
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, expected in hashes.items():
+        dest = folder / name
+        if not dest.exists():
+            tmp = dest.with_suffix(dest.suffix + ".copying")
+            shutil.copy2(old / name, tmp)
+            if e47.sha256_file(tmp) != expected:
+                raise RuntimeError(f"Graph copy checksum mismatch: {tmp}")
+            os.replace(tmp, dest)
+        if e47.sha256_file(dest) != expected:
+            raise RuntimeError(f"Existing E057 graph file differs: {dest}")
+    # The source and CSR hashes remain identical; only storage metadata changes.
+    e47.write_json(folder / "graph.json", {**meta, "spec": spec})
+    print("Verified E041 graph reused with E057 storage metadata", flush=True)
+
+
+def test_legacy_graph_reuse():
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp)
+        archive = home / "experiment057" / "great-britain-hybrid-v1"
+        spec = {"name": "test", "n": 3, "m": 2, "storage": "row_scaled_int16"}
+        old = home / "experiment041" / "snap-rounding-v1" / "test"
+        old.mkdir(parents=True)
+        (old / "source.mat").write_bytes(b"source fixture")
+        (old / "graph.npz").write_bytes(b"csr fixture")
+        meta = {"spec": {k: v for k, v in spec.items() if k != "storage"},
+                "source_sha256": e47.sha256_file(old / "source.mat"),
+                "csr_file_sha256": e47.sha256_file(old / "graph.npz")}
+        e47.write_json(old / "graph.json", meta)
+        folder = archive / "test"
+        reuse_legacy_graph(spec, folder, archive)
+        assert e47.read_json(folder / "graph.json") == {**meta, "spec": spec}
+        assert e47.read_json(old / "graph.json") == meta
+        assert e47.sha256_file(folder / "graph.npz") == meta["csr_file_sha256"]
+        reuse_legacy_graph({**spec, "n": 4}, archive / "wrong", archive)
+        assert not (archive / "wrong" / "graph.json").exists()
+        (old / "graph.npz").write_bytes(b"corrupt fixture")
+        reuse_legacy_graph(spec, archive / "corrupt", archive)
+        assert not (archive / "corrupt" / "graph.json").exists()
+    print("PASS legacy metadata adaptation, graph identity and checksum rejection", flush=True)
+
+
 def preflight(archive, summary):
     import cupy as cp
     import scipy, numba
@@ -38,6 +102,7 @@ def preflight(archive, summary):
                    logical_cpu=os.cpu_count(), python=sys.version,
                    numpy=np.__version__, scipy=scipy.__version__, numba=numba.__version__,
                    cupy=cp.__version__, archive=str(archive),
+                   checkpoint_pointer_exists=(folder/"checkpoints"/"latest.json").is_file(),
                    config_sha256=e47.sha256_file(CFG),
                    kernel_sha256=e47.sha256_file(Path(e50.__file__)))
     e47.write_json(summary/"preflight.json",receipt)
@@ -60,6 +125,7 @@ def main():
     args=p.parse_args()
     e50.CFG=CFG
     if args.command=="test":
+        test_legacy_graph_reuse()
         e50.test("cpu")
         e50.test_hybrid(False)
         return
@@ -67,6 +133,8 @@ def main():
     e50.test("gpu")
     e50.test_hybrid(True)
     try:
+        # Scope the graph-reuse adapter to E057; leave inherited kernels unchanged.
+        e47.e42.reuse_graph_files = reuse_legacy_graph
         e50.run(GRAPH,args.archive,args.summary,"hybrid")
     finally:
         folder=args.archive/GRAPH

@@ -34,7 +34,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.11,<2' 'numba>=0.67,<0.69' 'threadpoolctl>=3.4' 'psutil==7.2.2' 'h5py>=3.12,<4'
-      - name: Validate inherited numerical kernels
+      - name: Validate inherited numerical kernels and legacy graph recovery
         run: |
           python -m py_compile scripts/experiment057_great_britain.py
           python -u scripts/experiment057_great_britain.py test
