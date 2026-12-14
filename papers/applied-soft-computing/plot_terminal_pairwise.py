@@ -49,10 +49,14 @@ def heatmap(matrix):
     limit=float(np.max(np.abs(matrix)))
     norm=TwoSlopeNorm(vmin=-limit,vcenter=0,vmax=limit)
     cmap=plt.get_cmap("RdBu").copy()
-    cmap.set_bad("#eeeeee")
-    im=ax.imshow(np.ma.masked_where(np.eye(6,dtype=bool),matrix),cmap=cmap,norm=norm)
-    ax.set_xticks(range(6),LABELS,rotation=30,ha="right",rotation_mode="anchor")
-    ax.set_yticks(range(6),LABELS)
+    cmap.set_bad((1,1,1,0))
+    # Strict upper triangle: one cell per unordered pair, no diagonal.
+    hidden=np.tril(np.ones_like(matrix,dtype=bool))
+    shown=np.ma.masked_where(hidden,matrix)
+    assert shown.count()==15
+    im=ax.imshow(shown,cmap=cmap,norm=norm)
+    ax.set_xticks(range(6),LABELS,rotation=30,ha="right",rotation_mode="anchor",fontsize=12)
+    ax.set_yticks(range(6),LABELS,fontsize=12)
     ax.set_xlabel("Method B (column)")
     ax.set_ylabel("Method A (row)")
     ax.set_xticks(np.arange(-.5,6,1),minor=True)
@@ -61,13 +65,14 @@ def heatmap(matrix):
     ax.tick_params(which="both",length=0)
     for spine in ax.spines.values():spine.set_visible(False)
     for i in range(6):
-        for j in range(6):
+        for j in range(i+1,6):
             val=matrix[i,j]
             rgb=cmap(norm(val))[:3]
             luminance=.2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]
-            ax.text(j,i,"—" if i==j else f"{val:+.3f}",ha="center",va="center",
-                    fontsize=10,color="white" if i!=j and luminance<.47 else "black")
-    fig.colorbar(im,ax=ax,shrink=.83,label="B − A (percentage points)")
+            ax.text(j,i,f"{val:+.3f}",ha="center",va="center",
+                    fontsize=12,color="white" if luminance<.47 else "black")
+    cb=fig.colorbar(im,ax=ax,shrink=.83,label="B − A (percentage points)")
+    cb.ax.tick_params(labelsize=12)
     save(fig,"six-paired-terminal-heatmap")
 
 def pairplot(q):
@@ -88,8 +93,8 @@ def pairplot(q):
                 ax.hist(q[:,i],bins=bins,color=COLORS[i],alpha=.8,edgecolor="white",linewidth=.4)
                 ax.set_xlim(low,high)
                 ax.set_yticks([])
-                ax.set_title(LABELS[i],color=COLORS[i],fontsize=11,pad=3)
-                ax.text(.96,.92,"n = 71",transform=ax.transAxes,ha="right",va="top",fontsize=8)
+                ax.set_title(LABELS[i],color=COLORS[i],fontsize=14,pad=3)
+                ax.text(.96,.92,"n = 71",transform=ax.transAxes,ha="right",va="top",fontsize=11)
             else:
                 d=q[:,i]-q[:,j]
                 # All points shown, no jitter or aggregation. Tie tolerance matches Table 2.
@@ -100,16 +105,16 @@ def pairplot(q):
                 ax.set(xlim=(low,high),ylim=(low,high),aspect="equal")
                 w,t,l=(int((d>1e-9).sum()),int((abs(d)<=1e-9).sum()),int((d< -1e-9).sum()))
                 ax.text(.04,.96,f"{w}/{t}/{l}",transform=ax.transAxes,ha="left",va="top",
-                        fontsize=8,bbox=dict(facecolor="white",alpha=.85,edgecolor="none",pad=1.5))
+                        fontsize=11,bbox=dict(facecolor="white",alpha=.85,edgecolor="none",pad=1.5))
                 ax.yaxis.set_major_locator(MaxNLocator(3,integer=True))
             ax.xaxis.set_major_locator(MaxNLocator(3,integer=True))
-            ax.tick_params(labelsize=8,length=2)
+            ax.tick_params(labelsize=11,length=2)
             if i!=5: ax.tick_params(labelbottom=False)
-            else: ax.set_xlabel(LABELS[j],fontsize=10)
+            else: ax.set_xlabel(LABELS[j],fontsize=13)
             if j!=0: ax.tick_params(labelleft=False)
-            elif i>0: ax.set_ylabel(LABELS[i],fontsize=10)
-    fig.text(.52,.976,"Graphwise terminal reference quality (%) — 71 instances",ha="center",fontsize=13)
-    fig.text(.52,.035,"Above diagonal: row method wins (blue); below: loses (red); ties: gray. W/T/L shown per panel.",ha="center",fontsize=10)
+            elif i>0: ax.set_ylabel(LABELS[i],fontsize=13)
+    fig.text(.52,.976,"Graphwise terminal reference quality (%) — 71 instances",ha="center",fontsize=15)
+    fig.text(.52,.035,"Above diagonal: row method wins (blue); below: loses (red); ties: gray. W/T/L shown per panel.",ha="center",fontsize=12)
     save(fig,"six-terminal-pairplot")
 
 def main():
@@ -127,7 +132,8 @@ def main():
         dict(graphs=71,starts=30,methods=list(LABELS),pairs=15,
              source_npz_sha256=digest(GEN/"evaluations-curves.npz"),
              source_table_sha256=digest(GEN/"six-pairs.csv"),
-             orientation="column minus row (pp)",table_means_and_wtl_verified=True,
+             orientation="column minus row (pp)",heatmap_visible_cells=15,
+             heatmap_mask="strict upper triangle",pairplot_panels=15,table_means_and_wtl_verified=True,
              source_commit="f45e1d6837608b4fe2b319da007a452c3a9d2b38"),indent=2)+"\n")
     print("PASS: 71 graphs, 15 paired contrasts and W/T/L exactly reconcile with Table 2.")
 

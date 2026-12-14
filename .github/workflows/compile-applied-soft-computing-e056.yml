@@ -82,9 +82,16 @@ jobs:
           assert "12,780" in normalized and "PCAG103A-15" in normalized
           for stale in ("separate six-method patience study", "four-method controlled replay", "8,520 replayed", "PCAG103A-13", "Parallel G-set extensions"):
               assert stale not in normalized, f"superseded protocol: {stale}"
-          assert "https://github.com/heri-espino/maxkcut/blob/main/papers/applied-soft-computing/figures/six-terminal-pairplot.pdf" in links
+          import json
+          p=pathlib.Path("generated/terminal-pairwise-provenance.json")
+          r=json.loads(p.read_text())
+          assert r["heatmap_visible_cells"]==15 and r["pairplot_panels"]==15
+          assert r["table_means_and_wtl_verified"]
           assert "Method B (column)" in normalized and "Method A (row)" in normalized
-          print("Verified unified benchmark, paired heatmap and supplementary pairplot link")
+          panels=[i+1 for i,page in enumerate(s.split("\f")) if
+              "Paired mean differences" in page and "Graphwise scatter matrix" in page]
+          assert len(panels)==1, f"Expected both dashboard panels on a single page: {panels}"
+          print(f"Verified combined triangular heatmap and pairplot on page {panels[0]}")
           PY
           mkdir -p "$RUNNER_TEMP/rendered"
           for kind in six-paired-terminal-heatmap six-terminal-pairplot; do
@@ -117,5 +124,5 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/six-evaluations-mean.pdf papers/applied-soft-computing/figures/six-evaluations-median.pdf papers/applied-soft-computing/figures/six-evaluations-mean.png papers/applied-soft-computing/figures/six-evaluations-median.png papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
           git add -f papers/applied-soft-computing/figures/six-paired-terminal-heatmap.* papers/applied-soft-computing/figures/six-terminal-pairplot.* papers/applied-soft-computing/generated/six-terminal-*.csv papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
-          git diff --cached --quiet || git commit -m "Publish paired terminal visualizations and compiled manuscript"
+          git diff --cached --quiet || git commit -m "Publish combined terminal comparison dashboard and compiled manuscript"
           git push origin HEAD:refs/heads/main
