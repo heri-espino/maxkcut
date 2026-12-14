@@ -19,7 +19,9 @@ Let $G=(V,E)$ be a simple unweighted undirected graph with $n=|V|$ vertices and 
  C_G(x)=\sum_{\{i,j\}\in E}\frac{1-x_i x_j}{2},\qquad
  C_G^\star=\max_x C_G(x)\le m.
 \]
-Each reference $B_G$ is the frozen feasible cut in the repository's Experiment041 configuration, attributed to Gonzalez-Torres et al. (2026), Table 3, \href{https://doi.org/10.1016/j.rico.2026.100759}{doi:10.1016/j.rico.2026.100759}. Define reference attainment $Q=100C_G(x)/B_G$ and relative excess $\Delta=Q-100$. The 100\% line is therefore not a mathematical upper bound. A cut larger than $B_G$ is a candidate reference improvement, not proof of a new world record. The adaptive row of the paper has inconsistent dimensions according to the repository; its printed cut 13,519,094 is unverified and is excluded from normalization. The graph dimensions below come from the frozen graph specifications.
+\textbf{Comparison benchmark source:} \textbf{Gonzalez-Torres, B., Rodriguez-Fernandez, A. E., Menchaca-Mendez, R., Menchaca-Mendez, R., and Sch\"utze, O. (2026). EVA: A fast greedy optimization algorithm for the max-cut vector relaxation problem. Results in Control and Optimization 24, 100759, Table 3 (p.~14). \href{https://doi.org/10.1016/j.rico.2026.100759}{doi:10.1016/j.rico.2026.100759}.}
+
+Each $B_G$ is the largest discrete cut in Table 3 across EVA, ManOpt and SketchyCGAL at $p=25,50,100$ (all 14 usable maxima are EVA cuts). The paper gives each solver 1,200 seconds. Frozen values are in \href{https://github.com/heri-espino/maxkcut/blob/main/results/snap/latex/data/experiment041-snap.json}{Experiment041 configuration} and \href{https://github.com/heri-espino/maxkcut/blob/main/results/snap/latex/data/experiment052-rounding.json}{Experiment052 configuration}. Define reference attainment $Q=100C_G(x)/B_G$ and relative excess $\Delta=Q-100$. The 100\% line is therefore not a mathematical upper bound. A cut larger than $B_G$ is a candidate reference improvement, not proof of a new world record. The adaptive row of the paper has inconsistent dimensions according to the repository; its printed cut 13,519,094 is unverified and is excluded from normalization. The graph dimensions below come from the frozen graph specifications.
 \begin{table}[H]\centering\small
 \resizebox{\linewidth}{!}{\input{tables/suite.tex}}
 \caption{All 15 benchmark instances. AG13/AG15/BI21 abbreviate PCAG103A-13, PCAG103A-15 and PCBI102-21. Target rank is not proof of a completed factor for the three unfrozen graphs.}
@@ -70,7 +72,7 @@ Earlier revisions v1--v3 had 48 seeds, with different patience rules: v1 100 ind
 \section{Observed v4 numerical results}
 \begin{table}[H]\centering\scriptsize
 \resizebox{\linewidth}{!}{\input{tables/cuts.tex}}
-\caption{Best observed feasible cuts. A = published independently scored terminal path; T = terminal checkpoint with scalar validation only; P = unfinished checkpoint; dash = missing. All methods start from the same paired cut.}
+\caption{\textbf{Reference: Gonzalez-Torres et al. (2026), Table 3.} Best observed feasible cuts. A = published independently scored terminal path; T = terminal checkpoint with scalar validation only; P = unfinished checkpoint; dash = missing. All methods start from the same paired cut.}
 \end{table}
 \begin{table}[H]\centering\small
 \resizebox{\linewidth}{!}{\input{tables/times.tex}}
@@ -80,7 +82,7 @@ M6 is an example of a quality--runtime tradeoff: CHS gives 6,852,501 in 178.46 m
  
 LiveJournal's terminal HS cut 22,027,663 exceeds its reference of 21,976,194. RGG n2 22's unfinished CHS checkpoint reaches 18,508,965, above 18,490,052. Their PHS32 methods are not yet observed, so neither graph supports a full five-method ranking.
 \clearpage
-\resultfigure[.72\textheight]{quality}{All eight observed v4 graphs: relative cut improvement over the previously published reference. Hatched bars are unfinished checkpoints; missing entries are not zero.}{Negative values are below the reference. Each panel uses its own vertical scale.}
+\resultfigure[.72\textheight]{quality}{All eight observed v4 graphs: relative cut improvement over the previously published reference. \textbf{Reference: Gonzalez-Torres et al. (2026), Table 3, \href{https://doi.org/10.1016/j.rico.2026.100759}{DOI 10.1016/j.rico.2026.100759}.} Hatched bars are unfinished checkpoints; missing entries are not zero.}{Negative values are below the reference. Each panel uses its own vertical scale.}
 \clearpage
 \resultfigure[.72\textheight]{wall}{Observed active elapsed rounding minutes for all available v4 methods.}{Different stopping times and machines preclude a controlled speedup estimate.}
 \clearpage
