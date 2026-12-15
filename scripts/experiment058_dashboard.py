@@ -12,6 +12,25 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_pdf import PdfPages
 from matplotlib.lines import Line2D
+from matplotlib.patches import Patch
+LEVELS=np.array([25,50,75,95])
+def bootstrap_weights(n):
+    state=3801; w=np.zeros((10000,n))
+    for b in range(len(w)):
+        for _ in range(n):
+            state=(1664525*state+1013904223)%2**32
+            w[b,(state*n)//2**32]+=1/n
+    np.testing.assert_allclose(w.sum(1),1,rtol=0,atol=1e-14)
+    return w
+
+def bootstrap_bands(a,w):
+    # a: graphs by coordinates. Block quantiles bound memory, same draws everywhere.
+    probs=np.column_stack(((1-LEVELS/100)/2,(1+LEVELS/100)/2)).ravel()
+    out=np.empty((4,2,a.shape[1]))
+    for lo in range(0,a.shape[1],128):
+        hi=min(lo+128,a.shape[1]);out[:,:,lo:hi]=np.quantile(w@a[:,lo:hi],probs,axis=0).reshape(4,2,-1)
+    return out
+
 
 METHODS=("gw","kmeansnm","random-sweep","centroid-sweep","parallel-sweep32","parallel-sweep96")
 NAMES=("GW","KMeansNM","HS","CHS","PHS32","PHS96")
@@ -125,18 +144,26 @@ def benchmark(pdf,runs,good,refs,clock,out):
     for i,g in enumerate(good):
         for j,k in enumerate(METHODS):
             same(a[i,j,-1],quality(runs[g,k],refs[g])[-1])
-    np.savez_compressed(out/("benchmark_"+clock+".npz"),x=grid,graphs=good,methods=METHODS,quality=a)
+    w=bootstrap_weights(len(good))
+    fan=np.array([bootstrap_bands(a[:,k,:],w) for k in range(6)])
+    np.savez_compressed(out/("benchmark_"+clock+".npz"),x=grid,graphs=good,methods=METHODS,quality=a,mean=a.mean(0),median=np.median(a,axis=0),levels=LEVELS,mean_bands=fan)
     fig,axs=subplots(2,2,(11.7,8.3))
-    for i,(name,center) in enumerate([("Graph-equal mean",a.mean(0)),("Median across graphs",np.median(a,axis=0))]):
+    for i,(name,center) in enumerate([("Mean | 25/50/75/95% pointwise CI",a.mean(0)),("Median across graphs",np.median(a,axis=0))]):
         for j in range(2):
             ax=axs[i,j]
+            if i==0:
+                for k,c in enumerate(COLORS):
+                    for lev,alpha in [(3,.055),(2,.11),(1,.18)]:
+                        b=fan[k];ax.fill_between(grid,b[lev,0],b[lev-1,0],step="post",color=c,alpha=alpha,linewidth=0)
+                        ax.fill_between(grid,b[lev-1,1],b[lev,1],step="post",color=c,alpha=alpha,linewidth=0)
+                    ax.fill_between(grid,fan[k,0,0],fan[k,0,1],step="post",color=c,alpha=.28,linewidth=0)
             for k,(c,s) in enumerate(zip(COLORS,STYLES)):
                 ax.step(grid,center[k],where="post",color=c,ls=s,lw=1.45)
             if j:axis_scale(ax,grid,clock)
             ax.axhline(100,color=".65",lw=.6,ls="--")
             ax.set(title=name+(" | symlog" if j else " | linear"),xlabel=CLOCKS[clock],ylabel="Reference quality (%)")
     legend(fig);endpage(pdf,fig,"Benchmark convergence | "+CLOCKS[clock],
-        "14 reference-bearing graphs; adaptive excluded. Right-continuous recorded paths, final incumbent carried forward. No within-start bands.")
+        "14 reference-bearing graphs; adaptive excluded. Right-continuous recorded paths, final incumbent carried forward. Mean: paired graph bootstrap (10,000 draws); median: line only.")
 def terminal(pdf,rows,graphs,refs,good,runs,out):
     lookup={(r["graph"],r["method"]):r for r in rows}
     q=np.array([[100*lookup[g,k]["best_cut"]/refs[g] for k in METHODS] for g in good])
@@ -145,7 +172,8 @@ def terminal(pdf,rows,graphs,refs,good,runs,out):
     gains=np.array([[100*(lookup[g,k]["best_cut"]-lookup[g,k]["initial_cut"])/refs[g] for k in METHODS] for g in good])
     wins=(cuts==cuts.max(1,keepdims=True)).sum(0)
     strict=((cuts==cuts.max(1,keepdims=True)) & ((cuts==cuts.max(1,keepdims=True)).sum(1,keepdims=True)==1)).sum(0)
-    summary=[dict(method=k,graphs=15,reference_graphs=14,starts=1,mean_quality=float(q[:,i].mean()),median_quality=float(np.median(q[:,i])),
+    w=bootstrap_weights(len(good));ci=np.quantile(w@q,[.025,.975],axis=0)
+    summary=[dict(method=k,graphs=15,reference_graphs=14,starts=1,mean_quality=float(q[:,i].mean()),ci_low=float(ci[0,i]),ci_high=float(ci[1,i]),median_quality=float(np.median(q[:,i])),
         mean_gain_pp=float(gains[:,i].mean()),total_wall_seconds=float(seconds[:,i].sum()),median_wall_seconds=float(np.median(seconds[:,i])),
         graph_wins_including_ties=int(wins[i]),outright_wins=int(strict[i])) for i,k in enumerate(METHODS)]
     write_csv(out/"method_summary.csv",summary)
@@ -154,6 +182,7 @@ def terminal(pdf,rows,graphs,refs,good,runs,out):
         ["Mean terminal quality above reference","Median terminal quality above reference","Mean gain from shared initial cut","Total recorded search time"],
         ["Percentage points","Percentage points","Percentage points","Minutes"]):
         ax.bar(NAMES,v,color=COLORS);ax.set(title=title,ylabel=ylabel);ax.tick_params(axis="x",rotation=25)
+        if ax is axs[0,0]:ax.errorbar(np.arange(6),v,yerr=[np.maximum(0,v-(ci[0]-100)),np.maximum(0,(ci[1]-100)-v)],fmt="none",ecolor="black",capsize=3)
         for j,x in enumerate(v):ax.annotate(f"{x:.3f}" if "Minutes"!=ylabel else f"{x:.1f}",(j,x),xytext=(0,3),textcoords="offset points",ha="center",fontsize=8)
         ax.margins(y=.2)
     endpage(pdf,fig,"Terminal outcomes | 90 audited trajectories","Quality: 14 reference-bearing graphs. Timing: all 15 graphs. One start, unequal stopping budgets; descriptive only.")
@@ -168,7 +197,8 @@ def terminal(pdf,rows,graphs,refs,good,runs,out):
         legend(fig);endpage(pdf,fig,"Graphwise terminal comparison","Adaptive is shown separately in convergence pages and the exact-cut table.")
     diff=q.mean(0)[:,None]-q.mean(0)[None,:];w=(cuts[:,:,None]>cuts[:,None,:]).sum(0)
     ties=(cuts[:,:,None]==cuts[:,None,:]).sum(0)
-    pairs=[dict(method_a=a,method_b=b,mean_difference_pp=float(diff[i,j]),wins=int(w[i,j]),ties=int(ties[i,j]),losses=int(w[j,i]))
+    wt=bootstrap_weights(len(good))
+    pairs=[dict(method_a=a,method_b=b,mean_difference_pp=float(diff[i,j]),ci_low=float(np.quantile(wt@(q[:,i]-q[:,j]),.025)),ci_high=float(np.quantile(wt@(q[:,i]-q[:,j]),.975)),wins=int(w[i,j]),ties=int(ties[i,j]),losses=int(w[j,i]))
         for i,a in enumerate(METHODS) for j,b in enumerate(METHODS) if i!=j]
     write_csv(out/"paired_comparisons.csv",pairs)
     fig,axs=subplots(1,2,(11.7,6.8))
@@ -228,18 +258,38 @@ def tables(pdf,rows,graphs,refs,factors):
         c.set_edgecolor(".85");c.set_linewidth(.5)
         if i==0:c.set_facecolor("#e8edf3");c.set_text_props(weight="bold")
     endpage(pdf,fig,"EVA optimization receipts | 17 completed solves","Completion is not convergence. The GW diagnostic uses a different 30-direction protocol from the six-method pilot. Low-rank objective is not an SDP bound.")
+def methodology(pdf):
+    fig,ax=plt.subplots(figsize=(11.7,8.3));ax.axis("off")
+    blocks=[
+        ("Data and factor construction","15 unweighted SNAP/DIMACS10 graphs; verified symmetric CSR, original edge scores. Rank-100 Float64 EVA (sequential Numba implementation), seed 2026, angular tolerance 0.001, maximum 10,000 sweeps, 1,200 s target checked at 10-sweep checkpoints. Independently audit unit row norms and primal objective. Great Britain rank 25 and 50 are sensitivity controls; 6/15 rank-100 factors converged and 9 reached time targets."),
+        ("Paired rounding","One frozen factor and one shared Gaussian initial normal per graph, seeded by graph/start. GW, normalized spherical two-means (KMeansNM), random HS, centroid HS, PHS32 and PHS96. Parallel directions use a frozen incumbent, memory-bounded subbatches and up to 32 threads; retain the best strict improvement (tolerance 1e-8). No discrete post-refinement. Separate EVA diagnostic: 30 independent GW directions, seed 2027; not 30 paired starts."),
+        ("Stopping and clocks","Patience 10 unsuccessful proposals or 10 unsuccessful batches; KMeansNM stops at stable labels. Also stop at certified edge-count optimum, joint horizon of at least 1,000 proposals/assignments and 100 s, 1,200 s post-round wall cap or 10,000 rounds. Budgets differ across methods. Measure elapsed and process CPU after complete rounds; exclude factor construction, loading, warm-up and external audit. Record direction/assignment counts and candidate intervals."),
+        ("Normalization and uncertainty","Reference quality = 100 times feasible cut / frozen reference. Adaptive has no resolved reference; 14 graphs in normalized aggregates, all 15 in exact cuts and W/T/L. One start per method/graph (90 total). Paired graph bootstrap: 10,000 common resamples of 14 graphs, LCG seed 3801; central 25/50/75/95% pointwise percentile intervals, not simultaneous. Median without bands. No within-graph CI, equal-budget or global-optimality claim. Retain stopped incumbents; credit batch improvement only at completion."),
+        ("Reproducibility","PCAG103A-15 Windows x64; factor and graph checksums, original cut audit, compact path SHA-256, terminal and clock reconciliation. Full factors on VM; immutable source run 49432165957 and compact results in GitHub. EVA: Gonzalez-Torres et al., Results in Control and Optimization 24 (2026), 100759, doi:10.1016/j.rico.2026.100759. Dataset: SNAP and SuiteSparse. See repository protocol, manifests and generator.") ]
+    import textwrap
+    y=.95
+    for title,body in blocks:
+        ax.text(.025,y,title,transform=ax.transAxes,fontsize=13,weight="bold",va="top")
+        y-=.043
+        lines=textwrap.fill(body,width=137)
+        ax.text(.025,y,lines,transform=ax.transAxes,fontsize=11,va="top",linespacing=1.25)
+        y-=.034*(lines.count("\n")+1)+.026
+    assert y>-.08,y
+    endpage(pdf,fig,"Experimental methodology | SNAP rank 100","Completed pilot; larger 30-start paired replication is not part of these results.")
+
 def main(src,out):
     out.mkdir(parents=True,exist_ok=True)
     m,rows,graphs,refs,good,runs,factors=load(src)
     write_csv(out/"per_trajectory.csv",rows);write_csv(out/"eva_receipts.csv",factors)
     with PdfPages(out/"dashboard.pdf",metadata={"Title":"Experiment058 | SNAP rank 100 | Six-method pilot","Author":"MaxKCut research project"}) as pdf:
+        methodology(pdf)
         terminal(pdf,rows,graphs,refs,good,runs,out)
         for clock in CLOCKS:
             benchmark(pdf,runs,good,refs,clock,out);graph_pages(pdf,runs,graphs,refs,clock)
         tables(pdf,rows,graphs,refs,factors)
     (out/"manifest.json").write_text(json.dumps(dict(source_run=49432165957,source_manifest_sha256=sha(src/"six-method-pilot"/"manifest.json"),
         source_coverage_sha256=sha(src/"coverage.json"),script_sha256=sha(Path(__file__)),graphs=15,reference_graphs=14,rank=100,starts=1,trajectories=90,
-        methods=list(METHODS),clocks=list(CLOCKS),stop_counts=dict(Counter(r["reason"] for r in rows)),eva_solves=17,
+        methods=list(METHODS),clocks=list(CLOCKS),graph_bootstrap=10000,bootstrap_seed=3801,mean_levels=LEVELS.tolist(),median_levels=[],stop_counts=dict(Counter(r["reason"] for r in rows)),eva_solves=17,
         eva_converged=sum(f["converged"] for f in factors),pdf_sha256=sha(out/"dashboard.pdf"),python=platform.python_version(),
         numpy=np.__version__,matplotlib=matplotlib.__version__,limitations="Pilot only; no within-graph replication, no equal-budget claim; missing adaptive reference."),indent=2)+"\n")
     print("PASS: SHA-256, frozen factor identity, 90 paths, 17 receipts, terminal/clock/effort reconciliation",flush=True)

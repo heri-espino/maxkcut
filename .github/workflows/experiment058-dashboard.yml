@@ -29,9 +29,10 @@ jobs:
       - name: Build from frozen numerical receipts
         run: |
           set -euo pipefail
-          python -u scripts/experiment058_dashboard.py --source results/snap/experiment058-rank100/run-49432165957-1/e058-receipts-1 --output results/snap/experiment058-rank100/dashboard
-      - name: Verify 25 rendered pages and save previews
+          OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u scripts/experiment058_dashboard.py --source results/snap/experiment058-rank100/run-49432165957-1/e058-receipts-1 --output results/snap/experiment058-rank100/dashboard
+      - name: Verify 26 rendered pages and save previews
         run: |
+          rm -f results/snap/experiment058-rank100/dashboard/preview-*.png
           python - <<'PY'
           import pymupdf, pathlib, json, hashlib
           p=pathlib.Path('results/snap/experiment058-rank100/dashboard')
@@ -39,11 +40,11 @@ jobs:
           assert m['trajectories']==90 and m['eva_solves']==17
           assert hashlib.sha256((p/'dashboard.pdf').read_bytes()).hexdigest()==m['pdf_sha256']
           with pymupdf.open(p/'dashboard.pdf') as d:
-              assert len(d)==25, len(d)
+              assert len(d)==26, len(d)
               for i,page in enumerate(d):
                   assert len(page.get_text())>100, i
                   pix=page.get_pixmap(matrix=pymupdf.Matrix(.85,.85),alpha=False)
-                  if i in (0,3,4,7,8,23,24):
+                  if i in (0,1,4,5,8,9,24,25):
                       pix.save(p/f'preview-{i+1:02d}.png')
               print(f'PASS {len(d)} pages rendered; exact input checks and PDF hash verified')
           PY
