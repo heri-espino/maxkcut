@@ -121,10 +121,7 @@ intervals (darkest innermost).}
 \includegraphics[width=.98\textwidth]{figures/six-evaluations-median.pdf}
 \caption{Median of graphwise median incumbent quality through
 \(10^5\) evaluations, on linear (left) and logarithmic (right)
-horizontal scales. Shading: empirical percentile intervals
-45--55 and 47.5--52.5 across graphwise medians (central 10\%
-and 5\%, respectively; darkest innermost);
-vertical display limits 84--100\%.}
+horizontal scales. Median curves only; vertical display limits 84--100\%.}
 \label{fig:attempt-median}
 \end{figure*}
 
@@ -183,10 +180,7 @@ intervals (darkest innermost).}
 \centering
 \includegraphics[width=.82\textwidth]{figures/six-wall-median.pdf}
 \caption{Median of graphwise median incumbent quality versus
-elapsed rounding time. Shading: empirical percentile intervals
-45--55 and 47.5--52.5 across graphwise medians (central 10\%
-and 5\%, respectively; darkest innermost);
-vertical display limits 84--100\%.}
+elapsed rounding time. Median curves only; vertical display limits 84--100\%.}
 \label{fig:seconds-median}
 \end{figure*}
 
@@ -324,3 +318,19 @@ Unattained targets are right-censored at \(10^7\); this does
 not establish that they are unreachable. The directional
 advantage reflects the multiple cut intervals explored by a
 sweep and is not a thousandfold elapsed-time speedup.
+
+
+\clearpage
+\subsection{Large-network SNAP/DIMACS10 results}
+\label{sec:snap-results}
+All 15 rank-100 factors and both Great Britain rank controls completed with no recorded numerical failures; six primary factors met the angular tolerance and nine stopped at the time target. This distinction matters because the nonconvex EVA objective is not a certified SDP bound. The six rounding methods completed all 90 trajectories. Table~\ref{tab:snap-terminal} gives the graph-equal terminal means and their graph-bootstrap intervals. The four sweep methods exceed both baselines on the normalized mean; PHS96 attains the highest mean (100.259\%), while CHS has the most outright graph wins (six, versus five for PHS96 and three for PHS32). All methods tie on adaptive at the certified edge-count optimum of 13,624,320. For the 14 resolved references, each graph's best observed cut exceeds the selected reference; these comparisons are not claims of new public records. All four sweep methods strictly improve upon GW on the 14 reference-bearing graphs and tie on adaptive. The total recorded search times differ substantially, and the single paired start and unequal stopping budgets limit the interpretation.
+
+\begin{table*}[pos=!tp]
+\centering
+\small
+\caption{SNAP/DIMACS10 terminal quality (\%) and elapsed search time. Mean, median and pointwise 95\% graph-bootstrap CI use 14 reference-bearing graphs; outright wins and total seconds use all 15 graphs. One paired start per method and graph.}
+\label{tab:snap-terminal}
+\input{generated/snap-terminal.tex}
+\end{table*}
+
+The full six-method convergence profiles (rounds, evaluations, elapsed and process CPU time), exact per-instance cuts, paired differences and EVA receipts are provided in the accompanying 26-page dashboard \citep{e058dashboard}. In particular, the Great Britain rank-100 pilot attains a cut of 7,965,932 with PHS96 against a frozen reference of 7,912,861. The completed pilot validates execution on large networks, but independent repeated starts and matched-resource comparisons remain open. It is reported separately from the 30-start G-set experiment.

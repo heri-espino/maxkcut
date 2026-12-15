@@ -40,9 +40,13 @@ def other_clocks():
                     continue
                 fig,ax=plt.subplots(figsize=(7.2,4.0) if stat=="median" else (7.2,3.5),layout="constrained" if stat=="mean" else None)
                 if stat=="median":
-                    fig.subplots_adjust(left=.12,right=.98,top=.96,bottom=.31)
+                    fig.subplots_adjust(left=.12,right=.98,top=.96,bottom=.20)
                     fan=empirical_bands(z["graphmedian"],c,b)
-                    draw(ax,x,c,fan,COLORS,LABELS)
+                    for i,name in enumerate(LABELS):
+                        ax.step(x,c[i],where="post",color=COLORS[i],lw=1.5,label=name)
+                        np.testing.assert_array_equal(ax.lines[-1].get_ydata(),c[i])
+                    ax.set_ylim(*YLIM)
+                    assert not ax.collections
                     export_npz(GEN/(axis+"-median-dispersion.npz"),x,c,fan)
                 else:
                     for i,name in enumerate(LABELS):
@@ -54,8 +58,7 @@ def other_clocks():
                 ax.set(xlim=(0,x[-1]),xlabel=label,ylabel=stat.capitalize()+" reference quality (%)")
                 if stat=="median":
                     handles,labels=ax.get_legend_handles_labels()
-                    fig.legend(handles,labels,ncol=6,loc="lower center",bbox_to_anchor=(.5,.105),frameon=False,fontsize=9)
-                    fig.legend(handles=legend_handles(),loc="lower center",bbox_to_anchor=(.5,.01),ncol=2,frameon=False,fontsize=9,title="Empirical percentile intervals")
+                    fig.legend(handles,labels,ncol=6,loc="lower center",bbox_to_anchor=(.5,.025),frameon=False,fontsize=9)
                     assert ax.get_ylim()==YLIM
                 else:
                     ax.legend(ncol=3,loc="lower right",frameon=False)
@@ -96,7 +99,7 @@ def main():
     receipt=dict(awesomefigures_commit=AWESOMEFIGURES_COMMIT,hues=list(HUES),ratio=1.4,
                  start_luminance=.66,chroma=.35,alpha=.8,background="#ffffff",
                  preserve_apparent=True,colors=dict(zip(LABELS,COLORS)),linestyle="solid",markers=False,
-                 source_hashes=hashes,median_levels=list(MEDIAN_LEVELS),median_tail_probabilities=list(MEDIAN_TAILS),wall_mean_levels=list(SELECTED_LEVELS),wall_mean_layout="linear and positive-log",median_ylim=[84,100],heatmap="signed diverging scale",pairplot="winner colors, gray ties; 600 DPI")
+                 source_hashes=hashes,median_levels=[],median_tail_probabilities=[],wall_mean_levels=list(SELECTED_LEVELS),wall_mean_layout="linear and positive-log",median_ylim=[84,100],heatmap="signed diverging scale",pairplot="winner colors, gray ties; 600 DPI")
     (GEN/"paper-palette-provenance.json").write_text(json.dumps(receipt,indent=2)+"\n")
     print("PASS: manuscript palette",receipt["colors"],"all numeric archives unchanged.")
 if __name__=="__main__":main()
