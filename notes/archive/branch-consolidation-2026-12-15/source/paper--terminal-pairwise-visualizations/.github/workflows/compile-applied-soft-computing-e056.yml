@@ -1,0 +1,121 @@
+name: Applied Soft Computing - compile active double-column manuscript
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/compile-applied-soft-computing-e056.yml'
+      - 'papers/applied-soft-computing/main.tex'
+      - 'papers/applied-soft-computing/sections/*.tex'
+      - 'papers/applied-soft-computing/references.bib'
+      - 'papers/applied-soft-computing/sections/14-declarations.tex'
+      - 'papers/applied-soft-computing/plot_evaluation_dashboards.py'
+      - 'papers/applied-soft-computing/plot_terminal_pairwise.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: applied-soft-computing-e056
+  cancel-in-progress: false
+jobs:
+  compile:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            papers/applied-soft-computing
+            results/gset/experiment056-extreme-budget
+      - name: Validate existing sources and frozen numerical evidence
+        run: |
+          python papers/applied-soft-computing/check_references.py
+          python - <<'PY'
+          import csv,json,pathlib
+          p=pathlib.Path("results/gset/experiment056-extreme-budget/interim-10m")
+          m=json.loads((p/"manifest.json").read_text())
+          assert m["complete_snapshot"] and not m["full_experiment_complete"] and m["paths"]==246
+          rows=list(csv.DictReader((p/"paired_wtl.csv").open()))
+          assert len(rows)==2 and all((r["wins"],r["ties"],r["losses"])==("15","3","0") for r in rows)
+          for name in ("e056-pilot-budget.pdf","e056-interim-10m.pdf"):
+              a=pathlib.Path("papers/applied-soft-computing")
+              assert (a/"figures"/name).read_bytes()==(a/"els-cas-templates/figures"/name).read_bytes()
+          PY
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Validate approved evaluation dashboards against archived curves
+        env:
+          OPENBLAS_NUM_THREADS: '2'
+        run: |
+          python -m pip install numpy==2.2.6 matplotlib==3.10.8
+          python papers/applied-soft-computing/plot_evaluation_dashboards.py --verify-only
+          python papers/applied-soft-computing/plot_terminal_pairwise.py
+      - name: Install LaTeX and rendering tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-publishers texlive-fonts-recommended texlive-fonts-extra poppler-utils
+      - name: Compile active double-column manuscript
+        working-directory: papers/applied-soft-computing
+        run: |
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+          if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|There were undefined citations' main.log; then exit 1; fi
+          pdfinfo main.pdf
+          pdftotext main.pdf "$RUNNER_TEMP/manuscript.txt"
+          python - <<'PY'
+          import os,pathlib
+          s=(pathlib.Path(os.environ["RUNNER_TEMP"])/"manuscript.txt").read_text()
+          assert "Extended directional budgets" in s
+          for t in ("11,542","13,137","98.381","97.559","98.026"):assert t in s,t
+          assert "Exploratory E056 calibration" not in s
+          assert "Central band coverage" in s
+          assert "25/50/75/95%" in s.replace("\u200b","").replace(" ","").replace("\n","")
+          normalized = " ".join(s.split())
+          assert "interquartile range across graphwise medians" in normalized, "median dispersion caption"
+          import subprocess
+          links = subprocess.check_output(["pdfinfo","-url","main.pdf"], text=True)
+          for url in ("https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-mean/Experiment038_iterations_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-median/Experiment038_iterations_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-mean/Experiment038_seconds_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-median/Experiment038_seconds_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/comparisons/Experiment038_Six_Method_Comparisons.pdf"):
+              assert url in links, f"missing PDF hyperlink: {url}"
+          for heading in ("Terminal cut quality","Convergence under common evaluation budgets","Elapsed-time and computational resource comparisons"):
+              assert heading in " ".join(s.split()), heading
+          assert "12,780" in normalized and "PCAG103A-15" in normalized
+          for stale in ("separate six-method patience study", "four-method controlled replay", "8,520 replayed", "PCAG103A-13", "Parallel G-set extensions"):
+              assert stale not in normalized, f"superseded protocol: {stale}"
+          assert "https://github.com/heri-espino/maxkcut/blob/main/papers/applied-soft-computing/figures/six-terminal-pairplot.pdf" in links
+          assert "Method B (column)" in normalized and "Method A (row)" in normalized
+          print("Verified unified benchmark, paired heatmap and supplementary pairplot link")
+          PY
+          mkdir -p "$RUNNER_TEMP/rendered"
+          for kind in six-paired-terminal-heatmap six-terminal-pairplot; do
+            pdftoppm -r 150 -png "figures/$kind.pdf" "$RUNNER_TEMP/rendered/$kind"
+          done
+          pdftoppm -r 100 -png main.pdf "$RUNNER_TEMP/rendered/page"
+          for kind in mean median; do
+            pdftoppm -r 150 -png "figures/six-evaluations-$kind.pdf" "$RUNNER_TEMP/rendered/evaluation-$kind"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: applied-soft-computing-e056-pdfs
+          path: |
+            papers/applied-soft-computing/main.pdf
+            papers/applied-soft-computing/main.log
+            papers/applied-soft-computing/figures/six-evaluations-*
+            papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
+            papers/applied-soft-computing/figures/six-paired-terminal-heatmap.*
+            papers/applied-soft-computing/figures/six-terminal-pairplot.*
+            papers/applied-soft-computing/generated/six-terminal-*.csv
+            papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
+            ${{ runner.temp }}/rendered/
+      - name: Publish compiled PDFs to main
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git fetch origin main
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/six-evaluations-mean.pdf papers/applied-soft-computing/figures/six-evaluations-median.pdf papers/applied-soft-computing/figures/six-evaluations-mean.png papers/applied-soft-computing/figures/six-evaluations-median.png papers/applied-soft-computing/generated/evaluation-dashboard-provenance.json
+          git add -f papers/applied-soft-computing/figures/six-paired-terminal-heatmap.* papers/applied-soft-computing/figures/six-terminal-pairplot.* papers/applied-soft-computing/generated/six-terminal-*.csv papers/applied-soft-computing/generated/terminal-pairwise-provenance.json
+          git diff --cached --quiet || git commit -m "Publish paired terminal visualizations and compiled manuscript"
+          git push origin HEAD:refs/heads/main
