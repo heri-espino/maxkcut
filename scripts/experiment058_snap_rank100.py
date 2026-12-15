@@ -143,7 +143,7 @@ def main():
     p.add_argument("--archive",type=Path);p.add_argument("--summary",type=Path)
     args=p.parse_args()
     if args.command=="test":test();return
-    if platform.node().upper()!="PCAG103A-13" or os.getenv("RUNNER_NAME","").upper()!="PCAG103A-13":raise RuntimeError("Wrong runner")
+    if platform.node().upper()!="PCAG103A-15" or os.getenv("RUNNER_NAME","").lower()!="action-runner-maxkut":raise RuntimeError("Wrong runner")
     cfg=graphio.read(CFG);specs={s["name"]:s for s in graphio.read(Path("configs/experiment041-snap.json"))["graphs"]}
     args.archive.mkdir(parents=True,exist_ok=True);args.summary.mkdir(parents=True,exist_ok=True)
     failures=[]
