@@ -19,28 +19,6 @@ jobs:
       PYTHONPATH: src:scripts
       OPENBLAS_NUM_THREADS: '1'
     steps:
-      - name: Cancel only the superseded E057 run
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          endpoint="repos/$GITHUB_REPOSITORY/actions/runs/49358931111"
-          name=$(gh api "$endpoint" --jq .head_branch)
-          test "$name" = experiment057-great-britain-hybrid-eva
-          status=$(gh api "$endpoint" --jq .status)
-          if [ "$status" != completed ]; then
-            gh api --method POST "$endpoint/cancel"
-          fi
-          for i in $(seq 1 24); do
-            status=$(gh api "$endpoint" --jq .status)
-            if [ "$status" = completed ]; then
-              gh api "$endpoint" --jq '{id,status,conclusion}'
-              exit 0
-            fi
-            sleep 5
-          done
-          echo "E057 not terminal; refusing to compete for runner"
-          exit 1
       - uses: actions/checkout@v4
         with:
           lfs: false
@@ -75,48 +53,22 @@ jobs:
           if-no-files-found: error
   factor:
     needs: source
-    runs-on: [self-hosted, Windows, X64, pcag103a-13]
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
     timeout-minutes: 4320
     steps:
       - name: Exact runner and concurrency guard
         shell: powershell -NoProfile -command ". '{0}'"
         run: |
           $ErrorActionPreference = 'Stop'
-          if ($env:RUNNER_NAME -ine 'PCAG103A-13' -or $env:COMPUTERNAME -ine 'PCAG103A-13') { throw 'Wrong runner' }
+          if ($env:RUNNER_NAME -ine 'action-runner-maxkut' -or $env:COMPUTERNAME -ine 'PCAG103A-15') { throw 'Wrong runner' }
           $src = Join-Path $env:RUNNER_TEMP "e058-source-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           $out = Join-Path $env:RUNNER_TEMP "e058-result-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           Add-Content $env:GITHUB_ENV "E058_SOURCE=$src"
           Add-Content $env:GITHUB_ENV "E058_SUMMARY=$out"
-          # E057 run 49358931111 has been confirmed terminal by the hosted job.
-          # Only terminate residual Python processes whose command identifies both
-          # the E057 factor driver and its exact authorized archive. Never kill others.
-          $old = Get-CimInstance Win32_Process | Where-Object {
-            $_.Name -in @('python.exe','pythonw.exe') -and
-            $_.CommandLine -match 'experiment057_great_britain\.py' -and
-            $_.CommandLine -match '\bfactor\b' -and
-            $_.CommandLine -match 'experiment057[\\/]great-britain-hybrid-v1'
-          }
-          foreach ($proc in $old) {
-            Write-Host "Stopping residual authorized E057 process PID $($proc.ProcessId)"
-            # Force only a revalidated E057 process, never its unrelated children.
-            $same = Get-CimInstance Win32_Process -Filter "ProcessId=$($proc.ProcessId)" -ErrorAction SilentlyContinue
-            if ($same -and $same.CreationDate -eq $proc.CreationDate -and $same.CommandLine -eq $proc.CommandLine) {
-              Stop-Process -Id $proc.ProcessId -Force -ErrorAction SilentlyContinue
-              Start-Sleep -Seconds 3
-              $same = Get-CimInstance Win32_Process -Filter "ProcessId=$($proc.ProcessId)" -ErrorAction SilentlyContinue
-              if ($same -and $same.CreationDate -eq $proc.CreationDate -and $same.CommandLine -eq $proc.CommandLine) {
-                & taskkill.exe /F /PID $proc.ProcessId
-                Write-Host "Targeted taskkill exit code $LASTEXITCODE"
-              }
-            }
-          }
-          for ($attempt=0; $attempt -lt 60; $attempt++) {
-            $active = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[23456]|experiment05[78]' })
-            if ($active.Count -eq 0) { break }
-            Start-Sleep -Seconds 5
-          }
-          $receipt = @{ stopped_e057_pids = @($old | ForEach-Object { $_.ProcessId }); other_active_pids = @($active | ForEach-Object { $_.ProcessId }); machine = $env:COMPUTERNAME }
+          # Read-only concurrency guard; do not terminate any process on this machine.
+          $active = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[23456]|experiment05[78]' })
+          $receipt = @{ other_active_pids = @($active | ForEach-Object { $_.ProcessId }); machine = $env:COMPUTERNAME; runner = $env:RUNNER_NAME }
           $receipt | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $out 'runner-guard.json')
           if ($active.Count -gt 0) {
             foreach ($proc in $active) {
@@ -156,7 +108,8 @@ jobs:
           $env:OPENBLAS_NUM_THREADS = '1'
           $env:MKL_NUM_THREADS = '1'
           $env:OMP_NUM_THREADS = '1'
-          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment058\snap-rank100-v1'
+          $env:NUMBA_NUM_THREADS = [string][Math]::Min(32,[Environment]::ProcessorCount)
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment058\snap-rank100-v1-pcag15'
           & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment058_snap_rank100.py test
           if ($LASTEXITCODE -ne 0) { throw 'Live numerical test failed' }
           & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment058_snap_rank100.py run --archive $archive --summary $env:E058_SUMMARY
