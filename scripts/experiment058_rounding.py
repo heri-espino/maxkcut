@@ -141,7 +141,7 @@ def test():
     print("PASS six methods, 96 direction accounting, patience, subbatch equivalence and checkpoint replay",flush=True)
 
 def run(archive,out):
-    if platform.node().upper()!="PCAG103A-13" or os.getenv("RUNNER_NAME","").upper()!="PCAG103A-13":
+    if platform.node().upper()!="PCAG103A-15" or os.getenv("RUNNER_NAME","").lower()!="action-runner-maxkut":
         raise RuntimeError("Wrong runner")
     cfg=e58.graphio.read(e58.CFG)
     specs={s["name"]:s for s in e58.graphio.read(Path("configs/experiment041-snap.json"))["graphs"]}
@@ -177,7 +177,7 @@ def run(archive,out):
                         try:
                             key=dict(protocol=SETTINGS["protocol"],graph=name,start=start,method=method,
                                 rank=100,factor_sha256=receipt["factor_sha256"],graph_sha256=meta["csr_file_sha256"],
-                                threads=threads,source_sha256=e58.graphio.digest(Path(__file__)),
+                                threads=threads,machine=platform.node(),runner_name=os.getenv("RUNNER_NAME"),source_sha256=e58.graphio.digest(Path(__file__)),
                                 kernel_sha256=e58.graphio.digest(Path("scripts/experiment052_rounding.py")))
                             path=root/name/f"{start:02d}"/(method+".npz");path.parent.mkdir(parents=True,exist_ok=True)
                             data=run_path(a,y,None,normal,initial,initial_cut,method,[*seed,1],key,path,SETTINGS)
