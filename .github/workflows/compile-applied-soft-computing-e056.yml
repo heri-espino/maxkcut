@@ -16,6 +16,7 @@ on:
       - 'papers/applied-soft-computing/median_dispersion.py'
       - 'papers/applied-soft-computing/verify_reference_normalization.py'
       - 'papers/applied-soft-computing/supplementary/gset-reference-values.csv'
+      - 'papers/applied-soft-computing/build_snap_summary.py'
   workflow_dispatch:
 permissions:
   contents: write
@@ -35,6 +36,7 @@ jobs:
           sparse-checkout: |
             papers/applied-soft-computing
             results/gset/experiment056-extreme-budget
+            results/snap/experiment058-rank100
       - name: Validate existing sources and frozen numerical evidence
         run: |
           python papers/applied-soft-computing/check_references.py
@@ -60,6 +62,7 @@ jobs:
           python -m pip install numpy==2.2.6 matplotlib==3.10.8 "awesomefigures @ git+https://github.com/heri-espino/awesomefigures.git@d673decd59132094d0763c9e22d4fd6098ff6def"
           python papers/applied-soft-computing/restyle_manuscript_figures.py
           python papers/applied-soft-computing/plot_evaluation_dashboards.py --verify-only
+          python papers/applied-soft-computing/build_snap_summary.py
       - name: Install LaTeX and rendering tools
         run: |
           sudo apt-get update -qq
@@ -80,13 +83,14 @@ jobs:
           assert "Central band coverage" in s
           assert "25/50/75/95%" in s.replace("\u200b","").replace(" ","").replace("\n","")
           normalized = " ".join(s.split())
-          assert "Empirical percentile intervals" in s, "median fan legend"
+          assert "Empirical percentile intervals" not in s, "median plots must be line-only"
           assert "G48, G49 and G50" in normalized and "remaining 68" in normalized
           import subprocess
           links = subprocess.check_output(["pdfinfo","-url","main.pdf"], text=True)
           for url in ("https://github.com/heri-espino/maxkcut/blob/main/papers/applied-soft-computing/supplementary/gset-reference-values.csv","https://arxiv.org/abs/2606.28478","https://github.com/Quicopt/Benchmarks/blob/74e97fd46b0864a0d7f5bfa107ee9f13bf850dad/docs/gset.md","https://github.com/KULeuven-MICAS/openising/blob/8be362e01208ad8d484dd009e80c07550385e664/ising/benchmarks/G/README.md"):
               assert url in links, f"missing reference normalization hyperlink: {url}"
-          assert "https://github.com/heri-espino/maxkcut/blob/532550ed034d308ebda30ca0413fd8290500ac64/results/snap/SNAP_Partial_Report.pdf" in links, "missing SNAP partial report hyperlink"
+          assert "https://github.com/heri-espino/maxkcut/blob/c822fe9946aaa7e6e77054c55215fa23a99d2aa5/results/snap/experiment058-rank100/dashboard/dashboard.pdf" in links, "missing completed SNAP dashboard hyperlink"
+          assert "Large-network SNAP/DIMACS10 results" in normalized and "100.259" in normalized and "90 trajectories" in normalized
           for url in ("https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-mean/Experiment038_iterations_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-median/Experiment038_iterations_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-mean/Experiment038_seconds_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-median/Experiment038_seconds_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/comparisons/Experiment038_Six_Method_Comparisons.pdf"):
               assert url in links, f"missing PDF hyperlink: {url}"
           for heading in ("Terminal cut quality","Convergence under common evaluation budgets","Elapsed-time and computational resource comparisons"):
@@ -102,7 +106,7 @@ jobs:
           assert r["pairplot_raster_dpi"]==600 and r["table_means_and_wtl_verified"]
           palette=json.loads(pathlib.Path("generated/paper-palette-provenance.json").read_text())
           assert palette["linestyle"]=="solid" and not palette["markers"] and palette["colors"]==r["winner_colors"]
-          assert palette["median_levels"]==[5,10] and palette["median_tail_probabilities"]==[.475,.45] and palette["wall_mean_levels"]==[25,50,75,95]
+          assert palette["median_levels"]==[] and palette["median_tail_probabilities"]==[] and palette["wall_mean_levels"]==[25,50,75,95]
           assert "i9-14900K" in normalized and "24 physical cores" in normalized
           import numpy as np
           for axis in ("evaluations","wall","cpu","rounds"):
@@ -157,7 +161,7 @@ jobs:
           assert all(evaluation<=figure_pages[k]<timing for k in ("evaluation_mean","evaluation_median")),(evaluation,figure_pages,timing)
           assert all(timing<=figure_pages[k]<extended for k in ("wall_mean","wall_median")),(timing,figure_pages,extended)
           assert extended<=figure_pages["extended_budget"]<discussion,(extended,figure_pages,discussion)
-          receipt={"terminal_layout":"two separate full matrices","pairplot_effective_dpi":list(matches[0][1:]),"snap_partial_link_verified":True,"section_pages":{"terminal":terminal,"evaluation":evaluation,"timing":timing,"extended":extended,"discussion":discussion},"figure_pages":figure_pages}
+          receipt={"terminal_layout":"two separate full matrices","pairplot_effective_dpi":list(matches[0][1:]),"snap_completed_dashboard_link_verified":True,"section_pages":{"terminal":terminal,"evaluation":evaluation,"timing":timing,"extended":extended,"discussion":discussion},"figure_pages":figure_pages}
           pathlib.Path("generated/figure-placement.json").write_text(json.dumps(receipt,indent=2)+"\n")
           print("PASS: all seven figures are within their respective results subsections",receipt)
           PY
@@ -192,6 +196,8 @@ jobs:
             papers/applied-soft-computing/generated/*-median-dispersion.npz
             papers/applied-soft-computing/generated/wall-mean-bootstrap-fan.npz
             papers/applied-soft-computing/generated/reference-normalization-provenance.json
+            papers/applied-soft-computing/generated/snap-terminal.tex
+            papers/applied-soft-computing/generated/snap-summary-provenance.json
             papers/applied-soft-computing/figures/six-wall-*
             papers/applied-soft-computing/figures/six-cpu-*
             papers/applied-soft-computing/figures/six-rounds-*
@@ -209,5 +215,6 @@ jobs:
           git add -f papers/applied-soft-computing/figures/terminal_*-page.png papers/applied-soft-computing/generated/figure-placement.json
           git add -f papers/applied-soft-computing/generated/paper-palette-provenance.json papers/applied-soft-computing/figures/six-wall-* papers/applied-soft-computing/figures/six-cpu-* papers/applied-soft-computing/figures/six-rounds-* papers/applied-soft-computing/figures/e056-interim-10m-paper-palette.*
           git add -f papers/applied-soft-computing/generated/*-median-dispersion.npz papers/applied-soft-computing/generated/wall-mean-bootstrap-fan.npz papers/applied-soft-computing/generated/reference-normalization-provenance.json
+          git add -f papers/applied-soft-computing/generated/snap-terminal.tex papers/applied-soft-computing/generated/snap-summary-provenance.json
           git diff --cached --quiet || git commit -m "Publish verified manuscript figure and benchmark revisions"
           git push origin HEAD:"$GITHUB_REF"

@@ -1,0 +1,109 @@
+name: SNAP - compile benchmark reference revision
+on:
+  push:
+    branches: [report/snap-benchmark-reference]
+    paths: ['.github/workflows/snap-benchmark-reference.yml', 'results/snap/latex/main.tex']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: snap-benchmark-reference
+  cancel-in-progress: false
+jobs:
+  report:
+    if: github.ref == 'refs/heads/report/snap-benchmark-reference'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            results/snap
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pymupdf pillow
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-extra texlive-fonts-extra texlive-fonts-recommended
+      - name: Compile existing frozen tables and figures
+        working-directory: results/snap/latex
+        run: |
+          set -euo pipefail
+          latexmk -pdf -interaction=nonstopmode -halt-on-error main.tex
+          python verify_report.py
+          python - <<'PY'
+          import fitz, hashlib, json
+          from pathlib import Path
+          receipt=json.loads(Path("report_provenance.json").read_text())
+          for path, sha in receipt["input_sha256"].items():
+              assert hashlib.sha256(Path(path).read_bytes()).hexdigest()==sha, path
+          with fitz.open("main.pdf") as d:
+              assert any("10.1016/j.rico.2026.100759" in l.get("uri","") for p in d for l in p.get_links())
+              assert any("Comparison benchmark source:" in s["text"] and s["flags"] & 16 for p in d for b in p.get_text("dict")["blocks"] if "lines" in b for l in b["lines"] for s in l["spans"])
+              # Compare against the previous compiled report, not a guessed
+              # offset from the end. Each archive has its own heading page.
+              from PIL import Image, ImageChops
+              sections = [
+                  ("published_v4", "Complete archived v4 convergence dashboards", 24),
+                  ("pcag15_recovered", "Complete PCAG15 partial checkpoint dashboards", 7),
+              ]
+              def first_archive_page(doc, title):
+                  hits=[page for _, heading, page in doc.get_toc()
+                        if title in heading and page > 0]
+                  assert len(hits)==1, (title,hits)
+                  # PDF outline page is 1-based; following page is the
+                  # first archive page, with zero-based index = page.
+                  return hits[0]
+              checked=[]
+              with fitz.open("../SNAP_Partial_Report.pdf") as baseline:
+                  for name,title,count in sections:
+                      start=first_archive_page(d,title)
+                      previous=first_archive_page(baseline,title)
+                      with fitz.open("figures/"+name+".pdf") as original:
+                          assert len(original)==count
+                      for i in range(count):
+                          a,b=baseline[previous+i],d[start+i]
+                          assert a.rect==b.rect,(name,i,"page dimensions")
+                          assert " ".join(a.get_text().split())==" ".join(b.get_text().split()),(name,i,"text")
+                          pa,pb=(p.get_pixmap(matrix=fitz.Matrix(1.5,1.5),alpha=False) for p in (a,b))
+                          ia,ib=(Image.frombytes("RGB",(p.width,p.height),p.samples) for p in (pa,pb))
+                          assert ImageChops.difference(ia,ib).getbbox() is None,(name,i,"rendered pixels")
+                      checked.append(dict(archive=name,pages=count,first_pdf_page=start+1,baseline_first_pdf_page=previous+1))
+                      print("PASS",name,count,"unchanged rendered pages")
+              verification=Path("verification.json")
+              v=json.loads(verification.read_text())
+              v["benchmark_citation_verified"]=True
+              v["frozen_input_hashes_verified"]=True
+              v["archived_page_comparison"]=checked
+              v["archived_page_comparison_method"]="Exact normalized text and 108 dpi pixel equality versus previous compiled report; section bookmarks locate archive boundaries."
+              verification.write_text(json.dumps(v,indent=2)+"\n")
+          PY
+          cp main.pdf ../SNAP_Partial_Report.pdf
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snap-benchmark-reference
+          path: |
+            results/snap/SNAP_Partial_Report.pdf
+            results/snap/latex/verification.json
+            results/snap/latex/contact-sheet.png
+          if-no-files-found: error
+      - name: Retain compiled PDF for diagnosing a validation failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: snap-benchmark-reference-diagnostics
+          path: |
+            results/snap/latex/main.pdf
+            results/snap/latex/main.log
+            results/snap/latex/verification.json
+            results/snap/latex/contact-sheet.png
+          if-no-files-found: warn
+      - name: Commit compiled report to review branch only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f results/snap/SNAP_Partial_Report.pdf results/snap/latex/verification.json
+          git commit -m 'SNAP: compile and verify bold benchmark citation'
+          git push origin HEAD:report/snap-benchmark-reference
