@@ -86,8 +86,8 @@ for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
     keep=x>0
     assert y.shape==(6,len(x)) and np.all(np.diff(x)>0)
     # Display limits only: retain original exact step paths and all source coordinates.
-    xlim=(.1,1000.)
-    xticks=10.**np.arange(-1,4)
+    xlim=(1e-5,1000.)
+    xticks=10.**np.arange(-5,4,2)
     if cohort=="G-set":
         ylim=(90.,98.)
         yticks=np.arange(90.,99.,2.)
@@ -95,15 +95,21 @@ for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
     else:
         ylim=(100.,100.25)
         yticks=np.linspace(100.,100.25,6); yformat="%.2f"
-    assert x[keep][0]<=xlim[0]
+    assert x[0]==0 and np.all(y[:,0]==y[0,0])
+    # A log axis cannot represent zero. Carry the known initial incumbent
+    # to the left display boundary if it precedes the first observed completion.
+    # Never subtract the first completion time or modify a measured timestamp.
+    anchor=bool(x[keep][0]>xlim[0])
+    px=np.r_[xlim[0],x[keep]] if anchor else x[keep]
+    py=np.column_stack((y[:,0],y[:,keep])) if anchor else y[:,keep]
     extend=x[-1]<xlim[1]
     if cohort=="SNAP":assert not extend
     fig,ax=plt.subplots(figsize=(4.35,2.9))
     fig.subplots_adjust(left=.20,right=.965,bottom=.23,top=.82)
     for k,name in enumerate(NAMES):
-        ax.step(x[keep],y[k,keep],where="post",label=name,color=palette[name],lw=1.4)
-        np.testing.assert_array_equal(ax.lines[-1].get_xdata(),x[keep])
-        np.testing.assert_array_equal(ax.lines[-1].get_ydata(),y[k,keep])
+        ax.step(px,py[k],where="post",label=name,color=palette[name],lw=1.4)
+        np.testing.assert_array_equal(ax.lines[-1].get_xdata()[int(anchor):],x[keep])
+        np.testing.assert_array_equal(ax.lines[-1].get_ydata()[int(anchor):],y[k,keep])
     if extend:
         for k,name in enumerate(NAMES):
             ax.plot([x[-1],xlim[1]],[y[k,-1]]*2,color=palette[name],lw=1.4,linestyle=(0,(3,2)),alpha=.9)
@@ -138,7 +144,7 @@ for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
     receipt={"source_sha256":sha(path),"xlim_seconds":list(xlim),"ylim_percent":list(ylim),
         "xticks_seconds":xticks.tolist(),"yticks_percent":yticks.tolist(),"legend":"top outside, single row",
         "spine_offset_pt":5,"minor_ticks":False,"source_points":len(x),"plotted_positive_points":int(keep.sum()),
-        "data_unchanged":True,"archived_horizon_seconds":float(x[-1]),"dashed_retained_incumbent":bool(extend),"pdf_sha256":sha(P/"figures"/(stem+"-seconds-median-log.pdf")),
+        "data_unchanged":True,"initial_zero_incumbent":float(y[0,0]),"initial_display_anchor":anchor,"first_positive_source_seconds":float(x[keep][0]),"archived_horizon_seconds":float(x[-1]),"dashed_retained_incumbent":bool(extend),"pdf_sha256":sha(P/"figures"/(stem+"-seconds-median-log.pdf")),
         "png_sha256":sha(P/"figures"/(stem+"-seconds-median-log.png"))}
     (OUT/(stem+"-figure-style.json")).write_text(json.dumps(receipt,indent=2)+"\n")
     plt.close(fig)
