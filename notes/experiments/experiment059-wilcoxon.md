@@ -7,3 +7,6 @@ Run 49641536054 successfully computed all 30 tests, generated the two median plo
 
 **Author figure revision (2026-12-15):** G-set display x=[1e-5,10] s, y=[90,98]%; SNAP original positive elapsed domain, y=[100,100.25]%. Only major decade ticks, no minor ticks; external single-row legend and 5 pt outward left/bottom spines. Preserve all source coordinates, medians and statistics; crop display only. Generate vector PDFs and 300-dpi PNGs on PCAG103A-15 using isolated temporary venv; hosted Linux compiles manuscript from exact VM artifacts. No factor or rounding recomputation. Figure-style JSON receipts record limits, hashes and source identity. No merge.
 
+
+**Common elapsed-time display revision:** Both figures use x=[0.1,1000] s, major decades only, unchanged y limits and archived medians. G-set's archived horizon is 51.7643235 s; dashed horizontal tails retain the final incumbent beyond it, not further work. SNAP is cropped to the shared interval. No new numerical results. Supersedes the preceding axis-window settings.
+

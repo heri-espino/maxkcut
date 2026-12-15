@@ -86,21 +86,28 @@ for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
     keep=x>0
     assert y.shape==(6,len(x)) and np.all(np.diff(x)>0)
     # Display limits only: retain original exact step paths and all source coordinates.
+    xlim=(.1,1000.)
+    xticks=10.**np.arange(-1,4)
     if cohort=="G-set":
-        xlim=(1e-5,1e1); ylim=(90.,98.)
-        xticks=10.**np.arange(-5,2); yticks=np.arange(90.,99.,2.)
+        ylim=(90.,98.)
+        yticks=np.arange(90.,99.,2.)
         yformat="%.0f"
     else:
-        xlim=(float(x[keep][0]),float(x[-1])); ylim=(100.,100.25)
-        xticks=10.**np.arange(np.ceil(np.log10(xlim[0])),np.floor(np.log10(xlim[1]))+1)
+        ylim=(100.,100.25)
         yticks=np.linspace(100.,100.25,6); yformat="%.2f"
-    assert x[keep][0]<=xlim[0] and x[-1]>=xlim[1]
+    assert x[keep][0]<=xlim[0]
+    extend=x[-1]<xlim[1]
+    if cohort=="SNAP":assert not extend
     fig,ax=plt.subplots(figsize=(4.35,2.9))
     fig.subplots_adjust(left=.20,right=.965,bottom=.23,top=.82)
     for k,name in enumerate(NAMES):
         ax.step(x[keep],y[k,keep],where="post",label=name,color=palette[name],lw=1.4)
         np.testing.assert_array_equal(ax.lines[-1].get_xdata(),x[keep])
         np.testing.assert_array_equal(ax.lines[-1].get_ydata(),y[k,keep])
+    if extend:
+        for k,name in enumerate(NAMES):
+            ax.plot([x[-1],xlim[1]],[y[k,-1]]*2,color=palette[name],lw=1.4,linestyle=(0,(3,2)),alpha=.9)
+        ax.text(.98,.04,"Dashed: retained final incumbent",transform=ax.transAxes,ha="right",va="bottom",fontsize=7,color=".35")
     ax.set(xscale="log",xlabel="Elapsed rounding time (s)",ylabel="Median reference quality (%)")
     from matplotlib.ticker import FixedLocator,LogFormatterMathtext,NullLocator,FormatStrFormatter
     ax.xaxis.set_major_locator(FixedLocator(xticks))
@@ -121,7 +128,7 @@ for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
     leg=fig.legend(*ax.get_legend_handles_labels(),ncol=6,loc="upper center",
         bbox_to_anchor=(.5,.975),fontsize=7.5,frameon=False,
         handlelength=1.4,handletextpad=.4,columnspacing=.85,borderaxespad=0)
-    assert not ax.collections and len(ax.lines)==6
+    assert not ax.collections and len(ax.lines)==(12 if extend else 6)
     fig.canvas.draw()
     renderer=fig.canvas.get_renderer()
     assert leg.get_window_extent(renderer).y0>ax.get_window_extent(renderer).y1
@@ -131,7 +138,7 @@ for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
     receipt={"source_sha256":sha(path),"xlim_seconds":list(xlim),"ylim_percent":list(ylim),
         "xticks_seconds":xticks.tolist(),"yticks_percent":yticks.tolist(),"legend":"top outside, single row",
         "spine_offset_pt":5,"minor_ticks":False,"source_points":len(x),"plotted_positive_points":int(keep.sum()),
-        "data_unchanged":True,"pdf_sha256":sha(P/"figures"/(stem+"-seconds-median-log.pdf")),
+        "data_unchanged":True,"archived_horizon_seconds":float(x[-1]),"dashed_retained_incumbent":bool(extend),"pdf_sha256":sha(P/"figures"/(stem+"-seconds-median-log.pdf")),
         "png_sha256":sha(P/"figures"/(stem+"-seconds-median-log.png"))}
     (OUT/(stem+"-figure-style.json")).write_text(json.dumps(receipt,indent=2)+"\n")
     plt.close(fig)
