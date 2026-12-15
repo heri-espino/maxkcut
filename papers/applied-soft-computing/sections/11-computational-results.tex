@@ -333,4 +333,72 @@ All 15 rank-100 factors and both Great Britain rank controls completed with no r
 \input{generated/snap-terminal.tex}
 \end{table*}
 
-The full six-method convergence profiles (rounds, evaluations, elapsed and process CPU time), exact per-instance cuts, paired differences and EVA receipts are provided in the accompanying 26-page dashboard \citep{e058dashboard}. In particular, the Great Britain rank-100 pilot attains a cut of 7,965,932 with PHS96 against a frozen reference of 7,912,861. The completed pilot validates execution on large networks, but independent repeated starts and matched-resource comparisons remain open. It is reported separately from the 30-start G-set experiment.
+The complete paired contrasts are reported in Table~\ref{tab:snap-pairs}, in the same orientation as Table~\ref{tab:all-pairs}. PHS96 improves upon HS by 0.021 pp (95\% paired graph-bootstrap interval 0.010--0.038), whereas the CHS--HS interval includes zero. These descriptive intervals are not adjusted for multiple comparisons.
+
+\begin{table*}[pos=!tp]
+\centering\small
+\caption{SNAP/DIMACS10 paired terminal differences (pp). Graph-bootstrap intervals use the 14 resolved references; W/T/L counts method B relative to A on all 15 graphs, including adaptive.}
+\label{tab:snap-pairs}
+\input{generated/snap-pairs.tex}
+\end{table*}
+
+\clearpage
+\subsubsection{Convergence under common evaluation budgets}
+As with G-set, the evaluation coordinate counts a direction or Lloyd assignment and credits a complete parallel batch only upon completion. Figures~\ref{fig:snap-eval-mean} and~\ref{fig:snap-eval-median} use the observed common SNAP horizon, rather than imposing the longer G-set horizon on a shorter experiment. The mean fans resample the same 14 graphs at every reporting point; the median curves are unshaded. Table~\ref{tab:snap-budgets} gives graph-equal means at common evaluation and clock budgets, with additional longer clock budgets appropriate for these large instances. The shared incumbent at zero is retained if no completed work has occurred.
+
+\begin{figure*}[pos=!tp]
+\centering
+\includegraphics[width=.98\textwidth]{figures/snap-evaluations-mean.pdf}
+\caption{SNAP/DIMACS10 graph-equal mean reference quality versus evaluations. Linear and positive-log coordinates; central 25\%, 50\%, 75\% and 95\% pointwise paired graph-bootstrap intervals. One paired start, 14 reference-bearing graphs.}
+\label{fig:snap-eval-mean}
+\end{figure*}
+\begin{figure*}[pos=!tp]
+\centering
+\includegraphics[width=.98\textwidth]{figures/snap-evaluations-median.pdf}
+\caption{SNAP/DIMACS10 median reference quality versus evaluations. Same graph set and horizon as the mean figure; median curves only.}
+\label{fig:snap-eval-median}
+\end{figure*}
+
+\begin{table*}[pos=!tp]
+\centering\small
+\caption{SNAP/DIMACS10 graph-equal mean reference quality (\%) at common evaluation, elapsed and CPU budgets. Clock budgets are seconds; values after termination retain the last incumbent.}
+\label{tab:snap-budgets}
+\setlength{\tabcolsep}{4pt}
+\input{generated/snap-budgets.tex}
+\end{table*}
+
+\clearpage
+\subsubsection{Elapsed-time and computational resource comparisons}
+Figures~\ref{fig:snap-wall-mean} and~\ref{fig:snap-wall-median} compare the same incumbents at recorded elapsed search times, excluding EVA factor construction. Table~\ref{tab:snap-resources} uses the same resource definitions as Table~\ref{tab:six-resources}. As the parallel variants use multiple threads and batches, equal evaluation budgets need not imply equal elapsed or CPU budgets. The elapsed-time comparisons are restricted to the observed paths and do not claim asymptotic speedups.
+
+\begin{figure*}[pos=!tp]
+\centering
+\includegraphics[width=.98\textwidth]{figures/snap-wall-mean.pdf}
+\caption{SNAP/DIMACS10 graph-equal mean reference quality versus elapsed rounding time, with central 25\%, 50\%, 75\% and 95\% pointwise paired graph-bootstrap intervals. Linear and positive-log coordinates.}
+\label{fig:snap-wall-mean}
+\end{figure*}
+\begin{figure*}[pos=!tp]
+\centering
+\includegraphics[width=.98\textwidth]{figures/snap-wall-median.pdf}
+\caption{SNAP/DIMACS10 median reference quality versus elapsed rounding time; median curves only.}
+\label{fig:snap-wall-median}
+\end{figure*}
+\begin{table*}[pos=!tp]
+\centering\small
+\caption{SNAP/DIMACS10 terminal resource use (median across all 15 graphs). Rounds count completed attempts or batches; evaluations count directions or Lloyd assignments; clocks are seconds.}
+\label{tab:snap-resources}
+\input{generated/snap-resources.tex}
+\end{table*}
+
+\clearpage
+\subsubsection{Comparison with the published EVA cuts}
+Table~\ref{tab:snap-eva-reference} reports every instance's strongest published discrete cut and the best of our six rank-100 rounding outcomes. The published maxima are all EVA cuts, although the maximizing factor rank varies. For Great Britain, the original EVA rank-100 cut is 7,899,867 and the rank-25 cut is 7,912,861; our rank-100 factor followed by PHS96 attains 7,965,932, exceeding even the stronger historical reference by 53,071 edges. The comparison concerns the entire factor-plus-rounding pipelines, not a controlled comparison on the authors' identical factor. It is neither evidence of a better SDP objective in every instance nor a claim of a new global record.
+
+\begin{table*}[pos=!tp]
+\centering\small
+\caption{Published EVA reference cuts \citep[Table~3]{eva2026} and best observed cut on our rank-100 factor. The rank column identifies the published maximizing rank, not our factor width. The adaptive denominator is unresolved.}
+\label{tab:snap-eva-reference}
+\input{generated/snap-eva-reference.tex}
+\end{table*}
+
+The full six-method convergence profiles (rounds, evaluations, elapsed and process CPU time), exact per-instance cuts, paired heatmaps and scatter matrices, paired differences and EVA receipts are provided in the accompanying 26-page dashboard \citep{e058dashboard}. The completed pilot validates execution on large networks, but independent repeated starts and matched-resource comparisons remain open. It is reported separately from the 30-start G-set experiment.
