@@ -80,11 +80,15 @@ def plot_dashboard(x, center, bands, stat, output=ROOT / "figures"):
                          "legend.fontsize":10,"pdf.fonttype":42,
                          "axes.spines.top":False,"axes.spines.right":False}):
         fig,axes=plt.subplots(1,2,figsize=(9.4,4.25),sharey=True)
-        fig.subplots_adjust(left=.085,right=.984,top=.875,bottom=.29,wspace=.10)
-        fig.suptitle("Median: empirical percentile bands",fontsize=12,y=.98)
+        fig.subplots_adjust(left=.085,right=.984,top=.875,bottom=.22,wspace=.10)
+        fig.suptitle("Median incumbent quality",fontsize=12,y=.98)
         for ax,log in zip(axes,(False,True)):
             keep=x>0 if log else np.ones(len(x),dtype=bool)
-            draw(ax,x[keep],center[:,keep],all_bands[:,:,:,keep],COLORS,LABELS)
+            for k,name in enumerate(LABELS):
+                ax.step(x[keep],center[k,keep],where="post",color=COLORS[k],lw=1.5,label=name)
+                np.testing.assert_array_equal(ax.lines[-1].get_ydata(),center[k,keep])
+            ax.set_ylim(*YLIM)
+            assert not ax.collections
             ax.set_xscale("log" if log else "linear")
             ax.set_xlim(1 if log else 0,HORIZON)
             ticks=[1,10,100,1000,10000,100000] if log else list(range(0,100001,20000))
@@ -96,10 +100,9 @@ def plot_dashboard(x, center, bands, stat, output=ROOT / "figures"):
             ax.grid(False)
         axes[0].set_ylabel("Median reference quality (%)")
         assert axes[0].get_ylim()==axes[1].get_ylim()==YLIM
-        fig.supxlabel("Completed directions or Lloyd assignments",y=.195,fontsize=11)
+        fig.supxlabel("Completed directions or Lloyd assignments",y=.135,fontsize=11)
         handles,labels=axes[0].get_legend_handles_labels()
-        fig.legend(handles,labels,loc="lower center",bbox_to_anchor=(.5,.092),ncol=6,frameon=False,columnspacing=1.15,handlelength=2.6)
-        fig.legend(handles=legend_handles(),loc="lower center",bbox_to_anchor=(.5,.015),ncol=4,frameon=False,title="Empirical percentile intervals",title_fontsize=9)
+        fig.legend(handles,labels,loc="lower center",bbox_to_anchor=(.5,.025),ncol=6,frameon=False,columnspacing=1.15,handlelength=2.6)
         output.mkdir(parents=True,exist_ok=True)
         for ext in ("pdf","png"):
             fig.savefig(output/("six-evaluations-median."+ext),dpi=600 if ext=="png" else 300,bbox_inches="tight",pad_inches=.06)
@@ -138,19 +141,20 @@ def main():
                    source_csv_sha256=hashlib.sha256(csv_path.read_bytes()).hexdigest(),
                    graphs=71, starts_per_graph=30, trajectories=12780,
                    horizon=HORIZON, linear_domain=[0,HORIZON], log_domain=[1,HORIZON],
-                   shared_vertical_limits=True, palette=list(COLORS), awesomefigures_commit=AWESOMEFIGURES_COMMIT, solid_lines=True, markers=False, uncertainty="mean central 25/50/75/95% pointwise bootstrap fan; median empirical 50/70/80/90% bands",
-                   mean_selection=SELECTED_MEAN, mean_levels=list(SELECTED_LEVELS), median_levels=[50,70,80,90], median_tail_probabilities=[.25,.15,.10,.05], median_ylim=[84,100],
+                   shared_vertical_limits=True, palette=list(COLORS), awesomefigures_commit=AWESOMEFIGURES_COMMIT, solid_lines=True, markers=False, uncertainty="mean central 25/50/75/95% pointwise bootstrap fan; median line only",
+                   mean_selection=SELECTED_MEAN, mean_levels=list(SELECTED_LEVELS), median_levels=[], median_tail_probabilities=[], median_ylim=[84,100],
                    note="Right panel omits zero only; both panels use identical positive-budget coordinates.")
     receipt_path = ROOT/"generated"/"evaluation-dashboard-provenance.json"
     if args.verify_only:
         old = json.loads(receipt_path.read_text())
         assert old["source_npz_sha256"] == receipt["source_npz_sha256"]
         assert old["source_csv_sha256"] == receipt["source_csv_sha256"]
-        assert old["mean_selection"] == SELECTED_MEAN and old["median_levels"] == [50,70,80,90] and old["median_ylim"] == [84,100]
+        assert old["mean_selection"] == SELECTED_MEAN and old["median_levels"] == [] and old["median_ylim"] == [84,100]
+        assert old["median_tail_probabilities"] == []
         assert old["palette"] == list(COLORS) and old["solid_lines"] and not old["markers"]
     else:
         receipt_path.write_text(json.dumps(receipt,indent=2)+"\n")
-    print("PASS: approved mean fan 25/50/75/95; median 50/70/80/90 empirical bands; archived points and 100000 horizon.")
+    print("PASS: approved mean fan 25/50/75/95; median lines only; archived points and 100000 horizon.")
 
 if __name__ == "__main__":
     main()

@@ -22,7 +22,12 @@ def main():
     for r in policy:
         assert float(r["reference"])==refs[r["graph"]],r["graph"]
         assert abs(float(r["quality"])-100*float(r["cut"])/refs[r["graph"]])<1e-8
-    receipt=dict(graphs=71,patience300_paths=len(primary),all_policy_rows=len(policy),conditional_certificates=9,
+    best={g:max(float(r["cut"]) for r in primary if r["graph"]==g) for g in refs}
+    ties=[g for g in refs if best[g]==refs[g]]
+    exceeded=[g for g in refs if best[g]>refs[g]]
+    below=[g for g in refs if best[g]<refs[g]]
+    assert ties==["G48","G49","G50"] and not exceeded and len(below)==68
+    receipt=dict(reference_matches=ties,reference_exceedances=exceeded,reference_below_count=len(below),graphs=71,patience300_paths=len(primary),all_policy_rows=len(policy),conditional_certificates=9,
         snapshot="https://github.com/heri-espino/maxkcut/blob/082aa6f7c0db6e09329ff7c4197918b9d9532ef3/documents/presentations/data/experiment025_gset_reference_snapshot_2026-11-05.csv",source_driver="082aa6f7c0db6e09329ff7c4197918b9d9532ef3",table_sha256=hashlib.sha256(target.read_bytes()).hexdigest(),
         all_denominators_and_quality_verified=True)
     (ROOT/"generated/reference-normalization-provenance.json").write_text(json.dumps(receipt,indent=2)+"\n")

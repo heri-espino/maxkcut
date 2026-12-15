@@ -5,6 +5,13 @@ common EVA factor and initial partition for all six methods
 \citep{e038phs96}. All quality scores are percentages of the feasible
 reference cuts defined in Section~10; differences between these
 scores are expressed in percentage points (pp).
+Across all six methods and 30 paired starts per graph, the best
+rounding-only cuts match the frozen reference on three of the 71
+instances (G48, G49 and G50; 4.23\%); none exceeds its reference
+and the remaining 68 fall below it. No discrete post-refinement
+was applied. This comparison concerns the frozen reference
+values rather than claims of new public records or universal
+optimality.
 
 \subsection{Terminal cut quality}
 \label{sec:parallel-six}
@@ -114,9 +121,7 @@ intervals (darkest innermost).}
 \includegraphics[width=.98\textwidth]{figures/six-evaluations-median.pdf}
 \caption{Median of graphwise median incumbent quality through
 \(10^5\) evaluations, on linear (left) and logarithmic (right)
-horizontal scales. Shading: empirical percentile intervals
-5--95, 10--90, 15--85 and 25--75 (IQR) across graphwise medians;
-vertical display limits 84--100\%.}
+horizontal scales. Median curves only; vertical display limits 84--100\%.}
 \label{fig:attempt-median}
 \end{figure*}
 
@@ -162,9 +167,12 @@ parallel speedup.
 
 \begin{figure*}[pos=!tp]
 \centering
-\includegraphics[width=.82\textwidth]{figures/six-wall-mean.pdf}
+\includegraphics[width=.98\textwidth]{figures/six-wall-mean.pdf}
 \caption{Graph-equal mean incumbent quality versus elapsed
-rounding time. Shading: pointwise 95\% graph-bootstrap intervals.}
+rounding time. Linear (left) and logarithmic (right) horizontal
+scales; zero is omitted from the latter. Shading: central
+25\%, 50\%, 75\% and 95\% pointwise paired graph-bootstrap
+intervals (darkest innermost).}
 \label{fig:seconds-mean}
 \end{figure*}
 
@@ -172,9 +180,7 @@ rounding time. Shading: pointwise 95\% graph-bootstrap intervals.}
 \centering
 \includegraphics[width=.82\textwidth]{figures/six-wall-median.pdf}
 \caption{Median of graphwise median incumbent quality versus
-elapsed rounding time. Shading: empirical percentile intervals
-5--95, 10--90, 15--85 and 25--75 (IQR) across graphwise medians;
-vertical display limits 84--100\%.}
+elapsed rounding time. Median curves only; vertical display limits 84--100\%.}
 \label{fig:seconds-median}
 \end{figure*}
 
@@ -312,3 +318,19 @@ Unattained targets are right-censored at \(10^7\); this does
 not establish that they are unreachable. The directional
 advantage reflects the multiple cut intervals explored by a
 sweep and is not a thousandfold elapsed-time speedup.
+
+
+\clearpage
+\subsection{Large-network SNAP/DIMACS10 results}
+\label{sec:snap-results}
+All 15 rank-100 factors and both Great Britain rank controls completed with no recorded numerical failures; six primary factors met the angular tolerance and nine stopped at the time target. This distinction matters because the nonconvex EVA objective is not a certified SDP bound. The six rounding methods completed all 90 trajectories. Table~\ref{tab:snap-terminal} gives the graph-equal terminal means and their graph-bootstrap intervals. The four sweep methods exceed both baselines on the normalized mean; PHS96 attains the highest mean (100.259\%), while CHS has the most outright graph wins (six, versus five for PHS96 and three for PHS32). All methods tie on adaptive at the certified edge-count optimum of 13,624,320. For the 14 resolved references, each graph's best observed cut exceeds the selected reference; these comparisons are not claims of new public records. All four sweep methods strictly improve upon GW on the 14 reference-bearing graphs and tie on adaptive. The paired mean gain of PHS96 over GW is 0.088 pp (95\% graph-bootstrap interval 0.049--0.134 pp; 14 wins, one tie). Relative to PHS32 its gain is only 0.007 pp (interval \(-0.001\)--0.021 pp); the data do not resolve the ordering of these batch widths. The total recorded search times differ substantially, and the single paired start and unequal stopping budgets limit the interpretation.
+
+\begin{table*}[pos=!tp]
+\centering
+\small
+\caption{SNAP/DIMACS10 terminal quality (\%) and elapsed search time. Mean, median and pointwise 95\% graph-bootstrap CI use 14 reference-bearing graphs; outright wins and total seconds use all 15 graphs. One paired start per method and graph.}
+\label{tab:snap-terminal}
+\input{generated/snap-terminal.tex}
+\end{table*}
+
+The full six-method convergence profiles (rounds, evaluations, elapsed and process CPU time), exact per-instance cuts, paired differences and EVA receipts are provided in the accompanying 26-page dashboard \citep{e058dashboard}. In particular, the Great Britain rank-100 pilot attains a cut of 7,965,932 with PHS96 against a frozen reference of 7,912,861. The completed pilot validates execution on large networks, but independent repeated starts and matched-resource comparisons remain open. It is reported separately from the 30-start G-set experiment.
