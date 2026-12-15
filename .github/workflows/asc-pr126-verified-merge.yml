@@ -1,0 +1,78 @@
+name: ASC PR126 one-time verified merge
+on:
+  push:
+    branches: [ci/asc-pr126-verified-merge]
+    paths: ['.github/workflows/asc-pr126-verified-merge.yml']
+permissions:
+  actions: write
+  contents: write
+  pull-requests: write
+jobs:
+  verify-and-merge:
+    if: github.ref == 'refs/heads/ci/asc-pr126-verified-merge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Cancel superseded hosted compilation only
+        run: |
+          set -euo pipefail
+          old=49603013408
+          oldmeta=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$old")
+          test "$(jq -r .head_sha <<< "$oldmeta")" = 05efec1693b59c8ffcdf3f998423cc18f9b3faaa
+          test "$(jq -r .head_branch <<< "$oldmeta")" = paper/refine-benchmark-figures-3-5
+          test "$(jq -r .name <<< "$oldmeta")" = "Applied Soft Computing - compile active double-column manuscript"
+          if [ "$(jq -r .status <<< "$oldmeta")" != completed ]; then
+            gh api --method POST "repos/$GITHUB_REPOSITORY/actions/runs/$old/cancel" || {
+              test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$old" --jq .status)" = completed
+            }
+          fi
+      - name: Verify exact replacement compilation and publish commit
+        run: |
+          set -euo pipefail
+          run=49603370586
+          source=f566dea2517632f3de4d03cac7a093246b5e83f0
+          base=eeff78a856895ea75857d04cfe6f2fbf5a0114cf
+          pr=126
+          endpoint="repos/$GITHUB_REPOSITORY"
+          for n in $(seq 1 100); do
+            meta=$(gh api "$endpoint/actions/runs/$run")
+            test "$(jq -r .head_sha <<< "$meta")" = "$source"
+            test "$(jq -r .head_branch <<< "$meta")" = paper/refine-benchmark-figures-3-5
+            status=$(jq -r .status <<< "$meta")
+            echo "Exact build $run: $status"
+            if [ "$status" = completed ]; then
+              test "$(jq -r .conclusion <<< "$meta")" = success
+              break
+            fi
+            sleep 15
+          done
+          test "$status" = completed
+          gh api "$endpoint/actions/runs/$run/jobs" | jq -e '.jobs | any(.name=="compile" and .conclusion=="success" and (.steps | any(.name=="Publish compiled PDFs to the checked-out branch" and .conclusion=="success")))' >/dev/null
+          p=$(gh api "$endpoint/pulls/$pr")
+          if [ "$(jq -r .merged <<< "$p")" = true ]; then
+            echo "Already merged: $(jq -r .merge_commit_sha <<< "$p")"
+            exit 0
+          fi
+          test "$(jq -r .state <<< "$p")" = open
+          test "$(jq -r .draft <<< "$p")" = false
+          test "$(jq -r .base.ref <<< "$p")" = main
+          test "$(jq -r .base.sha <<< "$p")" = "$base"
+          test "$(jq -r .head.ref <<< "$p")" = paper/refine-benchmark-figures-3-5
+          head=$(jq -r .head.sha <<< "$p")
+          published=$(gh api "$endpoint/commits/$head")
+          test "$(jq -r '.parents[0].sha' <<< "$published")" = "$source"
+          test "$(jq -r '.commit.message' <<< "$published")" = "Publish verified manuscript figure and benchmark revisions"
+          jq -e '.files|any(.filename=="papers/applied-soft-computing/main.pdf")' <<< "$published"
+          jq -e '.files|any(.filename=="papers/applied-soft-computing/generated/snap-terminal.tex")' <<< "$published"
+          receipt() {
+            gh api "$endpoint/contents/papers/applied-soft-computing/generated/$1?ref=$head" --jq .content | base64 -d
+          }
+          receipt paper-palette-provenance.json | jq -e '.median_levels==[] and .wall_mean_levels==[25,50,75,95]'
+          receipt figure-placement.json | jq -e '.snap_completed_dashboard_link_verified==true'
+          receipt snap-summary-provenance.json | jq -e '.graphs==15 and .starts==1 and .reference_graphs==14 and .bootstrap==10000'
+          test "$(gh api "$endpoint/branches/main" --jq .commit.sha)" = "$base"
+          gh api --method PUT "$endpoint/pulls/$pr/merge" -f sha="$head" -f merge_method=merge | tee /tmp/merge.json
+          jq -e '.merged==true' /tmp/merge.json
+          echo "Merged verified PR126 into main."
