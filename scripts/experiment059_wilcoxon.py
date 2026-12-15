@@ -1,0 +1,98 @@
+"""Experiment059: paired graph-level exact signed-rank comparisons."""
+from pathlib import Path
+from itertools import combinations
+import csv,json,hashlib
+import numpy as np
+from scipy.stats import rankdata
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+ROOT=Path(__file__).resolve().parents[1]
+P=ROOT/"papers/applied-soft-computing"; G=P/"generated"
+S=ROOT/"results/snap/experiment058-rank100"
+OUT=ROOT/"results/experiment059-wilcoxon"; OUT.mkdir(parents=True,exist_ok=True)
+NAMES=["GW","KMeansNM","HS","CHS","PHS32","PHS96"]
+METHODS=["gw","kmeansnm","random-sweep","centroid-sweep","parallel-sweep32","parallel-sweep96"]
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def read(p):return json.loads(p.read_text())
+def csvread(p):
+    with p.open(newline="") as f:return list(csv.DictReader(f))
+def test(d):
+    d=np.round(np.asarray(d),10)
+    wins=int((d>0).sum());losses=int((d<0).sum());ties=int((d==0).sum())
+    d=d[d!=0]
+    if not len(d):return 0.,0.,1.,0.,wins,ties,losses
+    ranks=np.rint(2*rankdata(abs(d),method="average")).astype(int)
+    total=int(ranks.sum());pos=int(ranks[d>0].sum())
+    counts=[0]*(total+1);counts[0]=1
+    for rank in ranks:
+        rank=int(rank)
+        for k in range(total,rank-1,-1):counts[k]+=counts[k-rank]
+    assert sum(counts)==2**len(d)
+    p=sum(v for k,v in enumerate(counts) if abs(2*k-total)>=abs(2*pos-total))/2**len(d)
+    return pos/2,(total-pos)/2,p,(2*pos-total)/total,wins,ties,losses
+assert test([1,2,3])[2]==.25 and test([0,0])[2]==1 and test([1,-1])[2]==1 and test([1,1,1])[2]==.25
+gfile=G/"evaluations-curves.npz"
+assert sha(gfile)==read(G/"evaluation-dashboard-provenance.json")["source_npz_sha256"]
+with np.load(gfile,allow_pickle=False) as z:
+    g=z["graphmean"][:,:,-1].T.copy(); graphs=list(z["graphs"])
+assert g.shape==(71,6)
+table=csvread(G/"six-terminal-graphwise.csv")
+assert [r["graph"] for r in table]==graphs
+np.testing.assert_allclose(g,[[float(r[k]) for k in NAMES] for r in table],atol=1e-9,rtol=0)
+raw=S/"run-49432165957-1/e058-receipts-1/six-method-pilot/manifest.json"
+m=read(raw);d=read(S/"dashboard/manifest.json")
+assert sha(raw)==d["source_manifest_sha256"] and len(m["records"])==90 and not m["failures"]
+lookup={(r["graph"],r["method"]):r for r in m["records"]}
+assert len(lookup)==90 and all(r["start"]==0 and r["rank"]==100 for r in m["records"])
+sg=list(dict.fromkeys(r["graph"] for r in m["records"] if r["reference"] is not None))
+assert len(sg)==14
+s=np.array([[100*lookup[g,k]["best_cut"]/lookup[g,k]["reference"] for k in METHODS] for g in sg])
+allrows=[]
+for cohort,q,gg in [("G-set",g,graphs),("SNAP",s,sg)]:
+    rows=[]
+    for i,j in combinations(range(6),2):
+        delta=q[:,j]-q[:,i];wp,wm,p,e,w,t,l=test(delta)
+        rows.append(dict(cohort=cohort,A=NAMES[i],B=NAMES[j],n=len(gg),nonzero=w+l,Wplus=wp,Wminus=wm,p_raw=p,rank_biserial=e,mean_difference_pp=float(delta.mean()),median_difference_pp=float(np.median(delta)),wins=w,ties=t,losses=l))
+    running=0
+    for rank,i in enumerate(sorted(range(15),key=lambda i:rows[i]["p_raw"])):
+        running=max(running,min(1,(15-rank)*rows[i]["p_raw"]))
+        rows[i]["p_holm"]=running;rows[i]["reject_0_05"]=running<=.05
+    allrows+=rows
+with (OUT/"pairwise.csv").open("w",newline="") as f:
+    w=csv.DictWriter(f,fieldnames=list(allrows[0]));w.writeheader();w.writerows(allrows)
+with (OUT/"graphwise.csv").open("w",newline="") as f:
+    w=csv.writer(f);w.writerow(["cohort","graph",*NAMES])
+    for cohort,q,gg in [("G-set",g,graphs),("SNAP",s,sg)]:
+        for name,row in zip(gg,q):w.writerow([cohort,name,*row])
+lines=[]
+for cohort in ["G-set","SNAP"]:
+    rr=[r for r in allrows if r["cohort"]==cohort]
+    lines.append(f"{cohort}: {sum(r['reject_0_05'] for r in rr)} of 15 paired comparisons reject the null at Holm-adjusted 0.05.")
+    for a,b in [("GW","PHS96"),("HS","CHS"),("PHS32","PHS96")]:
+        r=next(x for x in rr if x["A"]==a and x["B"]==b);p=r["p_holm"]
+        ptext=(r"\("+f"{p:.3e}".split("e")[0]+r"\times10^{"+str(int(f"{p:.3e}".split("e")[1]))+"}"+r"\)") if p<.001 else f"{p:.3f}"
+        lines.append(f"{b} versus {a}: adjusted "+r"\(p\)="+ptext+f", rank-biserial effect {r['rank_biserial']:+.3f}.")
+(G/"wilcoxon-summary.tex").write_text(" ".join(lines)+"\n")
+palette=read(G/"paper-palette-provenance.json")["colors"]
+plt.rcParams.update({"font.family":"STIXGeneral","font.size":10,"pdf.fonttype":42,"axes.spines.top":False,"axes.spines.right":False})
+gw=G/"wall-curves.npz";sw=S/"dashboard/benchmark_wall_ns.npz"
+assert sha(gw)==read(G/"paper-palette-provenance.json")["source_hashes"]["papers/applied-soft-computing/generated/wall-curves.npz"]
+for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
+    with np.load(path,allow_pickle=False) as z:
+        x=z["grid"]/1e9 if cohort=="G-set" else z["x"];y=z["median"]
+        if cohort=="G-set":np.testing.assert_allclose(y,np.median(z["graphmedian"],axis=1),atol=1e-9,rtol=0)
+        else:np.testing.assert_allclose(y,np.median(z["quality"],axis=0),atol=1e-9,rtol=0)
+    keep=x>0
+    assert y.shape==(6,len(x)) and np.all(np.diff(x)>0)
+    fig,ax=plt.subplots(figsize=(4.2,2.65),layout="constrained")
+    for k,name in enumerate(NAMES):
+        ax.step(x[keep],y[k,keep],where="post",label=name,color=palette[name],lw=1.4)
+        np.testing.assert_array_equal(ax.lines[-1].get_ydata(),y[k,keep])
+    ax.set(xscale="log",xlabel="Elapsed rounding time (s)",ylabel="Median reference quality (%)",xlim=(x[keep][0],x[-1]))
+    ax.legend(ncol=3,loc="lower right",fontsize=8,frameon=False)
+    assert not ax.collections
+    for ext in ["pdf","png"]:fig.savefig(P/"figures"/(stem+"-seconds-median-log."+ext),dpi=300)
+    plt.close(fig)
+(OUT/"manifest.json").write_text(json.dumps(dict(gset_graphs=71,snap_graphs=14,gset_starts=30,snap_starts=1,pairs=30,zero_policy="discard after 10-decimal pp rounding",test="two-sided exact conditional sign permutation of average absolute ranks",adjustment="Holm per cohort",source_hashes={str(p.relative_to(ROOT)):sha(p) for p in [gfile,raw,gw,sw]},no_optimization=True),indent=2)+"\n")
+print("PASS E059: 30 signed-rank comparisons, two median plots")

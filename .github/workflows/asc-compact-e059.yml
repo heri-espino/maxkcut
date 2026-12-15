@@ -1,0 +1,66 @@
+name: ASC compact manuscript and Experiment059
+on:
+  push:
+    branches: [paper/compact-experiments-wilcoxon]
+    paths: ['.github/workflows/asc-compact-e059.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /papers/applied-soft-computing/
+            /scripts/experiment059_wilcoxon.py
+            /results/snap/experiment058-rank100/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install numpy==2.2.6 scipy==1.15.3 matplotlib==3.10.8
+          python scripts/experiment059_wilcoxon.py
+          python papers/applied-soft-computing/check_references.py
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-publishers texlive-fonts-recommended texlive-fonts-extra poppler-utils
+      - working-directory: papers/applied-soft-computing
+        run: |
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+          if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|There were undefined citations' main.log; then exit 1; fi
+          pdfinfo main.pdf
+          pdftotext main.pdf "$RUNNER_TEMP/manuscript.txt"
+          python - <<'PY'
+          import pathlib,re,os
+          s=" ".join((pathlib.Path(os.environ["RUNNER_TEMP"])/"manuscript.txt").read_text().split())
+          for phrase in ["Wilcoxon","Holm","7,965,932","100.259","95.952"]:assert phrase in s,phrase
+          tex=pathlib.Path("sections/11-computational-results.tex").read_text()
+          assert re.findall(r'\\includegraphics\[[^]]*\]\{([^}]+)\}',tex)==["figures/gset-seconds-median-log.pdf","figures/snap-seconds-median-log.pdf"]
+          PY
+          mkdir -p "$RUNNER_TEMP/rendered"
+          pdftoppm -r 100 -png main.pdf "$RUNNER_TEMP/rendered/page"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asc-compact-e059
+          path: |
+            papers/applied-soft-computing/main.pdf
+            papers/applied-soft-computing/main.log
+            papers/applied-soft-computing/figures/*-seconds-median-log.*
+            papers/applied-soft-computing/generated/wilcoxon-summary.tex
+            results/experiment059-wilcoxon/
+            ${{ runner.temp }}/rendered/
+      - name: Publish verified results
+        run: |
+          git fetch origin "$GITHUB_REF_NAME"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/*-seconds-median-log.* papers/applied-soft-computing/generated/wilcoxon-summary.tex results/experiment059-wilcoxon/
+          git diff --cached --quiet || git commit -m 'Publish compact ASC PDF and Experiment059 exact Wilcoxon results'
+          git push origin HEAD:"$GITHUB_REF"
