@@ -12,8 +12,67 @@ on:
 permissions:
   contents: write
 jobs:
-  compile:
+  figures:
     if: github.actor != 'github-actions[bot]'
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - name: Verify exact university runner
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          if ($env:RUNNER_NAME -ine 'action-runner-maxkut' -or $env:COMPUTERNAME -ine 'PCAG103A-15') { throw 'Wrong physical runner' }
+          Write-Host "Plot-only job on $env:COMPUTERNAME"
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/experiment059_wilcoxon.py
+            /papers/applied-soft-computing/generated/
+            /papers/applied-soft-computing/figures/
+            /results/snap/experiment058-rank100/dashboard/
+            /results/snap/experiment058-rank100/run-49432165957-1/e058-receipts-1/six-method-pilot/manifest.json
+            /results/experiment059-wilcoxon/
+          sparse-checkout-cone-mode: false
+      - name: Generate exact figures using isolated report environment
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cmd = Get-Command conda.exe -ErrorAction SilentlyContinue
+          $candidates = @()
+          if ($cmd) { $candidates += $cmd.Source }
+          foreach ($root in @("$env:USERPROFILE\miniforge3","$env:LOCALAPPDATA\miniforge3","$env:USERPROFILE\miniconda3","$env:LOCALAPPDATA\miniconda3","C:\ProgramData\miniconda3","C:\Miniconda3")) {
+            $candidates += Join-Path $root 'Scripts\conda.exe'
+          }
+          $conda = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $conda) { throw 'Conda not found' }
+          $envs = (& $conda env list --json | Out-String | ConvertFrom-Json).envs
+          $base = @($envs | Where-Object { (Split-Path $_ -Leaf) -in @('maxkcut-eva047','maxkcut-eva049','maxkcut-eva057','maxkcut-eva058') -and (Test-Path "$_\python.exe") }) | Select-Object -First 1
+          if (-not $base) { throw 'Existing numerical Python not found' }
+          $venv = Join-Path $env:RUNNER_TEMP "e059-report-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          & $conda run --no-capture-output --prefix $base python -m venv $venv
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated report venv failed' }
+          $python = Join-Path $venv 'Scripts\python.exe'
+          & $python -m pip install numpy==2.2.6 scipy==1.15.3 matplotlib==3.10.8
+          if ($LASTEXITCODE -ne 0) { throw 'Report dependencies failed' }
+          & $python -u scripts/experiment059_wilcoxon.py
+          if ($LASTEXITCODE -ne 0) { throw 'Report generation failed' }
+          git rev-parse HEAD | Set-Content -Encoding ascii e059-source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e059-vm-figures
+          path: |
+            e059-source-commit.txt
+            papers/applied-soft-computing/figures/*-seconds-median-log.*
+            papers/applied-soft-computing/generated/wilcoxon-summary.tex
+            results/experiment059-wilcoxon/
+          if-no-files-found: error
+  compile:
+    needs: figures
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -23,15 +82,29 @@ jobs:
           sparse-checkout: |
             /papers/applied-soft-computing/
             /scripts/experiment059_wilcoxon.py
-            /results/snap/experiment058-rank100/
             /results/experiment059-wilcoxon/
           sparse-checkout-cone-mode: false
-      - uses: actions/setup-python@v5
+      - uses: actions/download-artifact@v4
         with:
-          python-version: '3.12'
-      - run: |
-          pip install numpy==2.2.6 scipy==1.15.3 matplotlib==3.10.8
-          python scripts/experiment059_wilcoxon.py
+          name: e059-vm-figures
+          path: .
+      - name: Verify VM outputs and unchanged statistical data
+        run: |
+          set -euo pipefail
+          test "$(tr -d '\r\n' < e059-source-commit.txt)" = "$GITHUB_SHA"
+          python - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path("papers/applied-soft-computing/figures")
+          r=pathlib.Path("results/experiment059-wilcoxon")
+          for s in ("gset","snap"):
+              a=json.loads((r/(s+"-figure-style.json")).read_text())
+              assert a["data_unchanged"] and not a["minor_ticks"] and a["spine_offset_pt"]==5
+              for ext in ("pdf","png"):
+                  assert hashlib.sha256((p/(s+"-seconds-median-log."+ext)).read_bytes()).hexdigest()==a[ext+"_sha256"]
+          assert json.loads((r/"gset-figure-style.json").read_text())["xlim_seconds"]==[1e-5,10.]
+          assert json.loads((r/"gset-figure-style.json").read_text())["ylim_percent"]==[90.,98.]
+          assert json.loads((r/"snap-figure-style.json").read_text())["ylim_percent"]==[100.,100.25]
+          PY
           python papers/applied-soft-computing/check_references.py
       - run: |
           sudo apt-get update -qq

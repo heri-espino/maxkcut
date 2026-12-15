@@ -85,14 +85,55 @@ for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
         else:np.testing.assert_allclose(y,np.median(z["quality"],axis=0),atol=1e-9,rtol=0)
     keep=x>0
     assert y.shape==(6,len(x)) and np.all(np.diff(x)>0)
-    fig,ax=plt.subplots(figsize=(4.2,2.65),layout="constrained")
+    # Display limits only: retain original exact step paths and all source coordinates.
+    if cohort=="G-set":
+        xlim=(1e-5,1e1); ylim=(90.,98.)
+        xticks=10.**np.arange(-5,2); yticks=np.arange(90.,99.,2.)
+        yformat="%.0f"
+    else:
+        xlim=(float(x[keep][0]),float(x[-1])); ylim=(100.,100.25)
+        xticks=10.**np.arange(np.ceil(np.log10(xlim[0])),np.floor(np.log10(xlim[1]))+1)
+        yticks=np.linspace(100.,100.25,6); yformat="%.2f"
+    assert x[keep][0]<=xlim[0] and x[-1]>=xlim[1]
+    fig,ax=plt.subplots(figsize=(4.35,2.9))
+    fig.subplots_adjust(left=.20,right=.965,bottom=.23,top=.82)
     for k,name in enumerate(NAMES):
         ax.step(x[keep],y[k,keep],where="post",label=name,color=palette[name],lw=1.4)
+        np.testing.assert_array_equal(ax.lines[-1].get_xdata(),x[keep])
         np.testing.assert_array_equal(ax.lines[-1].get_ydata(),y[k,keep])
-    ax.set(xscale="log",xlabel="Elapsed rounding time (s)",ylabel="Median reference quality (%)",xlim=(x[keep][0],x[-1]))
-    ax.legend(ncol=3,loc="lower right",fontsize=8,frameon=False)
-    assert not ax.collections
+    ax.set(xscale="log",xlabel="Elapsed rounding time (s)",ylabel="Median reference quality (%)")
+    from matplotlib.ticker import FixedLocator,LogFormatterMathtext,NullLocator,FormatStrFormatter
+    ax.xaxis.set_major_locator(FixedLocator(xticks))
+    ax.xaxis.set_major_formatter(LogFormatterMathtext(base=10))
+    ax.xaxis.set_minor_locator(NullLocator())
+    ax.yaxis.set_major_locator(FixedLocator(yticks))
+    ax.yaxis.set_major_formatter(FormatStrFormatter(yformat))
+    ax.yaxis.set_minor_locator(NullLocator())
+    ax.set_xlim(*xlim);ax.set_ylim(*ylim)
+    ax.spines["left"].set_position(("outward",5))
+    ax.spines["bottom"].set_position(("outward",5))
+    ax.spines["left"].set_bounds(*ylim)
+    ax.spines["bottom"].set_bounds(*xlim)
+    for side in ("left","bottom"):ax.spines[side].set_linewidth(.8)
+    ax.tick_params(axis="both",which="major",direction="out",length=3.5,width=.8,pad=3,labelsize=9)
+    ax.xaxis.labelpad=5;ax.yaxis.labelpad=5
+    ax.grid(False)
+    leg=fig.legend(*ax.get_legend_handles_labels(),ncol=6,loc="upper center",
+        bbox_to_anchor=(.5,.975),fontsize=7.5,frameon=False,
+        handlelength=1.4,handletextpad=.4,columnspacing=.85,borderaxespad=0)
+    assert not ax.collections and len(ax.lines)==6
+    fig.canvas.draw()
+    renderer=fig.canvas.get_renderer()
+    assert leg.get_window_extent(renderer).y0>ax.get_window_extent(renderer).y1
+    assert np.array_equal(ax.get_xticks(),xticks) and len(ax.xaxis.get_minorticklocs())==0
+    assert np.allclose(ax.get_xlim(),xlim) and np.allclose(ax.get_ylim(),ylim)
     for ext in ["pdf","png"]:fig.savefig(P/"figures"/(stem+"-seconds-median-log."+ext),dpi=300)
+    receipt={"source_sha256":sha(path),"xlim_seconds":list(xlim),"ylim_percent":list(ylim),
+        "xticks_seconds":xticks.tolist(),"yticks_percent":yticks.tolist(),"legend":"top outside, single row",
+        "spine_offset_pt":5,"minor_ticks":False,"source_points":len(x),"plotted_positive_points":int(keep.sum()),
+        "data_unchanged":True,"pdf_sha256":sha(P/"figures"/(stem+"-seconds-median-log.pdf")),
+        "png_sha256":sha(P/"figures"/(stem+"-seconds-median-log.png"))}
+    (OUT/(stem+"-figure-style.json")).write_text(json.dumps(receipt,indent=2)+"\n")
     plt.close(fig)
 (OUT/"manifest.json").write_text(json.dumps(dict(gset_graphs=71,snap_graphs=14,gset_starts=30,snap_starts=1,pairs=30,zero_policy="discard after 10-decimal pp rounding",test="two-sided exact conditional sign permutation of average absolute ranks",adjustment="Holm per cohort",source_hashes={str(p.relative_to(ROOT)):sha(p) for p in [gfile,raw,gw,sw]},no_optimization=True),indent=2)+"\n")
 print("PASS E059: 30 signed-rank comparisons, two median plots")

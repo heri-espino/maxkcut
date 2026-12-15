@@ -4,3 +4,6 @@ Compare the six terminal rounding policies without rerunning EVA or rounding. Us
 
 ## Publication repair
 Run 49641536054 successfully computed all 30 tests, generated the two median plots, compiled a 15-page PDF and uploaded artifact 16927697319. Only git add failed because E059 results lay outside the sparse-checkout paths. Add the output directory explicitly and use git add --sparse; preserve the SHA guard. Keep the hosted runner (no VM contention). Upon merge, the compact workflow becomes the active main manuscript build; retain the older full-figure workflow for its historical branches only. No numerical input or manuscript source changed in this repair.
+
+**Author figure revision (2026-12-15):** G-set display x=[1e-5,10] s, y=[90,98]%; SNAP original positive elapsed domain, y=[100,100.25]%. Only major decade ticks, no minor ticks; external single-row legend and 5 pt outward left/bottom spines. Preserve all source coordinates, medians and statistics; crop display only. Generate vector PDFs and 300-dpi PNGs on PCAG103A-15 using isolated temporary venv; hosted Linux compiles manuscript from exact VM artifacts. No factor or rounding recomputation. Figure-style JSON receipts record limits, hashes and source identity. No merge.
+
