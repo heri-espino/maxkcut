@@ -11,6 +11,8 @@ concurrency:
   cancel-in-progress: false
 jobs:
   diagnostic:
+    outputs:
+      artifact_id: ${{ steps.receipts.outputs.artifact-id }}
     if: github.ref == 'refs/heads/experiment060-rounding-timing-audit'
     runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
     timeout-minutes: 20
@@ -56,11 +58,17 @@ jobs:
           $out = Join-Path $env:RUNNER_TEMP "e060-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           New-Item -ItemType Directory -Force -Path $out | Out-Null
           Add-Content $env:GITHUB_ENV "E060_OUT=$out"
+          @{run=$env:GITHUB_RUN_ID; source=$env:GITHUB_SHA; machine=$env:COMPUTERNAME; status="started"} | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $out "execution-status.json")
           & $conda run --no-capture-output --prefix $prefix python -m py_compile scripts/experiment060_rounding_timing.py
           if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment060_rounding_timing.py test --archive $archive --out $out
+          if ($LASTEXITCODE -ne 0) { throw "Checkpoint smoke test failed" }
           & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment060_rounding_timing.py run --archive $archive --out $out
-          if ($LASTEXITCODE -ne 0) { throw 'Diagnostic failed; preserve partial data' }
+          $exitCode = $LASTEXITCODE
+          @{run=$env:GITHUB_RUN_ID; source=$env:GITHUB_SHA; machine=$env:COMPUTERNAME; exit_code=$exitCode} | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $out 'execution-status.json')
+          if ($exitCode -ne 0) { throw 'Diagnostic failed; preserve partial data' }
       - uses: actions/upload-artifact@v4
+        id: receipts
         if: always() && env.E060_OUT != ''
         with:
           name: e060-timing
@@ -68,7 +76,7 @@ jobs:
           if-no-files-found: warn
   publish:
     needs: diagnostic
-    if: ${{ !cancelled() && needs.diagnostic.result != 'skipped' }}
+    if: ${{ !cancelled() && needs.diagnostic.outputs.artifact_id != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

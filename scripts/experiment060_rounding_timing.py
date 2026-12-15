@@ -153,7 +153,7 @@ def run_arm(archive,out,method,mode,repeat):
         initial=(project(y,normal)>0).astype(np.uint8)
         initial_cut=score(a.indptr,a.indices,a.data,initial)
         assert initial_cut==old["initial_cut"]==expected["cut"][0]
-        key={"protocol":"E060","graph":GRAPH,"method":method,"mode":mode,"repeat":repeat}
+        key={"protocol":"E060","graph":GRAPH,"start":0,"method":method,"mode":mode,"repeat":repeat}
         real_warm=0;warm_scan={}
         with tempfile.TemporaryDirectory(prefix="e060-",dir=out) as tmp:
             tmp=Path(tmp)
@@ -181,6 +181,20 @@ def run_arm(archive,out,method,mode,repeat):
             np.savez_compressed(prefix.with_suffix(".npz"),**{k:data[k] for k in ("cut","best","wall_ns","cpu_ns","directions","intervals")})
             write(prefix.with_suffix(".json"),row)
             print(json.dumps({k:row[k] for k in ("method","mode","repeat","scan_ns","first_round_ns","first_improvement_ns","total_ns")}),flush=True)
+def smoke_test():
+    # Exercise the actual checkpoint/log path, not just Python syntax.
+    a=sparse.csr_matrix(np.array([[0.,1.],[1.,0.]]))
+    y=np.eye(2,dtype=np.float64);normal=unit(np.ones(2))
+    initial=np.ones(2,dtype=np.uint8)
+    key={"protocol":"E060-smoke","graph":"toy","start":0}
+    with tempfile.TemporaryDirectory() as tmp:
+        for mode in MODES:
+            stats={}
+            data=timed_path(a,y,None,normal,initial,0.,"gw",[2026,58,4,0,1],key,Path(tmp)/(mode+".npz"),SETTINGS,test_rounds=1,mode=mode,scan_stats=stats)
+            audit(data,a,0.)
+            assert len(data["cut"])==2 and stats["certification_ns"]>=0
+    print("PASS E060 checkpoint and metadata smoke test",flush=True)
+
 def campaign(archive,out):
     out.mkdir(parents=True,exist_ok=True)
     # Reverse order on replicate 2; each arm in separate Python process.
@@ -211,6 +225,7 @@ def campaign(archive,out):
     (out/"README.md").write_text("\n".join(lines)+"\n",encoding="utf8")
     print("PASS 12 exact historical prefixes",flush=True)
 if __name__=="__main__":
-    p=argparse.ArgumentParser();p.add_argument("command",choices=["run","arm"]);p.add_argument("--archive",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--method",choices=METHODS);p.add_argument("--mode",choices=MODES);p.add_argument("--repeat",type=int);a=p.parse_args()
-    if a.command=="run":campaign(a.archive,a.out)
+    p=argparse.ArgumentParser();p.add_argument("command",choices=["run","arm","test"]);p.add_argument("--archive",type=Path,required=True);p.add_argument("--out",type=Path,required=True);p.add_argument("--method",choices=METHODS);p.add_argument("--mode",choices=MODES);p.add_argument("--repeat",type=int);a=p.parse_args()
+    if a.command=="test":smoke_test()
+    elif a.command=="run":campaign(a.archive,a.out)
     else:run_arm(a.archive,a.out,a.method,a.mode,a.repeat)
