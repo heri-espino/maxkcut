@@ -1,7 +1,7 @@
 name: Applied Soft Computing - compile active double-column manuscript
 on:
   push:
-    branches: [main, paper/refine-benchmark-figures-3-5]
+    branches: [main, paper/refine-benchmark-figures-3-5, paper/snap-gset-harmonized-results]
     paths:
       - '.github/workflows/compile-applied-soft-computing-e056.yml'
       - 'papers/applied-soft-computing/main.tex'
@@ -17,6 +17,8 @@ on:
       - 'papers/applied-soft-computing/verify_reference_normalization.py'
       - 'papers/applied-soft-computing/supplementary/gset-reference-values.csv'
       - 'papers/applied-soft-computing/build_snap_summary.py'
+      - 'papers/applied-soft-computing/build_snap_harmonized.py'
+      - 'papers/applied-soft-computing/supplementary/snap-eva-table3-reference.csv'
   workflow_dispatch:
 permissions:
   contents: write
@@ -63,6 +65,7 @@ jobs:
           python papers/applied-soft-computing/restyle_manuscript_figures.py
           python papers/applied-soft-computing/plot_evaluation_dashboards.py --verify-only
           python papers/applied-soft-computing/build_snap_summary.py
+          python papers/applied-soft-computing/build_snap_harmonized.py
       - name: Install LaTeX and rendering tools
         run: |
           sudo apt-get update -qq
@@ -91,6 +94,9 @@ jobs:
               assert url in links, f"missing reference normalization hyperlink: {url}"
           assert "https://github.com/heri-espino/maxkcut/blob/c822fe9946aaa7e6e77054c55215fa23a99d2aa5/results/snap/experiment058-rank100/dashboard/dashboard.pdf" in links, "missing completed SNAP dashboard hyperlink"
           assert "Large-network SNAP/DIMACS10 results" in normalized and "100.259" in normalized and "90 trajectories" in normalized
+          assert "Comparison with the published EVA cuts" in normalized and "7,965,932" in normalized and "7,912,861" in normalized
+          for p in ('snap-pairs.tex','snap-budgets.tex','snap-resources.tex','snap-eva-reference.tex','snap-harmonized-provenance.json'):
+              assert pathlib.Path('generated',p).is_file()
           for url in ("https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-mean/Experiment038_iterations_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/iterations-median/Experiment038_iterations_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-mean/Experiment038_seconds_mean_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/seconds-median/Experiment038_seconds_median_Six_Method_Dashboard.pdf", "https://github.com/heri-espino/maxkcut/blob/5c6f439b6faa67ebf3e43565657e854edf26ef37/results/gset/experiment038-patience300/full/refined/six-methods/comparisons/Experiment038_Six_Method_Comparisons.pdf"):
               assert url in links, f"missing PDF hyperlink: {url}"
           for heading in ("Terminal cut quality","Convergence under common evaluation budgets","Elapsed-time and computational resource comparisons"):
@@ -204,7 +210,7 @@ jobs:
             papers/applied-soft-computing/figures/e056-interim-10m-paper-palette.*
             ${{ runner.temp }}/rendered/
       - name: Publish compiled PDFs to the checked-out branch
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/paper/refine-benchmark-figures-3-5'
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/paper/refine-benchmark-figures-3-5' || github.ref == 'refs/heads/paper/snap-gset-harmonized-results'
         run: |
           git fetch origin "$GITHUB_REF_NAME"
           test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
@@ -216,5 +222,6 @@ jobs:
           git add -f papers/applied-soft-computing/generated/paper-palette-provenance.json papers/applied-soft-computing/figures/six-wall-* papers/applied-soft-computing/figures/six-cpu-* papers/applied-soft-computing/figures/six-rounds-* papers/applied-soft-computing/figures/e056-interim-10m-paper-palette.*
           git add -f papers/applied-soft-computing/generated/*-median-dispersion.npz papers/applied-soft-computing/generated/wall-mean-bootstrap-fan.npz papers/applied-soft-computing/generated/reference-normalization-provenance.json
           git add -f papers/applied-soft-computing/generated/snap-terminal.tex papers/applied-soft-computing/generated/snap-summary-provenance.json
+          git add -f papers/applied-soft-computing/generated/snap-*.tex papers/applied-soft-computing/generated/snap-harmonized-provenance.json papers/applied-soft-computing/figures/snap-*.pdf papers/applied-soft-computing/figures/snap-*.png
           git diff --cached --quiet || git commit -m "Publish verified manuscript figure and benchmark revisions"
           git push origin HEAD:"$GITHUB_REF"
