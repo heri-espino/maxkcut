@@ -1,0 +1,122 @@
+name: Experiment053 - G1 global hyperplane search
+on:
+  push:
+    branches: [experiment053-g1-global-hyperplane]
+    paths: ['.github/workflows/experiment053-g1-global-hyperplane.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment053-g1-global-hyperplane
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      PYTHONPATH: src:scripts
+      OPENBLAS_NUM_THREADS: '1'
+      NUMBA_NUM_THREADS: '2'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'numpy>=1.26,<2.4' 'scipy>=1.12,<2' 'numba>=0.61,<0.69' threadpoolctl
+      - run: python -u scripts/experiment053_g1_global.py --test
+  compute:
+    needs: validate
+    runs-on: [self-hosted, Windows, X64, pcag103a-13]
+    timeout-minutes: 350
+    steps:
+      - name: Guard designated runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          if ($env:RUNNER_NAME -ine 'PCAG103A-13' -or $env:COMPUTERNAME -ine 'PCAG103A-13') { throw 'Wrong runner' }
+          if ($env:GITHUB_WORKSPACE -eq 'C:\Users\175199\maxkcut') { throw 'Refusing research checkout' }
+          $active=Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[2345]' }
+          if ($active) { throw 'Another research process is active' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /data/G1.txt
+            /documents/presentations/data/experiment025_gset_reference_snapshot_2026-11-05.csv
+            /results/gset/experiment021-complete-71-gset/inventory.json
+            /results/gset/experiment002-eva/cases/G1.json
+            /results/gset/experiment002-eva/factors/G1.npz
+          sparse-checkout-cone-mode: false
+      - name: Reuse frozen factor and measure all methods
+        shell: powershell
+        run: |
+          $ErrorActionPreference='Stop'
+          $prefix=$null
+          $candidates=@($env:MAXKCUT_CONDA_PREFIX,$env:CONDA_PREFIX,"$env:LOCALAPPDATA\miniconda3\envs\maxkcut","$env:USERPROFILE\miniconda3\envs\maxkcut",'C:\ProgramData\miniconda3\envs\maxkcut',"$env:USERPROFILE\miniforge3\envs\maxkcut")
+          if (Get-Command conda -ErrorAction SilentlyContinue) {
+            $candidates+=@((& conda env list --json | Out-String | ConvertFrom-Json).envs)
+          }
+          foreach ($p in $candidates) {
+            if ($p -and (Split-Path $p -Leaf) -in @('maxkcut','maxkcut-eva047') -and (Test-Path (Join-Path $p 'python.exe'))) { $prefix=$p;break }
+          }
+          if (-not $prefix) { throw 'Existing Conda environment unavailable' }
+          $env:CONDA_PREFIX=$prefix
+          foreach ($part in @('Library\mingw-w64\bin','Library\usr\bin','Library\bin','Scripts','')) {
+            $p=Join-Path $prefix $part
+            if (Test-Path $p) { $env:PATH="$p;$env:PATH" }
+          }
+          $env:PYTHONPATH="$PWD\src;$PWD\scripts"
+          $env:NUMBA_NUM_THREADS=[string][Math]::Min(16,[Environment]::ProcessorCount)
+          $env:OPENBLAS_NUM_THREADS='1';$env:MKL_NUM_THREADS='1';$env:OMP_NUM_THREADS='1'
+          $archive=Join-Path $env:USERPROFILE 'maxkcut-archives\experiment053\g1-original-factor-v1'
+          $out=Join-Path $env:RUNNER_TEMP "e053-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E053_OUT=$out"
+          $python=Join-Path $prefix 'python.exe'
+          & $python -u scripts/experiment053_g1_global.py --test
+          if ($LASTEXITCODE -ne 0) { throw 'Preflight failed' }
+          & $python -u scripts/experiment053_g1_global.py --out $out --archive $archive --starts 30 --global-seconds 7200
+          if ($LASTEXITCODE -ne 0) { throw 'Numerical run incomplete; local checkpoints retained' }
+      - uses: actions/upload-artifact@v4
+        if: ${{ always() && env.E053_OUT != '' }}
+        with:
+          name: e053-g1-global-results
+          path: ${{ env.E053_OUT }}/
+          if-no-files-found: warn
+          retention-days: 90
+  publish:
+    needs: compute
+    if: ${{ always() && !cancelled() && needs.compute.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment053-g1-global-hyperplane
+          lfs: false
+          sparse-checkout: |
+            /notes/experiments/
+            /results/gset/experiment053-g1-global-hyperplane/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: e053-g1-global-results
+          path: ${{ runner.temp }}/e053
+      - run: |
+          set -euo pipefail
+          target="results/gset/experiment053-g1-global-hyperplane/run-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          mkdir -p "$target"
+          cp -a "$RUNNER_TEMP/e053/." "$target/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$target"
+          git diff --cached --quiet || git commit -m "Archive Experiment053 G1 measured cuts and global search diagnostics"
+          git push origin HEAD:experiment053-g1-global-hyperplane
