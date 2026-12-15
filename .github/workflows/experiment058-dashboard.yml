@@ -1,0 +1,63 @@
+name: Experiment058 - Six-method SNAP dashboard
+on:
+  push:
+    branches: [experiment058-snap-rank100]
+    paths: ['.github/workflows/experiment058-dashboard.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment058-report-only
+  cancel-in-progress: false
+jobs:
+  dashboard:
+    if: github.ref == 'refs/heads/experiment058-snap-rank100'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /scripts/experiment058_dashboard.py
+            /results/snap/experiment058-rank100/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.3.5 matplotlib==3.10.8 pymupdf==1.26.7
+      - name: Build from frozen numerical receipts
+        run: |
+          set -euo pipefail
+          OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u scripts/experiment058_dashboard.py --source results/snap/experiment058-rank100/run-49432165957-1/e058-receipts-1 --output results/snap/experiment058-rank100/dashboard
+      - name: Verify 26 rendered pages and save previews
+        run: |
+          rm -f results/snap/experiment058-rank100/dashboard/preview-*.png
+          python - <<'PY'
+          import pymupdf, pathlib, json, hashlib
+          p=pathlib.Path('results/snap/experiment058-rank100/dashboard')
+          m=json.loads((p/'manifest.json').read_text())
+          assert m['trajectories']==90 and m['eva_solves']==17
+          assert hashlib.sha256((p/'dashboard.pdf').read_bytes()).hexdigest()==m['pdf_sha256']
+          with pymupdf.open(p/'dashboard.pdf') as d:
+              assert len(d)==26, len(d)
+              for i,page in enumerate(d):
+                  assert len(page.get_text())>100, i
+                  pix=page.get_pixmap(matrix=pymupdf.Matrix(.85,.85),alpha=False)
+                  if i in (0,1,4,5,8,9,24,25):
+                      pix.save(p/f'preview-{i+1:02d}.png')
+              print(f'PASS {len(d)} pages rendered; exact input checks and PDF hash verified')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experiment058-six-method-dashboard
+          path: results/snap/experiment058-rank100/dashboard/
+          if-no-files-found: error
+      - name: Publish dashboard only
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f -- results/snap/experiment058-rank100/dashboard/
+          git diff --cached --quiet || git commit -m "Experiment058: publish verified six-method dashboard and numerical tables"
+          git push origin HEAD:experiment058-snap-rank100
