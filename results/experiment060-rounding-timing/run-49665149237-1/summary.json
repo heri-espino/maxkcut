@@ -1,0 +1,70 @@
+{
+  "graph": "amazon",
+  "methods": [
+    "gw",
+    "random-sweep"
+  ],
+  "conditions": [
+    "original",
+    "preflight_outside",
+    "real_graph_warm"
+  ],
+  "repeats": 2,
+  "rounds": 10,
+  "trajectories": 12,
+  "source_run": 49432165957,
+  "exact_historical_prefix": true,
+  "source_sha256": "f975625b5c58c60f77447d6da04ad863972c36cd3206d521b66fdb888da2119b",
+  "historical_driver_sha256": "6a31e6e03d23f729c92ffe8045813012e18b8f9163f0d5b1df701d4a9f91f1af",
+  "summaries": [
+    {
+      "method": "gw",
+      "mode": "original",
+      "scan_ms": 0.98315,
+      "first_round_ms": 28.10305,
+      "ten_round_ms": 242.6867,
+      "first_improvement_ms": 28.10305
+    },
+    {
+      "method": "gw",
+      "mode": "preflight_outside",
+      "scan_ms": 0.96095,
+      "first_round_ms": 28.7061,
+      "ten_round_ms": 249.067,
+      "first_improvement_ms": 28.7061
+    },
+    {
+      "method": "gw",
+      "mode": "real_graph_warm",
+      "scan_ms": 0.9216,
+      "first_round_ms": 29.7971,
+      "ten_round_ms": 248.11185,
+      "first_improvement_ms": 29.7971
+    },
+    {
+      "method": "random-sweep",
+      "mode": "original",
+      "scan_ms": 0.94835,
+      "first_round_ms": 130.9065,
+      "ten_round_ms": 1261.0943,
+      "first_improvement_ms": 130.9065
+    },
+    {
+      "method": "random-sweep",
+      "mode": "preflight_outside",
+      "scan_ms": 0.88635,
+      "first_round_ms": 128.66185,
+      "ten_round_ms": 1269.5438,
+      "first_improvement_ms": 128.66185
+    },
+    {
+      "method": "random-sweep",
+      "mode": "real_graph_warm",
+      "scan_ms": 0.943,
+      "first_round_ms": 134.63525,
+      "ten_round_ms": 1281.3724,
+      "first_improvement_ms": 134.63525
+    }
+  ],
+  "caveat": "One graph and one fixed initialization; process caches may persist, timings noisy; no cross-cohort speedup inference."
+}

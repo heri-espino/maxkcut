@@ -1,0 +1,104 @@
+name: Experiment060 - one-graph rounding clock diagnostic
+on:
+  push:
+    branches: [experiment060-rounding-timing-audit]
+    paths: ['.github/workflows/experiment060-rounding-timing.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: experiment060-rounding-timing
+  cancel-in-progress: false
+jobs:
+  diagnostic:
+    outputs:
+      artifact_id: ${{ steps.receipts.outputs.artifact-id }}
+    if: github.ref == 'refs/heads/experiment060-rounding-timing-audit'
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 20
+    steps:
+      - name: Verify runner and protect other computations
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ($env:RUNNER_NAME -ine 'action-runner-maxkut' -or $env:COMPUTERNAME -ine 'PCAG103A-15') { throw 'Wrong runner' }
+          $active = @(Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('python.exe','pythonw.exe') -and $_.CommandLine -match 'maxkcut|experiment0[23456]' })
+          if ($active.Count -gt 0) { throw 'Other numerical process present; preserve its work' }
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /src/
+            /scripts/
+            /configs/
+            /results/snap/experiment058-rank100/run-49432165957-1/e058-receipts-1/amazon/p100/result.json
+            /results/snap/experiment058-rank100/run-49432165957-1/e058-receipts-1/six-method-pilot/manifest.json
+            /results/snap/experiment058-rank100/run-49432165957-1/e058-receipts-1/six-method-pilot/amazon-00-gw.npz
+            /results/snap/experiment058-rank100/run-49432165957-1/e058-receipts-1/six-method-pilot/amazon-00-random-sweep.npz
+          sparse-checkout-cone-mode: false
+      - name: Run bounded diagnostic using existing environment
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cmd = Get-Command conda.exe -ErrorAction SilentlyContinue
+          $candidates = @()
+          if ($cmd) { $candidates += $cmd.Source }
+          foreach ($root in @("$env:USERPROFILE\miniforge3","$env:LOCALAPPDATA\miniforge3","$env:USERPROFILE\miniconda3","$env:LOCALAPPDATA\miniconda3","C:\ProgramData\miniconda3","C:\Miniconda3")) {
+            $candidates += Join-Path $root 'Scripts\conda.exe'
+          }
+          $conda = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $conda) { throw 'Conda not found' }
+          $envs = (& $conda env list --json | Out-String | ConvertFrom-Json).envs
+          $prefix = @($envs | Where-Object { (Split-Path $_ -Leaf) -in @('maxkcut-eva047','maxkcut-eva049','maxkcut-eva057','maxkcut-eva058') -and (Test-Path "$_\python.exe") }) | Select-Object -First 1
+          if (-not $prefix) { throw 'Existing E058 environment not found; no installs' }
+          $env:PYTHONPATH = "$PWD\src;$PWD\scripts"
+          $env:OPENBLAS_NUM_THREADS='1'; $env:MKL_NUM_THREADS='1'; $env:OMP_NUM_THREADS='1'; $env:NUMBA_NUM_THREADS='32'
+          $archive = Join-Path $env:USERPROFILE 'maxkcut-archives\experiment058\snap-rank100-v1-pcag15'
+          $out = Join-Path $env:RUNNER_TEMP "e060-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          New-Item -ItemType Directory -Force -Path $out | Out-Null
+          Add-Content $env:GITHUB_ENV "E060_OUT=$out"
+          @{run=$env:GITHUB_RUN_ID; source=$env:GITHUB_SHA; machine=$env:COMPUTERNAME; status="started"} | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $out "execution-status.json")
+          & $conda run --no-capture-output --prefix $prefix python -m py_compile scripts/experiment060_rounding_timing.py
+          if ($LASTEXITCODE -ne 0) { throw 'Compilation failed' }
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment060_rounding_timing.py test --archive $archive --out $out
+          if ($LASTEXITCODE -ne 0) { throw "Checkpoint smoke test failed" }
+          & $conda run --no-capture-output --prefix $prefix python -u scripts/experiment060_rounding_timing.py run --archive $archive --out $out
+          $exitCode = $LASTEXITCODE
+          @{run=$env:GITHUB_RUN_ID; source=$env:GITHUB_SHA; machine=$env:COMPUTERNAME; exit_code=$exitCode} | ConvertTo-Json | Set-Content -Encoding UTF8 (Join-Path $out 'execution-status.json')
+          if ($exitCode -ne 0) { throw 'Diagnostic failed; preserve partial data' }
+      - uses: actions/upload-artifact@v4
+        id: receipts
+        if: always() && env.E060_OUT != ''
+        with:
+          name: e060-timing
+          path: ${{ env.E060_OUT }}/
+          if-no-files-found: warn
+  publish:
+    needs: diagnostic
+    if: ${{ !cancelled() && needs.diagnostic.outputs.artifact_id != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: experiment060-rounding-timing-audit
+          lfs: false
+          sparse-checkout: |
+            /results/experiment060-rounding-timing/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: e060-timing
+          path: receipts
+      - name: Preserve numerical results
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          dest="results/experiment060-rounding-timing/run-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          mkdir -p "$dest"
+          cp -a receipts/. "$dest/"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --sparse -f "$dest"
+          git diff --cached --quiet || git commit -m "E060: preserve bounded timing diagnostic results"
+          git push origin HEAD:experiment060-rounding-timing-audit
