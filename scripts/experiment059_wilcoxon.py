@@ -86,13 +86,15 @@ for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
     keep=x>0
     assert y.shape==(6,len(x)) and np.all(np.diff(x)>0)
     # Display limits only: retain original exact step paths and all source coordinates.
-    xlim=(1e-5,1000.)
-    xticks=10.**np.arange(-5,4,2)
     if cohort=="G-set":
+        xlim=(1e-5,10.)
+        xticks=10.**np.arange(-5,2)
         ylim=(90.,98.)
         yticks=np.arange(90.,99.,2.)
         yformat="%.0f"
     else:
+        xlim=(.1,1000.)
+        xticks=10.**np.arange(-1,4)
         ylim=(100.,100.25)
         yticks=np.linspace(100.,100.25,6); yformat="%.2f"
     assert x[0]==0 and np.all(y[:,0]==y[0,0])
@@ -103,7 +105,8 @@ for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
     px=np.r_[xlim[0],x[keep]] if anchor else x[keep]
     py=np.column_stack((y[:,0],y[:,keep])) if anchor else y[:,keep]
     extend=x[-1]<xlim[1]
-    if cohort=="SNAP":assert not extend
+    # Both author-selected windows end inside their archived reporting horizons.
+    assert not extend and not anchor
     fig,ax=plt.subplots(figsize=(4.35,2.9))
     fig.subplots_adjust(left=.20,right=.965,bottom=.23,top=.82)
     for k,name in enumerate(NAMES):
