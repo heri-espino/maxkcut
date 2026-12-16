@@ -78,7 +78,10 @@ palette=read(G/"paper-palette-provenance.json")["colors"]
 plt.rcParams.update({"font.family":"STIXGeneral","font.size":10,"pdf.fonttype":42,"axes.spines.top":False,"axes.spines.right":False})
 gw=G/"wall-curves.npz";sw=S/"dashboard/benchmark_wall_ns.npz"
 assert sha(gw)==read(G/"paper-palette-provenance.json")["source_hashes"]["papers/applied-soft-computing/generated/wall-curves.npz"]
-for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
+dashboard,dashboard_axes=plt.subplots(1,2,figsize=(6.48,2.55))
+dashboard.subplots_adjust(left=.115,right=.975,bottom=.235,top=.76,wspace=.40)
+dashboard_receipts={}
+for panel,(cohort,path,stem) in enumerate([("G-set",gw,"gset"),("SNAP",sw,"snap")]):
     with np.load(path,allow_pickle=False) as z:
         x=z["grid"]/1e9 if cohort=="G-set" else z["x"];y=z["median"]
         if cohort=="G-set":np.testing.assert_allclose(y,np.median(z["graphmedian"],axis=1),atol=1e-9,rtol=0)
@@ -109,31 +112,39 @@ for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
     assert not extend and not anchor
     fig,ax=plt.subplots(figsize=(4.35,2.9))
     fig.subplots_adjust(left=.20,right=.965,bottom=.23,top=.82)
-    for k,name in enumerate(NAMES):
-        ax.step(px,py[k],where="post",label=name,color=palette[name],lw=1.4)
-        np.testing.assert_array_equal(ax.lines[-1].get_xdata()[int(anchor):],x[keep])
-        np.testing.assert_array_equal(ax.lines[-1].get_ydata()[int(anchor):],y[k,keep])
-    if extend:
+    def draw_axis(ax):
         for k,name in enumerate(NAMES):
-            ax.plot([x[-1],xlim[1]],[y[k,-1]]*2,color=palette[name],lw=1.4,linestyle=(0,(3,2)),alpha=.9)
-        ax.text(.98,.04,"Dashed: retained final incumbent",transform=ax.transAxes,ha="right",va="bottom",fontsize=7,color=".35")
-    ax.set(xscale="log",xlabel="Elapsed rounding time (s)",ylabel="Median reference quality (%)")
-    from matplotlib.ticker import FixedLocator,LogFormatterMathtext,NullLocator,FormatStrFormatter
-    ax.xaxis.set_major_locator(FixedLocator(xticks))
-    ax.xaxis.set_major_formatter(LogFormatterMathtext(base=10))
-    ax.xaxis.set_minor_locator(NullLocator())
-    ax.yaxis.set_major_locator(FixedLocator(yticks))
-    ax.yaxis.set_major_formatter(FormatStrFormatter(yformat))
-    ax.yaxis.set_minor_locator(NullLocator())
-    ax.set_xlim(*xlim);ax.set_ylim(*ylim)
-    ax.spines["left"].set_position(("outward",5))
-    ax.spines["bottom"].set_position(("outward",5))
-    ax.spines["left"].set_bounds(*ylim)
-    ax.spines["bottom"].set_bounds(*xlim)
-    for side in ("left","bottom"):ax.spines[side].set_linewidth(.8)
-    ax.tick_params(axis="both",which="major",direction="out",length=3.5,width=.8,pad=3,labelsize=9)
-    ax.xaxis.labelpad=5;ax.yaxis.labelpad=5
-    ax.grid(False)
+            ax.step(px,py[k],where="post",label=name,color=palette[name],lw=1.4)
+            np.testing.assert_array_equal(ax.lines[-1].get_xdata()[int(anchor):],x[keep])
+            np.testing.assert_array_equal(ax.lines[-1].get_ydata()[int(anchor):],y[k,keep])
+        if extend:
+            for k,name in enumerate(NAMES):
+                ax.plot([x[-1],xlim[1]],[y[k,-1]]*2,color=palette[name],lw=1.4,linestyle=(0,(3,2)),alpha=.9)
+            ax.text(.98,.04,"Dashed: retained final incumbent",transform=ax.transAxes,ha="right",va="bottom",fontsize=7,color=".35")
+        ax.set(xscale="log",xlabel="Elapsed rounding time (s)",ylabel="Median reference quality (%)")
+        from matplotlib.ticker import FixedLocator,LogFormatterMathtext,NullLocator,FormatStrFormatter
+        ax.xaxis.set_major_locator(FixedLocator(xticks))
+        ax.xaxis.set_major_formatter(LogFormatterMathtext(base=10))
+        ax.xaxis.set_minor_locator(NullLocator())
+        ax.yaxis.set_major_locator(FixedLocator(yticks))
+        ax.yaxis.set_major_formatter(FormatStrFormatter(yformat))
+        ax.yaxis.set_minor_locator(NullLocator())
+        ax.set_xlim(*xlim);ax.set_ylim(*ylim)
+        ax.spines["left"].set_position(("outward",5))
+        ax.spines["bottom"].set_position(("outward",5))
+        ax.spines["left"].set_bounds(*ylim)
+        ax.spines["bottom"].set_bounds(*xlim)
+        for side in ("left","bottom"):ax.spines[side].set_linewidth(.8)
+        ax.tick_params(axis="both",which="major",direction="out",length=3.5,width=.8,pad=3,labelsize=9)
+        ax.xaxis.labelpad=5;ax.yaxis.labelpad=5
+        ax.grid(False)
+    draw_axis(ax)
+    da=dashboard_axes[panel]
+    draw_axis(da)
+    da.set(xlabel="",ylabel="")
+    da.set_title(("(a) G-set","(b) SNAP/DIMACS10")[panel],fontsize=10,pad=5)
+    assert len(da.lines)==6 and np.array_equal(da.get_xticks(),xticks)
+    dashboard_receipts[stem]={"source_sha256":sha(path),"xlim_seconds":list(xlim),"ylim_percent":list(ylim),"source_points":len(x),"data_unchanged":True}
     leg=fig.legend(*ax.get_legend_handles_labels(),ncol=6,loc="upper center",
         bbox_to_anchor=(.5,.975),fontsize=7.5,frameon=False,
         handlelength=1.4,handletextpad=.4,columnspacing=.85,borderaxespad=0)
@@ -151,5 +162,24 @@ for cohort,path,stem in [("G-set",gw,"gset"),("SNAP",sw,"snap")]:
         "png_sha256":sha(P/"figures"/(stem+"-seconds-median-log.png"))}
     (OUT/(stem+"-figure-style.json")).write_text(json.dumps(receipt,indent=2)+"\n")
     plt.close(fig)
+dashboard.text(.5,.035,"Elapsed rounding time (s)",ha="center",va="bottom",fontsize=10)
+dashboard.text(.018,.50,"Median reference quality (%)",ha="center",va="center",rotation=90,fontsize=10)
+dashboard_legend=dashboard.legend(*dashboard_axes[0].get_legend_handles_labels(),ncol=6,loc="upper center",
+    bbox_to_anchor=(.5,.99),fontsize=9,frameon=False,handlelength=1.5,handletextpad=.4,columnspacing=1.1)
+dashboard.canvas.draw()
+renderer=dashboard.canvas.get_renderer()
+assert all(dashboard_legend.get_window_extent(renderer).y0>ax.title.get_window_extent(renderer).y1 for ax in dashboard_axes)
+for ax in dashboard_axes:
+    assert not ax.collections and len(ax.lines)==6
+    assert len(ax.xaxis.get_minorticklocs())==0
+    assert ax.get_tightbbox(renderer).x0>=0 and ax.get_tightbbox(renderer).x1<=dashboard.bbox.x1
+assert dashboard_axes[0].get_tightbbox(renderer).x1 < dashboard_axes[1].get_tightbbox(renderer).x0
+for ext in ("pdf","png"):
+    dashboard.savefig(P/"figures"/("median-convergence-dashboard."+ext),dpi=300)
+dashboard_receipt={"panels":dashboard_receipts,"layout":"1x2, shared top legend and axis labels",
+    "pdf_sha256":sha(P/"figures/median-convergence-dashboard.pdf"),
+    "png_sha256":sha(P/"figures/median-convergence-dashboard.png")}
+(OUT/"median-dashboard-figure.json").write_text(json.dumps(dashboard_receipt,indent=2)+"\n")
+plt.close(dashboard)
 (OUT/"manifest.json").write_text(json.dumps(dict(gset_graphs=71,snap_graphs=14,gset_starts=30,snap_starts=1,pairs=30,zero_policy="discard after 10-decimal pp rounding",test="two-sided exact conditional sign permutation of average absolute ranks",adjustment="Holm per cohort",source_hashes={str(p.relative_to(ROOT)):sha(p) for p in [gfile,raw,gw,sw]},no_optimization=True),indent=2)+"\n")
 print("PASS E059: 30 signed-rank comparisons, two median plots")

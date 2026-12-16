@@ -1,7 +1,7 @@
 name: ASC compact manuscript and Experiment059
 on:
   push:
-    branches: [main, paper/compact-experiments-wilcoxon]
+    branches: [main, paper/compact-experiments-wilcoxon, paper/single-column-horizontal]
     paths:
       - '.github/workflows/asc-compact-e059.yml'
       - 'papers/applied-soft-computing/main.tex'
@@ -76,6 +76,7 @@ jobs:
             e059-source-commit.txt
             papers/applied-soft-computing/figures/*-seconds-median-log.*
             papers/applied-soft-computing/figures/wilcoxon-holm.*
+            papers/applied-soft-computing/figures/median-convergence-dashboard.*
             papers/applied-soft-computing/generated/wilcoxon-summary.tex
             results/experiment059-wilcoxon/
           if-no-files-found: error
@@ -118,6 +119,13 @@ jobs:
               assert not a["dashed_retained_incumbent"] and not a["initial_display_anchor"]
               assert len(a["xticks_seconds"])==len(ticks)
               assert all(abs(x-y)<=1e-12*y for x,y in zip(a["xticks_seconds"],ticks))
+          d=json.loads((r/"median-dashboard-figure.json").read_text())
+          for stem in ("gset","snap"):
+              single=json.loads((r/(stem+"-figure-style.json")).read_text())
+              for field in ("source_sha256","xlim_seconds","ylim_percent","source_points","data_unchanged"):
+                  assert d["panels"][stem][field]==single[field]
+          for ext in ("pdf","png"):
+              assert hashlib.sha256((p/("median-convergence-dashboard."+ext)).read_bytes()).hexdigest()==d[ext+"_sha256"]
           h=json.loads((r/"holm-figure.json").read_text())
           assert h["significant_counts"]=={"G-set":14,"SNAP":9} and h["alpha"]==.05
           assert hashlib.sha256((r/"pairwise.csv").read_bytes()).hexdigest()==h["source_sha256"]
@@ -141,9 +149,11 @@ jobs:
           methodology=pathlib.Path("sections/10-experimental-methodology.tex").read_text()
           assert "benchmark-specific display windows" in methodology
           assert "$10^{-5}$--$10^1$" in methodology and "$10^{-1}$--$10^3$" in methodology
+          assert "{cas-sc}" in pathlib.Path("main.tex").read_text()
           tex=pathlib.Path("sections/11-computational-results.tex").read_text()
+          assert r"\begin{figure*}" not in tex
           assert "$10^{-5}$--$10^1$" in tex and "$10^{-1}$--$10^3$" in tex
-          assert re.findall(r'\\includegraphics\[[^]]*\]\{([^}]+)\}',tex)==["figures/gset-seconds-median-log.pdf","figures/snap-seconds-median-log.pdf","figures/wilcoxon-holm.pdf"]
+          assert re.findall(r'\\includegraphics\[[^]]*\]\{([^}]+)\}',tex)==["figures/median-convergence-dashboard.pdf","figures/wilcoxon-holm.pdf"]
           PY
           mkdir -p "$RUNNER_TEMP/rendered"
           pdftoppm -r 100 -png main.pdf "$RUNNER_TEMP/rendered/page"
@@ -156,6 +166,7 @@ jobs:
             papers/applied-soft-computing/main.log
             papers/applied-soft-computing/figures/*-seconds-median-log.*
             papers/applied-soft-computing/figures/wilcoxon-holm.*
+            papers/applied-soft-computing/figures/median-convergence-dashboard.*
             papers/applied-soft-computing/generated/wilcoxon-summary.tex
             results/experiment059-wilcoxon/
             ${{ runner.temp }}/rendered/
@@ -165,6 +176,6 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add --sparse -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/*-seconds-median-log.* papers/applied-soft-computing/figures/wilcoxon-holm.* papers/applied-soft-computing/generated/wilcoxon-summary.tex results/experiment059-wilcoxon/
+          git add --sparse -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/*-seconds-median-log.* papers/applied-soft-computing/figures/wilcoxon-holm.* papers/applied-soft-computing/figures/median-convergence-dashboard.* papers/applied-soft-computing/generated/wilcoxon-summary.tex results/experiment059-wilcoxon/
           git diff --cached --quiet || git commit -m 'Publish compact ASC PDF and Experiment059 exact Wilcoxon results'
           git push origin HEAD:"$GITHUB_REF"
