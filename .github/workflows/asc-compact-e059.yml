@@ -1,0 +1,163 @@
+name: ASC compact manuscript and Experiment059
+on:
+  push:
+    branches: [main, paper/compact-experiments-wilcoxon]
+    paths:
+      - '.github/workflows/asc-compact-e059.yml'
+      - 'papers/applied-soft-computing/main.tex'
+      - 'papers/applied-soft-computing/sections/*.tex'
+      - 'papers/applied-soft-computing/references.bib'
+      - 'scripts/experiment059_wilcoxon.py'
+      - 'scripts/plot_wilcoxon_holm.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: asc-compact-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  figures:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: [self-hosted, Windows, X64, eva-memory-64gb]
+    timeout-minutes: 20
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - name: Verify exact university runner
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          if ($env:RUNNER_NAME -ine 'action-runner-maxkut' -or $env:COMPUTERNAME -ine 'PCAG103A-15') { throw 'Wrong physical runner' }
+          Write-Host "Plot-only job on $env:COMPUTERNAME"
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          persist-credentials: false
+          sparse-checkout: |
+            /scripts/experiment059_wilcoxon.py
+            /scripts/plot_wilcoxon_holm.py
+            /papers/applied-soft-computing/generated/
+            /papers/applied-soft-computing/figures/
+            /results/snap/experiment058-rank100/dashboard/
+            /results/snap/experiment058-rank100/run-49432165957-1/e058-receipts-1/six-method-pilot/manifest.json
+            /results/experiment059-wilcoxon/
+          sparse-checkout-cone-mode: false
+      - name: Generate exact figures using isolated report environment
+        shell: powershell -NoProfile -command ". '{0}'"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cmd = Get-Command conda.exe -ErrorAction SilentlyContinue
+          $candidates = @()
+          if ($cmd) { $candidates += $cmd.Source }
+          foreach ($root in @("$env:USERPROFILE\miniforge3","$env:LOCALAPPDATA\miniforge3","$env:USERPROFILE\miniconda3","$env:LOCALAPPDATA\miniconda3","C:\ProgramData\miniconda3","C:\Miniconda3")) {
+            $candidates += Join-Path $root 'Scripts\conda.exe'
+          }
+          $conda = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $conda) { throw 'Conda not found' }
+          $envs = (& $conda env list --json | Out-String | ConvertFrom-Json).envs
+          $base = @($envs | Where-Object { (Split-Path $_ -Leaf) -in @('maxkcut-eva047','maxkcut-eva049','maxkcut-eva057','maxkcut-eva058') -and (Test-Path "$_\python.exe") }) | Select-Object -First 1
+          if (-not $base) { throw 'Existing numerical Python not found' }
+          $venv = Join-Path $env:RUNNER_TEMP "e059-report-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          & $conda run --no-capture-output --prefix $base python -m venv $venv
+          if ($LASTEXITCODE -ne 0) { throw 'Isolated report venv failed' }
+          $python = Join-Path $venv 'Scripts\python.exe'
+          & $python -m pip install numpy==2.2.6 scipy==1.15.3 matplotlib==3.10.8
+          if ($LASTEXITCODE -ne 0) { throw 'Report dependencies failed' }
+          & $python -u scripts/experiment059_wilcoxon.py
+          if ($LASTEXITCODE -ne 0) { throw 'Report generation failed' }
+          & $python -u scripts/plot_wilcoxon_holm.py --receipt results/experiment059-wilcoxon/holm-figure.json
+          if ($LASTEXITCODE -ne 0) { throw 'Holm figure generation failed' }
+          git rev-parse HEAD | Set-Content -Encoding ascii e059-source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e059-vm-figures
+          path: |
+            e059-source-commit.txt
+            papers/applied-soft-computing/figures/*-seconds-median-log.*
+            papers/applied-soft-computing/figures/wilcoxon-holm.*
+            papers/applied-soft-computing/generated/wilcoxon-summary.tex
+            results/experiment059-wilcoxon/
+          if-no-files-found: error
+  compile:
+    needs: figures
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /papers/applied-soft-computing/
+            /scripts/experiment059_wilcoxon.py
+            /results/experiment059-wilcoxon/
+          sparse-checkout-cone-mode: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: e059-vm-figures
+          path: .
+      - name: Verify VM outputs and unchanged statistical data
+        run: |
+          set -euo pipefail
+          test "$(tr -d '\r\n' < e059-source-commit.txt)" = "$GITHUB_SHA"
+          python - <<'PY'
+          import json,hashlib,pathlib
+          p=pathlib.Path("papers/applied-soft-computing/figures")
+          r=pathlib.Path("results/experiment059-wilcoxon")
+          for s in ("gset","snap"):
+              a=json.loads((r/(s+"-figure-style.json")).read_text())
+              assert a["data_unchanged"] and not a["minor_ticks"] and a["spine_offset_pt"]==5
+              for ext in ("pdf","png"):
+                  assert hashlib.sha256((p/(s+"-seconds-median-log."+ext)).read_bytes()).hexdigest()==a[ext+"_sha256"]
+          assert json.loads((r/"gset-figure-style.json").read_text())["xlim_seconds"]==[1e-5,1000.]
+          assert json.loads((r/"gset-figure-style.json").read_text())["ylim_percent"]==[90.,98.]
+          assert json.loads((r/"snap-figure-style.json").read_text())["ylim_percent"]==[100.,100.25]
+          assert json.loads((r/"snap-figure-style.json").read_text())["xlim_seconds"]==[1e-5,1000.]
+          assert json.loads((r/"gset-figure-style.json").read_text())["dashed_retained_incumbent"]
+          assert json.loads((r/"snap-figure-style.json").read_text())["initial_display_anchor"]
+          h=json.loads((r/"holm-figure.json").read_text())
+          assert h["significant_counts"]=={"G-set":14,"SNAP":9} and h["alpha"]==.05
+          assert hashlib.sha256((r/"pairwise.csv").read_bytes()).hexdigest()==h["source_sha256"]
+          for ext in ("pdf","png"):
+              assert hashlib.sha256((p/("wilcoxon-holm."+ext)).read_bytes()).hexdigest()==h[ext+"_sha256"]
+          PY
+          python papers/applied-soft-computing/check_references.py
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-publishers texlive-fonts-recommended texlive-fonts-extra poppler-utils
+      - working-directory: papers/applied-soft-computing
+        run: |
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+          if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|There were undefined citations' main.log; then exit 1; fi
+          pdfinfo main.pdf
+          pdftotext main.pdf "$RUNNER_TEMP/manuscript.txt"
+          python - <<'PY'
+          import pathlib,re,os
+          s=" ".join((pathlib.Path(os.environ["RUNNER_TEMP"])/"manuscript.txt").read_text().split())
+          for phrase in ["Wilcoxon","Holm","7,965,932","100.259","95.952","Experiment060","128.66","51.76"]:assert phrase in s,phrase
+          tex=pathlib.Path("sections/11-computational-results.tex").read_text()
+          assert re.findall(r'\\includegraphics\[[^]]*\]\{([^}]+)\}',tex)==["figures/gset-seconds-median-log.pdf","figures/snap-seconds-median-log.pdf","figures/wilcoxon-holm.pdf"]
+          PY
+          mkdir -p "$RUNNER_TEMP/rendered"
+          pdftoppm -r 100 -png main.pdf "$RUNNER_TEMP/rendered/page"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asc-compact-e059
+          path: |
+            papers/applied-soft-computing/main.pdf
+            papers/applied-soft-computing/main.log
+            papers/applied-soft-computing/figures/*-seconds-median-log.*
+            papers/applied-soft-computing/figures/wilcoxon-holm.*
+            papers/applied-soft-computing/generated/wilcoxon-summary.tex
+            results/experiment059-wilcoxon/
+            ${{ runner.temp }}/rendered/
+      - name: Publish verified results
+        run: |
+          git fetch origin "$GITHUB_REF_NAME"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --sparse -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/*-seconds-median-log.* papers/applied-soft-computing/figures/wilcoxon-holm.* papers/applied-soft-computing/generated/wilcoxon-summary.tex results/experiment059-wilcoxon/
+          git diff --cached --quiet || git commit -m 'Publish compact ASC PDF and Experiment059 exact Wilcoxon results'
+          git push origin HEAD:"$GITHUB_REF"

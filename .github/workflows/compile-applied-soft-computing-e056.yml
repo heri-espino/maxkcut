@@ -1,7 +1,7 @@
 name: Applied Soft Computing - compile active double-column manuscript
 on:
   push:
-    branches: [main, paper/refine-benchmark-figures-3-5, paper/snap-gset-harmonized-results]
+    branches: [paper/refine-benchmark-figures-3-5, paper/snap-gset-harmonized-results]
     paths:
       - '.github/workflows/compile-applied-soft-computing-e056.yml'
       - 'papers/applied-soft-computing/main.tex'
@@ -28,7 +28,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   compile:
-    if: github.actor != 'github-actions[bot]'
+    if: github.actor != 'github-actions[bot]' && github.ref != 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
