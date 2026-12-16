@@ -12,6 +12,7 @@
 \usepackage{xurl}
 \usepackage{lastpage}
 \usepackage{placeins}
+\usepackage{booktabs}
 % Keep compact, horizontal results figures within the single-column text block.
 \renewcommand{\topfraction}{.95}
 \renewcommand{\floatpagefraction}{.65}
@@ -47,17 +48,17 @@
 \let\WriteBookmarks\relax
 \shorttitle{Hyperplane sweep rounding for Max-Cut}
 \shortauthors{Anonymous authors}
-\title[mode=title]{Hyperplane sweep rounding for the maximum cut problem}
+\title[mode=title]{Event-driven hyperplane sweep rounding for semidefinite relaxations of the maximum cut problem}
 % Confirm author order, affiliations, correspondence and review policy.
 \author{Anonymous authors}
 \begin{abstract}
-Semidefinite programming (SDP) relaxations of Max-Cut produce vector embeddings whose conversion into binary partitions substantially affects solution quality. We investigate objective-aware rounding that keeps the embedding fixed and searches hyperplane orientations. A great semicircle induces a finite sequence of partition changes. Sorting crossing events and updating signed flip gains gives an exact maximizer over its open intervals in \(O(nd+m+n\log n)\) arithmetic operations for \(n\) vertices, \(m\) edges and dimension \(d\). We develop random and centroid-guided directional searches and a synchronous batched extension, establishing monotonicity, finite strict ascent, conditional improvement probabilities and idealized work--span bounds. We characterize exhaustive directional stationarity within the hyperplane-realizable family and specify the conditions under which incumbent retention preserves the shifted Goemans--Williamson guarantee for signed weights. A paired benchmark on 71 G-set instances with 30 starts per method compares six rounding policies on common fixed factors. Mean terminal reference quality is 93.877\%, 93.824\%, 95.386\%, 95.514\%, 95.825\% and 95.952\% for repeated random rounding, normalized spherical two-means, random sweeps, centroid-guided sweeps and synchronous sweeps with batch widths 32 and 96, respectively. Centroid guidance improves random sweeps by 0.128 percentage points (paired 95\% graph-bootstrap interval 0.084--0.176). Observed elapsed-time profiles support structured rounding under the studied conditions, although the parallel policies use different computational resources. A separate 15-graph SNAP/DIMACS10 rank-100 EVA pilot completes 90 trajectories with one paired start per graph; PHS96 attains the highest mean reference quality (100.259\% on 14 reference-bearing graphs). Repeated-start large-network and matched-resource validation remain open.
+Semidefinite programming relaxations of Max-Cut yield vector embeddings whose conversion into discrete partitions affects solution quality. We introduce an event-driven rounding framework that searches hyperplane orientations over a fixed embedding. Crossing events along a great semicircle define a finite set of interval partitions. Sorting these events and maintaining signed cut gains yields exact angular maximization in \(O(nd+m+n\log n)\) arithmetic operations for \(n\) vertices, \(m\) edges and dimension \(d\). Random, centroid-guided and synchronous batched policies embed this operator in iterative search. We establish finite strict ascent, conditional improvement probabilities, directional optimality over full-dimensional hyperplane-realizable cuts and preservation of the shifted Goemans--Williamson guarantee under optimal-factor and initialization assumptions. On 71 G-set instances with 30 paired starts, mean terminal reference quality increases from 93.877\% for repeated random rounding to 95.952\% for 96-direction synchronous sweeps. Centroid guidance improves random sweeps by 0.128 percentage points (paired 95\% graph-bootstrap interval 0.084--0.176). Parallel sweeps use different resources; convergence and resource comparisons characterize this trade-off. A separate rank-100 evaluation on 15 SNAP/DIMACS10 graphs with one paired start per graph demonstrates feasibility on large networks. The highest terminal mean is 100.259\% across the 14 reference-bearing graphs.
 \end{abstract}
 \begin{highlights}
-\item Geometric search improves rounding of fixed Max-Cut SDP factors.
-\item Each sweep optimizes the cut over open intervals of a rotation.
-\item Signed cut updates avoid rescoring all edges at every event.
-\item Paired experiments compare methods on all 71 G-set graphs.
+\item Event-driven angular search exactly solves the open-interval rounding subproblem.
+\item Signed incremental gains support efficient scans of fixed vector embeddings.
+\item Random, centroid-guided and parallel policies share one sweep operator.
+\item Paired comparisons on 71 G-set graphs quantify terminal quality and resources.
 \end{highlights}
 \begin{keywords}
 Max-Cut \sep SDP \sep Hyperplane rounding \sep

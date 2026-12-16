@@ -1,48 +1,41 @@
-\section{Directional optimality and the induced fitness landscape}
+\section{Theoretical properties}
+\subsection{Incumbent retention and stochastic improvement}
+\begin{proposition}[Monotonicity and finite ascent]
+For any directional proposal policy and any acceptance tolerance \(\tau\geq0\), the incumbent objective is nondecreasing at each iteration. At most \(2^{n-1}-1\) updates can be accepted. If every incumbent avoids all arrangement hyperplanes, the upper bound sharpens to \(|\Hfam|-1\).
+\end{proposition}
+\begin{proof}
+Each accepted candidate increases the objective strictly; upon rejection the incumbent is retained. Because complementary labels encode the same cut, there are at most \(2^{n-1}\) distinct cuts. A strictly increasing sequence cannot revisit a cut. If all incumbents belong to \(\Hfam\), the same argument applies to this smaller family.
+\end{proof}
+The bounds apply to accepted updates; the attempt cap and patience determine the number of unsuccessful proposals allowed.
 
-\subsection{The hyperplane-realizable landscape}
-
-The finite set \(\Hfam\) is the natural state space for rounding with a fixed factor. Equip it with the cut objective \(\cut\). A chosen tangent direction \(u\) induces an ordered path through the cells of \(\mathcal A(Y)\), and therefore an ordered finite sequence of cuts. A sweep selects the best cut on that path.
-
-When all event angles are distinct, consecutive interval sign vectors differ in exactly one coordinate. If several vertices cross at the same angle, the adjacent open intervals differ by the corresponding group of coordinates. Thus the path is related to the Hamming graph on sign vectors, but its transitions and neighborhoods are determined by the geometry of the fixed embedding rather than by arbitrary single-vertex proposals.
-
-This is a fitness-landscape viewpoint: configurations are cuts, the objective assigns a fitness value, and a neighborhood structure specifies which configurations can be reached by a move. The general language of configurations, neighborhoods, and local optima is standard in the study of fitness landscapes; see, for example, Rodriguez-Fernandez \citep{rodriguez2021fitness}. Here the neighborhood is induced by great-semicircle sweeps. It is not the same as the usual one-flip neighborhood used in classical graph-partition local search.
-
-\begin{definition}[Directional stationarity]
-A normal \(r\) is directionally stationary with respect to a set \(\mathcal U\subseteq\SSph(r^\perp)\) if
+At a fixed incumbent, write
 \[
-  \operatorname{Sweep}(r,u)=F_Y(r)
-  \qquad\text{for every }u\in\mathcal U.
+\mathcal U_\tau(r)=\{u\in\SSph(r^\perp):\operatorname{Sweep}(r,u)>F_Y(r)+\tau\},
+\quad p_\tau(r)=\mu_r(\mathcal U_\tau(r)),
 \]
-\end{definition}
+where \(\mu_r\) is the uniform tangent-direction measure. Independent uniform proposals from the same incumbent have probability
+\begin{equation}
+1-(1-p_\tau(r))^B
+\label{eq:batch-success-prob}
+\end{equation}
+of producing at least one acceptable improvement in a batch of size \(B\). This follows by multiplying the independent failure probabilities. If \(p_\tau(r)>0\), the corresponding single-direction waiting time, with a frozen incumbent after failures, has geometric mean \(1/p_\tau(r)\). For mathematical strict improvement, set \(\tau=0\).
 
-\begin{theorem}[Stationarity over all tangent directions]
-Let \(r\) lie in a full-dimensional cell of \(\mathcal A(Y)\). If \(r\) is directionally stationary with respect to every \(u\in\SSph(r^\perp)\), then
+\begin{proposition}[Positive measure of improving directions]
+If a full-dimensional arrangement region induces a cut with value greater than \(F_Y(r)+\tau\), then \(p_\tau(r)>0\).
+\end{proposition}
+\begin{proof}
+Choose an interior normal \(s\) of the improving region or its antipodal region, oriented to satisfy \(\inner{r}{s}>0\). If the inner product initially vanishes, openness permits a small perturbation towards \(r\) preserving the cut. Since \(s\ne r\), there are \(\theta\in(0,\pi/2)\) and \(u\in\SSph(r^\perp)\) with \(s=r\cos\theta+u\sin\theta\). For all tangent directions in a sufficiently small neighborhood of \(u\), the normal at this fixed angle stays in the same region. Every such sweep contains an acceptable candidate, and the neighborhood has positive uniform measure.
+\end{proof}
+
+\subsection{Directional optimality}
+An incumbent normal \(r\) is directionally stationary if \(\operatorname{Sweep}(r,u)=F_Y(r)\) for every \(u\in\SSph(r^\perp)\).
+\begin{theorem}[Exhaustive directional stationarity]
+For \(r\) in a full-dimensional arrangement region, directional stationarity is equivalent to
 \[
-  F_Y(r)=\max_{C\in\Hfam}\cut(C).
+F_Y(r)=\max_{C\in\Hfam}\cut(C).
 \]
-In other words, exhaustive directional stationarity is equivalent to global optimality within the hyperplane-realizable family \(\Hfam\).
 \end{theorem}
-
 \begin{proof}
-Let \(C\in\Hfam\) be any hyperplane-realizable cut and choose a normal \(s\) in the interior of a cell inducing \(C\). Replace \(s\) by \(-s\), if necessary, so that \(\inner{r}{s}\geq0\). If this inner product is zero, perturb \(s\) slightly toward \(r\). Since \(s\) is in the interior of its cell, the perturbation can be chosen small enough to preserve the induced cut while making the inner product strictly positive.
-
-If the resulting normal is \(r\), then \(C\) is the incumbent cut. Otherwise it has a representation
-\[
-  s=r\cos\theta+u\sin\theta
-\]
-for some \(\theta\in(0,\pi/2)\) and \(u\in\SSph(r^\perp)\). The cut \(C\) is therefore encountered on the open semicircle associated with \(u\). Directional stationarity in every tangent direction implies \(\cut(C)\leq F_Y(r)\). Since \(C\) was arbitrary, \(r\) is globally optimal over \(\Hfam\).
+If a better full-dimensional cut exists, the preceding proposition at \(\tau=0\) gives a direction with a strictly larger sweep value, contradicting stationarity. Conversely, an interior incumbent has \(a_i\ne0\) for every vertex. Thus no projection is identically zero, and every interval label of every sweep belongs to \(\Hfam\). If the incumbent maximizes this family, the exact sweep can obtain at most its value, and incumbent retention gives equality.
 \end{proof}
-
-\begin{corollary}[Rank-two case]
-If \(d=2\) and \(r\) lies in a full-dimensional cell of \(\mathcal A(Y)\), a single great-semicircle sweep enumerates every full-dimensional hyperplane-realizable cut, up to complementation. Consequently, one exact sweep returns a maximum cut in \(\Hfam\).
-\end{corollary}
-
-\begin{proof}
-For \(d=2\), the tangent space \(r^\perp\) is one-dimensional. Fix either unit tangent \(u\). As \(\theta\) ranges over \((-\pi/2,\pi/2)\), the normal \(r\cos\theta+u\sin\theta\) ranges over the open hemisphere centered at \(r\). Every unoriented hyperplane normal has an orientation in this hemisphere, apart from the equator; any full-dimensional cell meeting the equator also meets the open hemisphere. Thus every hyperplane-realizable cut is encountered.
-\end{proof}
-
-\begin{remark}[What directional stationarity does not imply]
-For \(d>2\), one selected great semicircle is only a one-dimensional subset of the sphere. A finite set of sampled tangent directions can therefore miss cells containing better hyperplane-realizable cuts. Even exhaustive optimality over \(\Hfam\) need not imply optimality over all \(2^{n-1}\) graph cuts, because a fixed low-dimensional embedding may not represent every bipartition.
-\end{remark}
-
+In dimension two, either unit tangent spans the embedding space with \(r\). The semicircle intersects every full-dimensional cell up to antipodal symmetry (an open cell meeting the equator also meets an open hemisphere). Hence one sweep suffices to optimize \(\Hfam\) for an interior incumbent. For higher dimensions, finite directional samples generally cover only part of the family. Exhaustive stationarity establishes optimality over \(\Hfam\); the unrestricted graph optimum may require a cut outside that family.

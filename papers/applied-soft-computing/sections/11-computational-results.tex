@@ -1,30 +1,63 @@
 \section{Computational results}
 \label{sec:parallel-six}
-\paragraph{G-set.}
-All four sweep methods improve terminal mean reference quality over both baselines: GW 93.877\%, KMeansNM 93.824\%, HS 95.386\%, CHS 95.514\%, PHS32 95.825\%, PHS96 95.952\%. Centroid guidance improves HS by 0.128 percentage points (95\% graph-bootstrap interval 0.084--0.176); PHS96 improves PHS32 by 0.127 points (0.100--0.155). Best observed rounding-only cuts match the frozen reference on G48, G49 and G50 and remain below it on the remaining 68. Figure~\ref{fig:median-convergence-dashboard}(a) displays median quality versus elapsed seconds.
+\subsection{Terminal quality and directional guidance}
+Table~\ref{tab:terminal-quality} summarizes the graph-equal terminal mean and 95\% graph-bootstrap interval of each method. Across G-set, every sweep policy improves on repeated GW and normalized spherical two-means. HS increases the mean from 93.877\% to 95.386\% relative to GW (paired difference 1.509 percentage points, 95\% interval 1.275--1.748). The best observed rounding cuts attain the frozen reference on G48, G49 and G50 and remain below it on the remaining 68 instances.
 
-\paragraph{SNAP/DIMACS10.}
-All 15 rank-100 EVA factors and 90 rounding trajectories completed; six factors met the angular tolerance and nine reached the solver time target. The corresponding terminal means on 14 reference-bearing graphs are 100.170\%, 100.178\%, 100.238\%, 100.248\%, 100.251\% and 100.259\%, in the same method order. CHS wins six graphs outright, PHS32 three and PHS96 five; all methods tie on adaptive at 13,624,320. On Great Britain, rank-100 EVA plus PHS96 reaches 7,965,932, exceeding the strongest published Table~3 cut (7,912,861, EVA rank 25) by 53,071 edges. This compares independent pipelines, not identical published factors. Figure~\ref{fig:median-convergence-dashboard}(b) shows the corresponding median time profile.
+\begin{table}[!htbp]
+\centering
+\caption{Graph-equal terminal mean reference quality (\%) and marginal 95\% graph-bootstrap intervals for G-set (71 graphs, 30 paired starts) and SNAP/DIMACS10 (14 reference-bearing graphs, one paired start). Historical feasible references define 100\%.}
+\label{tab:terminal-quality}
+\small
+\input{generated/reconstruction-terminal.tex}
+\end{table}
+
+CHS improves HS by 0.128 percentage points (95\% paired graph-bootstrap interval 0.084--0.176), with 61 graphwise wins, three ties and seven losses. This contrast isolates the introduction of centroid-guided proposals within the sequential sweep framework. The positive but comparatively modest difference indicates that direction selection adds to the benefit already obtained by exact interval optimization.
+
+PHS96 achieves the largest terminal mean (95.952\%), exceeding PHS32 by 0.127 percentage points (0.100--0.155), with 66 wins, three ties and two losses. Its gain relative to GW is 2.075 points (1.764--2.393). These differences characterize the respective stopping policies; wider batches also perform more directional evaluations.
+
+\subsection{Convergence and computational resources}
+Figure~\ref{fig:median-convergence-dashboard}(a) presents the median G-set incumbent profile. Table~\ref{tab:budget-quality} complements the figure with graph-equal means at selected completed-evaluation and elapsed-time budgets from the archived trajectories. At 100 evaluations, CHS reaches 95.190\%, compared with 95.050\% for HS and 94.195\% for PHS96; by 1,000 evaluations, PHS96 reaches 95.590\%. The batch policies use a frozen incumbent and commit their selected cut when a batch finishes, accounting for their coarser update schedule along the evaluation axis. At 0.1 s of elapsed G-set rounding time, PHS96 reaches 95.636\% and CHS 95.214\%; this comparison includes their respective parallel-resource allocations.
+
+\begin{table}[!htbp]
+\centering
+\caption{Graph-equal mean incumbent reference quality (\%) at selected completed-evaluation and elapsed-time budgets on G-set. Stopped paths retain their terminal incumbent; values are from the existing budget summaries.}
+\label{tab:budget-quality}
+\small
+\input{generated/reconstruction-budgets.tex}
+\end{table}
+
+Resource summaries (Table~\ref{tab:resources}) show the trade-off more directly. For G-set, the median of graphwise median terminal wall time is approximately 0.44 s for CHS, 0.57 s for PHS32 and 1.74 s for PHS96. PHS96 performs a median 38,736 evaluations, against 13,216 for PHS32. Process CPU time reflects aggregate computational expenditure, including multithreaded work; PHS96's terminal quality advantage is accompanied by higher resource consumption. The selected equal-evaluation and elapsed-time comparisons describe the observed policies, with evaluation counts differing from the number of interval cuts scored.
+
+\begin{table}[!htbp]
+\centering
+\caption{G-set terminal resource summaries: medians across graphwise medians over 30 starts. Wall and process CPU times are in seconds; zero recorded CPU time reflects clock granularity.}
+\label{tab:resources}
+\small
+\input{generated/six-resources.tex}
+\end{table}
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{figures/median-convergence-dashboard.pdf}
-\caption{Median incumbent reference quality versus elapsed rounding time for (a) G-set (71 graphs, 30 starts per graph; median of graphwise medians) and (b) SNAP/DIMACS10 (14 reference-bearing graphs, one start). The logarithmic windows are $10^{-5}$--$10^1$ s and $10^{-1}$--$10^3$ s, respectively. The curves are cropped archived trajectories, not rescaled clocks.}
+\caption{Median incumbent reference quality versus elapsed rounding time: (a) G-set (71 graphs, median over graphwise medians of 30 starts); (b) SNAP/DIMACS10 (14 reference-bearing graphs, one start). The logarithmic display ranges are \(10^{-5}\)--\(10^1\) s and \(10^{-1}\)--\(10^3\) s, respectively; recorded timestamps are preserved.}
 \label{fig:median-convergence-dashboard}
 \end{figure}
 
-The archived time profiles exhibit later improvements on SNAP than on G-set. To investigate whether this reflects clock setup rather than search cost, Experiment060 repeated the first ten GW and HS rounds on Amazon (334,863 vertices, 925,872 edges) using the frozen rank-100 factor and identical initialization, twice per condition \citep{e060timing}. Excluding preflight changed median first-round latency from 28.10 to 28.71\,ms (GW) and from 130.91 to 128.66\,ms (HS); real-graph warm-up yielded 29.80 and 134.64\,ms, respectively. The original certification scan took approximately 1\,ms, and all cut prefixes reproduced exactly. Thus neither tested overhead explains the orders-of-magnitude onset difference on this instance; the larger graph workloads are consistent with the observed latencies. This limited diagnostic does not establish a common kernel-timing protocol or isolate the causes across all graphs. We retain the original elapsed times.
+\subsection{Large-network evaluation}
+All 15 rank-100 factors and 90 rounding trajectories were obtained; six EVA factors met the angular tolerance and nine reached the solver time target. Table~\ref{tab:terminal-quality} and Figure~\ref{fig:median-convergence-dashboard}(b) summarize the 14 reference-bearing graphs. PHS96 attains the largest mean (100.259\%), while CHS obtains six outright wins, PHS32 three, and PHS96 five. On the remaining graph, adaptive, all methods tie at 13,624,320. On Great Britain, PHS96 applied to the rank-100 factor reaches 7,965,932, surpassing the largest published Table~3 cut of 7,912,861 (EVA, rank 25) by 53,071 edges. The improvement is relative to the published pipeline outcome, with independently constructed factors.
 
-\paragraph{Statistical comparison.}
-\input{generated/wilcoxon-summary.tex}
-The full pairwise results, effect sizes and source hashes are provided in Experiment059. Different terminal stopping budgets and thread utilization prevent interpreting the terminal tests as equal-resource comparisons. Additional evaluation-indexed profiles, mean confidence bands, resource tables, exact cuts and extended-budget results remain in the supplementary archives \citep{sixcomparisons,e058dashboard,extendedbudget}.
+The longer elapsed-time trajectories on large networks motivate a timing sensitivity check. On Amazon (334,863 vertices and 925,872 edges), ten GW and HS rounds were repeated with the frozen factor and identical initialization, twice for each timing condition \citep{e060timing}. Median first-round latencies for original timing, excluded preflight and real-graph warm-up were 28.10, 28.71 and 29.80 ms for GW and 130.91, 128.66 and 134.64 ms for HS. The certification scan took approximately 1 ms, and all ten-round cut prefixes reproduced exactly. The measured overheads are small relative to the observed cross-cohort onset differences on this instance. A harmonized timing protocol across graph sizes would be required to quantify the contribution of workload and implementation.
 
+\subsection{Paired statistical evidence}
+Figure~\ref{fig:wilcoxon-holm} presents all 15 adjusted tests per cohort. On G-set, 14 comparisons reject at familywise level 0.05. The rank-biserial effects for PHS96 versus GW, CHS versus HS and PHS96 versus PHS32 are 1.000, 0.791 and 0.963, with adjusted \(p\)-values \(5.082\times10^{-20}\), \(1.257\times10^{-9}\) and \(2.641\times10^{-16}\), respectively. These effects complement the paired mean contrasts by describing the signed ranks of differences.
 
-Figure~\ref{fig:wilcoxon-holm} summarizes all Holm-adjusted comparisons. The G-set results distinguish PHS96 from every other method; on SNAP, PHS96 is distinguished from GW, KMeansNM and HS, but not from CHS or PHS32 at the 5\% familywise level. Failure to reject does not establish equivalence.
+For SNAP/DIMACS10, nine comparisons reject. PHS96 is distinguished from GW, KMeansNM and HS; its difference relative to CHS or PHS32 is unresolved at the 5\% familywise level. PHS96 versus GW has adjusted \(p=0.002\) and rank-biserial effect 1.000; CHS versus HS and PHS96 versus PHS32 each have adjusted \(p=1.000\), with effects 0.257 and 0.314. The smaller cohort and single start per graph constrain inference concerning the guided and parallel variants.
 
 \begin{figure}[!htbp]
 \centering
 \includegraphics[width=\linewidth]{figures/wilcoxon-holm.pdf}
-\caption{Pairwise Holm-adjusted $p$-values from the two-sided Wilcoxon signed-rank tests on graphwise terminal quality. Each panel displays the 15 unique comparisons, with Holm correction applied separately within each benchmark. Blue (orange) cells indicate rejection at $\alpha=0.05$ and a positive (negative) rank-biserial effect for the column minus row method; gray cells denote non-rejection. Values are rounded for display only. The sample sizes refer to graphs, not individual rounding paths.}
+\caption{Holm-adjusted two-sided Wilcoxon signed-rank tests of graphwise terminal quality (15 comparisons per cohort). Blue and orange indicate rejection at familywise level 0.05 with positive and negative rank-biserial effect for column minus row, respectively; gray indicates non-rejection. Displayed probabilities are rounded.}
 \label{fig:wilcoxon-holm}
 \end{figure}
+
+The full graphwise contrasts, convergence summaries, resource tables, and extended directional-budget analysis are available in the supplementary reports \citep{sixcomparisons,e058dashboard,extendedbudget}. The extended comparison uses a separate six-graph matched cohort and larger proposal budgets; its evidence concerns exploration per proposal and is complementary to the primary terminal comparison.
