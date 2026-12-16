@@ -137,8 +137,12 @@ jobs:
           python - <<'PY'
           import pathlib,re,os
           s=" ".join((pathlib.Path(os.environ["RUNNER_TEMP"])/"manuscript.txt").read_text().split())
-          for phrase in ["Wilcoxon","Holm","7,965,932","100.259","95.952","Experiment060","128.66","benchmark-specific display windows"]:assert phrase in s,phrase
+          for phrase in ["Wilcoxon","Holm","7,965,932","100.259","95.952","Experiment060","128.66"]:assert phrase in s,phrase
+          methodology=pathlib.Path("sections/10-experimental-methodology.tex").read_text()
+          assert "benchmark-specific display windows" in methodology
+          assert "$10^{-5}$--$10^1$" in methodology and "$10^{-1}$--$10^3$" in methodology
           tex=pathlib.Path("sections/11-computational-results.tex").read_text()
+          assert "$10^{-5}$--$10^1$" in tex and "$10^{-1}$--$10^3$" in tex
           assert re.findall(r'\\includegraphics\[[^]]*\]\{([^}]+)\}',tex)==["figures/gset-seconds-median-log.pdf","figures/snap-seconds-median-log.pdf","figures/wilcoxon-holm.pdf"]
           PY
           mkdir -p "$RUNNER_TEMP/rendered"
