@@ -1,9 +1,9 @@
 %%
-%% Adapted from cas-dc-template.tex, CAS Bundle v2.4.
+%% Adapted from cas-sc-template.tex, CAS Bundle v2.4.
 %% Copyright 2019-2024 Elsevier Ltd; original template under LPPL 1.3c.
 %% Original template retained unchanged in els-cas-templates/.
 %%
-\documentclass[a4paper,fleqn]{cas-dc}
+\documentclass[a4paper,fleqn]{cas-sc}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage{amsthm}
 \usepackage{algorithm}
@@ -11,10 +11,12 @@
 \usepackage{mathtools}
 \usepackage{xurl}
 \usepackage{lastpage}
-% Allow full-width results floats to use text and float pages.
-\renewcommand{\dbltopfraction}{.95}
-\renewcommand{\dblfloatpagefraction}{.65}
-\setcounter{dbltopnumber}{3}
+\usepackage{placeins}
+% Keep compact, horizontal results figures within the single-column text block.
+\renewcommand{\topfraction}{.95}
+\renewcommand{\floatpagefraction}{.65}
+\renewcommand{\textfraction}{.05}
+\setcounter{topnumber}{3}
 \usepackage[nameinlink,noabbrev,capitalise]{cleveref}
 \setlength{\emergencystretch}{2em}
 \allowdisplaybreaks
@@ -76,8 +78,8 @@ Combinatorial optimization \sep Hybrid search
 \input{sections/09-approximation-guarantees}
 \input{sections/10-experimental-methodology}
 \input{sections/11-computational-results}
-% No results float may pass into Discussion or References.
-\clearpage
+% Flush results floats before Discussion without forcing a blank remainder.
+\FloatBarrier
 \input{sections/12-discussion}
 \input{sections/13-conclusions}
 \input{sections/14-declarations}
