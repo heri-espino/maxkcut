@@ -11,6 +11,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: asc-compact-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   figures:
     if: github.actor != 'github-actions[bot]'
@@ -121,7 +124,7 @@ jobs:
           python - <<'PY'
           import pathlib,re,os
           s=" ".join((pathlib.Path(os.environ["RUNNER_TEMP"])/"manuscript.txt").read_text().split())
-          for phrase in ["Wilcoxon","Holm","7,965,932","100.259","95.952"]:assert phrase in s,phrase
+          for phrase in ["Wilcoxon","Holm","7,965,932","100.259","95.952","Experiment060","128.66","51.76"]:assert phrase in s,phrase
           tex=pathlib.Path("sections/11-computational-results.tex").read_text()
           assert re.findall(r'\\includegraphics\[[^]]*\]\{([^}]+)\}',tex)==["figures/gset-seconds-median-log.pdf","figures/snap-seconds-median-log.pdf"]
           PY
