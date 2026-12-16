@@ -25,3 +25,13 @@ Both time profiles show a later onset of improvement on SNAP. To investigate whe
 \paragraph{Statistical comparison.}
 \input{generated/wilcoxon-summary.tex}
 The full pairwise results, effect sizes and source hashes are provided in Experiment059. Different terminal stopping budgets and thread utilization prevent interpreting the terminal tests as equal-resource comparisons. Additional evaluation-indexed profiles, mean confidence bands, resource tables, exact cuts and extended-budget results remain in the supplementary archives \citep{sixcomparisons,e058dashboard,extendedbudget}.
+
+
+Figure~\ref{fig:wilcoxon-holm} summarizes all Holm-adjusted comparisons. The G-set results distinguish PHS96 from every other method; on SNAP, PHS96 is distinguished from GW, KMeansNM and HS, but not from CHS or PHS32 at the 5\% familywise level. Failure to reject does not establish equivalence.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/wilcoxon-holm.pdf}
+\caption{Pairwise Holm-adjusted $p$-values from the two-sided Wilcoxon signed-rank tests on graphwise terminal quality. Each panel displays the 15 unique comparisons, with Holm correction applied separately within each benchmark. Blue (orange) cells indicate rejection at $\alpha=0.05$ and a positive (negative) rank-biserial effect for the column minus row method; gray cells denote non-rejection. Values are rounded for display only. The sample sizes refer to graphs, not individual rounding paths.}
+\label{fig:wilcoxon-holm}
+\end{figure*}

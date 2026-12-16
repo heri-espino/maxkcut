@@ -8,6 +8,7 @@ on:
       - 'papers/applied-soft-computing/sections/*.tex'
       - 'papers/applied-soft-computing/references.bib'
       - 'scripts/experiment059_wilcoxon.py'
+      - 'scripts/plot_wilcoxon_holm.py'
   workflow_dispatch:
 permissions:
   contents: write
@@ -35,6 +36,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             /scripts/experiment059_wilcoxon.py
+            /scripts/plot_wilcoxon_holm.py
             /papers/applied-soft-computing/generated/
             /papers/applied-soft-computing/figures/
             /results/snap/experiment058-rank100/dashboard/
@@ -64,6 +66,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Report dependencies failed' }
           & $python -u scripts/experiment059_wilcoxon.py
           if ($LASTEXITCODE -ne 0) { throw 'Report generation failed' }
+          & $python -u scripts/plot_wilcoxon_holm.py --receipt results/experiment059-wilcoxon/holm-figure.json
+          if ($LASTEXITCODE -ne 0) { throw 'Holm figure generation failed' }
           git rev-parse HEAD | Set-Content -Encoding ascii e059-source-commit.txt
       - uses: actions/upload-artifact@v4
         with:
@@ -71,6 +75,7 @@ jobs:
           path: |
             e059-source-commit.txt
             papers/applied-soft-computing/figures/*-seconds-median-log.*
+            papers/applied-soft-computing/figures/wilcoxon-holm.*
             papers/applied-soft-computing/generated/wilcoxon-summary.tex
             results/experiment059-wilcoxon/
           if-no-files-found: error
@@ -110,6 +115,11 @@ jobs:
           assert json.loads((r/"snap-figure-style.json").read_text())["xlim_seconds"]==[1e-5,1000.]
           assert json.loads((r/"gset-figure-style.json").read_text())["dashed_retained_incumbent"]
           assert json.loads((r/"snap-figure-style.json").read_text())["initial_display_anchor"]
+          h=json.loads((r/"holm-figure.json").read_text())
+          assert h["significant_counts"]=={"G-set":14,"SNAP":9} and h["alpha"]==.05
+          assert hashlib.sha256((r/"pairwise.csv").read_bytes()).hexdigest()==h["source_sha256"]
+          for ext in ("pdf","png"):
+              assert hashlib.sha256((p/("wilcoxon-holm."+ext)).read_bytes()).hexdigest()==h[ext+"_sha256"]
           PY
           python papers/applied-soft-computing/check_references.py
       - run: |
@@ -126,7 +136,7 @@ jobs:
           s=" ".join((pathlib.Path(os.environ["RUNNER_TEMP"])/"manuscript.txt").read_text().split())
           for phrase in ["Wilcoxon","Holm","7,965,932","100.259","95.952","Experiment060","128.66","51.76"]:assert phrase in s,phrase
           tex=pathlib.Path("sections/11-computational-results.tex").read_text()
-          assert re.findall(r'\\includegraphics\[[^]]*\]\{([^}]+)\}',tex)==["figures/gset-seconds-median-log.pdf","figures/snap-seconds-median-log.pdf"]
+          assert re.findall(r'\\includegraphics\[[^]]*\]\{([^}]+)\}',tex)==["figures/gset-seconds-median-log.pdf","figures/snap-seconds-median-log.pdf","figures/wilcoxon-holm.pdf"]
           PY
           mkdir -p "$RUNNER_TEMP/rendered"
           pdftoppm -r 100 -png main.pdf "$RUNNER_TEMP/rendered/page"
@@ -138,6 +148,7 @@ jobs:
             papers/applied-soft-computing/main.pdf
             papers/applied-soft-computing/main.log
             papers/applied-soft-computing/figures/*-seconds-median-log.*
+            papers/applied-soft-computing/figures/wilcoxon-holm.*
             papers/applied-soft-computing/generated/wilcoxon-summary.tex
             results/experiment059-wilcoxon/
             ${{ runner.temp }}/rendered/
@@ -147,6 +158,6 @@ jobs:
           test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add --sparse -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/*-seconds-median-log.* papers/applied-soft-computing/generated/wilcoxon-summary.tex results/experiment059-wilcoxon/
+          git add --sparse -f papers/applied-soft-computing/main.pdf papers/applied-soft-computing/figures/*-seconds-median-log.* papers/applied-soft-computing/figures/wilcoxon-holm.* papers/applied-soft-computing/generated/wilcoxon-summary.tex results/experiment059-wilcoxon/
           git diff --cached --quiet || git commit -m 'Publish compact ASC PDF and Experiment059 exact Wilcoxon results'
           git push origin HEAD:"$GITHUB_REF"
