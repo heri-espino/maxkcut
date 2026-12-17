@@ -96,7 +96,8 @@ jobs:
           $envs=(& $conda env list --json | Out-String | ConvertFrom-Json).envs
           $prefix=@($envs | Where-Object { (Split-Path $_ -Leaf) -in @('maxkcut-eva047','maxkcut-eva049','maxkcut-eva057','maxkcut-eva058') -and (Test-Path (Join-Path $_ 'python.exe')) }) | Select-Object -First 1
           if (-not $prefix) { throw 'Existing numerical environment unavailable; no VM-wide installation attempted' }
-          Add-Content $env:GITHUB_ENV "E061_PYTHON=$(Join-Path $prefix 'python.exe')"
+          Add-Content $env:GITHUB_ENV "E061_CONDA=$conda"
+          Add-Content $env:GITHUB_ENV "E061_PREFIX=$prefix"
       - name: Execute signed-weight six-method pilot
         run: |
           $ErrorActionPreference='Stop'
@@ -109,9 +110,9 @@ jobs:
           $report=Join-Path $env:RUNNER_TEMP "e061-pilot-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
           New-Item -ItemType Directory -Force -Path $report | Out-Null
           Add-Content $env:GITHUB_ENV "E061_REPORT=$report"
-          & $env:E061_PYTHON -u scripts/experiment058_rounding.py test
-          if ($LASTEXITCODE -ne 0) { throw 'Historical six-method numerical regression failed' }
-          & $env:E061_PYTHON -u scripts/experiment061_biqmac.py pilot --archive (Join-Path $env:RUNNER_TEMP 'e061-input\mac_all.tar.gz') --catalog (Join-Path $env:RUNNER_TEMP 'e061-input\catalog.json') --archive-root $durable --output $report --starts 2
+          & $env:E061_CONDA run --no-capture-output --prefix $env:E061_PREFIX python -X faulthandler -u scripts/experiment058_rounding.py test
+          if ($LASTEXITCODE -ne 0) { throw "Historical six-method numerical regression failed: exit $LASTEXITCODE" }
+          & $env:E061_CONDA run --no-capture-output --prefix $env:E061_PREFIX python -X faulthandler -u scripts/experiment061_biqmac.py pilot --archive (Join-Path $env:RUNNER_TEMP 'e061-input\mac_all.tar.gz') --catalog (Join-Path $env:RUNNER_TEMP 'e061-input\catalog.json') --archive-root $durable --output $report --starts 2
           if ($LASTEXITCODE -ne 0) { throw 'Pilot incomplete; durable VM checkpoints remain' }
       - uses: actions/upload-artifact@v4
         if: always() && env.E061_REPORT != ''
