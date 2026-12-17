@@ -13,12 +13,13 @@ COLORS = {'column': '#c5dfeb', 'row': '#f4cda9', 'ns': '#e9e9e9'}
 def plot(source, output):
     with source.open(newline='') as f:
         rows = list(csv.DictReader(f))
-    assert len(rows) == 30
+    assert len(rows) in (30, 45)
+    three = len(rows) == 45
     plt.rcParams.update({'font.family':'STIXGeneral', 'font.size':10, 'pdf.fonttype':42})
-    fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.85))
+    fig, axes = plt.subplots(1, 3 if three else 2, figsize=(10.8 if three else 7.4, 3.85))
     fig.subplots_adjust(left=.115, right=.985, top=.80, bottom=.18, wspace=.40)
     counts = {}
-    for ax, cohort, title in zip(axes, ['G-set','SNAP'], ['(a) G-set ($n=71$)', '(b) SNAP/DIMACS10 ($n=14$)']):
+    for ax, cohort, title in zip(axes, ['G-set','SNAP','Biq Mac'], ['(a) G-set ($n=71$)', '(b) SNAP/DIMACS10 ($n=14$)', '(c) Biq Mac pilot ($n=3$)']):
         rr = [r for r in rows if r['cohort'] == cohort]
         assert len(rr) == 15
         assert {(r['A'],r['B']) for r in rr} == set(combinations(NAMES,2))
@@ -49,7 +50,7 @@ def plot(source, output):
         for sp in ax.spines.values():sp.set_visible(False)
         ax.text(.5,-.055,f'{counts[cohort]}/15 significant',transform=ax.transAxes,ha='center',va='top',fontsize=10)
         ax.set_title(title,pad=42,fontsize=12)
-    assert counts == {'G-set':14,'SNAP':9}
+    assert counts == ({'G-set':14,'SNAP':9,'Biq Mac':0} if three else {'G-set':14,'SNAP':9})
     handles=[Patch(facecolor=COLORS[k],label=l) for k,l in [('column','Column favored'),('row','Row favored'),('ns','Not significant')]]
     fig.legend(handles=handles,loc='lower center',bbox_to_anchor=(.5,.012),ncol=3,frameon=False,fontsize=10,handlelength=1.3,columnspacing=1.8)
     output.parent.mkdir(parents=True,exist_ok=True)
