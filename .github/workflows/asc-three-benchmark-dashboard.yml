@@ -5,6 +5,8 @@ on:
     paths:
       - .github/workflows/asc-three-benchmark-dashboard.yml
       - scripts/plot_three_benchmark_dashboard.py
+      - scripts/experiment061_pilot_holm.py
+      - scripts/plot_wilcoxon_holm.py
       - papers/applied-soft-computing/main.tex
       - papers/applied-soft-computing/sections/10-experimental-methodology.tex
       - papers/applied-soft-computing/sections/11-computational-results.tex
@@ -14,7 +16,7 @@ permissions:
   actions: read
 concurrency:
   group: asc-three-benchmark-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 jobs:
   report:
     if: github.repository == 'heri-espino/maxkcut' && github.ref == 'refs/heads/paper/three-benchmark-dashboard' && github.actor != 'github-actions[bot]'
@@ -31,6 +33,10 @@ jobs:
           sparse-checkout: |
             /papers/applied-soft-computing/
             /scripts/plot_three_benchmark_dashboard.py
+            /scripts/experiment061_pilot_holm.py
+            /scripts/plot_wilcoxon_holm.py
+            /results/experiment059-wilcoxon/pairwise.csv
+            /results/experiment059-wilcoxon/holm-figure.json
             /results/snap/experiment058-rank100/dashboard/benchmark_wall_ns.npz
             /results/experiment059-wilcoxon/gset-figure-style.json
             /results/experiment059-wilcoxon/snap-figure-style.json
@@ -51,6 +57,7 @@ jobs:
           python -m pip install numpy==2.2.6 matplotlib==3.10.8
           python -m py_compile scripts/plot_three_benchmark_dashboard.py
           python -u scripts/plot_three_benchmark_dashboard.py --pilot "$RUNNER_TEMP/e061-compact"
+          python -u scripts/experiment061_pilot_holm.py --pilot "$RUNNER_TEMP/e061-compact"
           python - <<'PY'
           import hashlib,json,pathlib
           p=pathlib.Path("papers/applied-soft-computing/figures/three-benchmark-median-dashboard")
@@ -85,11 +92,11 @@ jobs:
               assert phrase in s,phrase
           t=Path("sections/11-computational-results.tex").read_text()
           figures=re.findall(r'\\includegraphics\[[^]]*\]\{([^}]+)\}',t)
-          assert figures==["figures/three-benchmark-median-dashboard.pdf","figures/wilcoxon-holm.pdf"],figures
+          assert figures==["figures/three-benchmark-median-dashboard.pdf","figures/wilcoxon-holm-three-cohorts.pdf"],figures
           assert t.count("three-benchmark-dashboard")>=3
-          assert "no Biq Mac inferential tests" in t.lower() or "No Biq Mac inferential tests" in t
+          assert "all 15 Holm-adjusted probabilities equal one" in t
           assert "signed" in t
-          print("PASS three-panel figure referenced, original Holm figure preserved")
+          print("PASS three-panel figure referenced, three-cohort Holm figure verified")
           PY
           mkdir -p "$RUNNER_TEMP/rendered"
           pdftoppm -r 120 -png main.pdf "$RUNNER_TEMP/rendered/page"
@@ -102,7 +109,8 @@ jobs:
             papers/applied-soft-computing/main.log
             papers/applied-soft-computing/figures/three-benchmark-median-dashboard.pdf
             papers/applied-soft-computing/figures/three-benchmark-median-dashboard.png
-            results/experiment061-biqmac/paper-dashboard/receipt.json
+            results/experiment061-biqmac/paper-dashboard/
+            papers/applied-soft-computing/figures/wilcoxon-holm-three-cohorts.*
             ${{ runner.temp }}/rendered/
           if-no-files-found: warn
           retention-days: 90
@@ -117,7 +125,8 @@ jobs:
             papers/applied-soft-computing/main.pdf \
             papers/applied-soft-computing/figures/three-benchmark-median-dashboard.pdf \
             papers/applied-soft-computing/figures/three-benchmark-median-dashboard.png \
-            results/experiment061-biqmac/paper-dashboard/receipt.json
+            results/experiment061-biqmac/paper-dashboard/ \
+            papers/applied-soft-computing/figures/wilcoxon-holm-three-cohorts.*
           git diff --cached --check
           git diff --cached --quiet || git commit -m "Publish verified ASC three-cohort dashboard and compiled draft PDF"
           git push origin HEAD:"$GITHUB_REF_NAME"
