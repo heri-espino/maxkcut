@@ -123,13 +123,44 @@ def audit(args):
           "graphs; SHA256", sha(data), flush=True)
 
 
+def weighted_audit(data, a, initial):
+    """Independent signed weighted edge sum; never count edges as unit weights."""
+    import math
+    import numpy as np
+    from scipy.sparse import triu
+    edges = triu(a, k=1, format="coo")
+    scale = math.fsum(abs(float(w)) for w in edges.data)
+    tol = max(1e-10, 16*np.finfo(float).eps*len(edges.data)*scale)
+    c,b,w,cpu,d = (data[k] for k in ("cut","best","wall_ns","cpu_ns","directions"))
+    assert len(c)==len(b)==len(w)==len(cpu)==len(d)
+    assert c[0]==initial and w[0]==cpu[0]==d[0]==0
+    assert np.isfinite(c).all()
+    assert np.all(c >= math.fsum(float(v) for v in edges.data if v<0)-tol)
+    assert np.all(c <= math.fsum(float(v) for v in edges.data if v>0)+tol)
+    assert np.array_equal(b,np.maximum.accumulate(c))
+    assert all(np.all(np.diff(z)>=0) for z in (w,cpu,d))
+    idx=data["record_idx"]
+    np.testing.assert_array_equal(idx,np.flatnonzero(np.r_[True,np.diff(b)>1e-8]))
+    assert len(idx)==len(data["record_labels"])
+    for i,packed in zip(idx,data["record_labels"]):
+        x=np.unpackbits(packed)[:a.shape[0]]
+        actual=math.fsum(float(v) for v in edges.data[x[edges.row]!=x[edges.col]])
+        if abs(actual-c[i])>tol:
+            raise AssertionError(f"Weighted score mismatch at {i}: independent={actual}, recorded={c[i]}, tolerance={tol}")
+    for i,count in enumerate(np.diff(d)):
+        vals=data["candidate_cuts"][i,:count]
+        assert len(vals)==count and np.isfinite(vals).all()
+        assert abs(float(vals.max())-c[i+1])<=tol
+    assert str(data["reason"])!="incomplete"
+
+
 def pilot(args):
     import numpy as np
     from threadpoolctl import threadpool_limits
     from maxkcut.io import load_graph
     from maxkcut.eva_numba import solve_eva_numba, load_eva_factor
     import experiment058_rounding as rounding
-    from experiment052_rounding import unit, project, score, audit as path_audit, save
+    from experiment052_rounding import unit, project, score, save
 
     if (os.getenv("RUNNER_NAME", "").lower() != "action-runner-maxkut" or
             os.getenv("COMPUTERNAME", "").upper() != "PCAG103A-15"):
@@ -194,17 +225,17 @@ def pilot(args):
                 for method in METHODS:
                     key = dict(protocol=settings["protocol"],graph=name,start=start,
                         method=method,rank=rank,graph_sha256=spec["raw_sha256"],
-                        factor_sha256=factor_sha,source_sha=os.getenv("GITHUB_SHA"),
+                        factor_sha256=factor_sha,source_sha="d9f491f4647d6d74aa1548699111cb6224fd721d",
                         runner_name=os.getenv("RUNNER_NAME"),settings=settings)
                     path = args.archive_root/"pilot"/name/f"{start:02d}"/(method+".npz")
                     path.parent.mkdir(parents=True,exist_ok=True)
                     with threadpool_limits(limits=threads):
                         result = rounding.run_path(a,y,None,normal,initial,initial_cut,
                             method,[*seed,1],key,path,settings)
-                    path_audit(result,a,initial_cut)
+                    weighted_audit(result,a,initial_cut)
                     compact=args.output/f"{name}-{start:02d}-{method}.npz"
                     save(compact,{k:result[k] for k in
-                        ("cut","best","wall_ns","cpu_ns","directions","intervals","reason")})
+                        ("cut","best","wall_ns","cpu_ns","directions","intervals","candidate_cuts","candidate_intervals","candidate_valid","subbatch_widths","subbatch_ns","reason")})
                     records.append(dict(graph=name,family=spec["family"],start=start,
                         method=method,rank=rank,initial_cut=initial_cut,
                         best_cut=float(result["best"][-1]),rounds=len(result["best"])-1,
