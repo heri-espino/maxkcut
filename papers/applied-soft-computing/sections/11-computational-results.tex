@@ -1,24 +1,20 @@
 \section{Computational results}
 \label{sec:parallel-six}
 \paragraph{G-set.}
-All four sweep methods improve terminal mean reference quality over both baselines: GW 93.877\%, KMeansNM 93.824\%, HS 95.386\%, CHS 95.514\%, PHS32 95.825\%, PHS96 95.952\%. Centroid guidance improves HS by 0.128 percentage points (95\% graph-bootstrap interval 0.084--0.176); PHS96 improves PHS32 by 0.127 points (0.100--0.155). Best observed rounding-only cuts match the frozen reference on G48, G49 and G50 and remain below it on the remaining 68. Figure~\ref{fig:seconds-median} displays median quality versus elapsed seconds.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/gset-seconds-median-log.pdf}
-\caption{G-set: median of graphwise median incumbent quality versus elapsed rounding seconds (logarithmic time window $10^{-5}$--$10^1$ s; cropped archived trajectories; 71 graphs, 30 starts).}
-\label{fig:seconds-median}
-\end{figure}
+All four sweep methods improve terminal mean reference quality over both baselines: GW 93.877\%, KMeansNM 93.824\%, HS 95.386\%, CHS 95.514\%, PHS32 95.825\%, PHS96 95.952\%. Centroid guidance improves HS by 0.128 percentage points (95\% graph-bootstrap interval 0.084--0.176); PHS96 improves PHS32 by 0.127 points (0.100--0.155). Best observed rounding-only cuts match the frozen reference on G48, G49 and G50 and remain below it on the remaining 68. Figure~\ref{fig:three-benchmark-dashboard} displays the three independent cohorts without pooling their time scales or reference definitions.
 
 \paragraph{SNAP/DIMACS10.}
-All 15 rank-100 EVA factors and 90 rounding trajectories completed; six factors met the angular tolerance and nine reached the solver time target. The corresponding terminal means on 14 reference-bearing graphs are 100.170\%, 100.178\%, 100.238\%, 100.248\%, 100.251\% and 100.259\%, in the same method order. CHS wins six graphs outright, PHS32 three and PHS96 five; all methods tie on adaptive at 13,624,320. On Great Britain, rank-100 EVA plus PHS96 reaches 7,965,932, exceeding the strongest published Table~3 cut (7,912,861, EVA rank 25) by 53,071 edges. This compares independent pipelines, not identical published factors. Figure~\ref{fig:snap-wall-median} shows the corresponding median time profile.
+All 15 rank-100 EVA factors and 90 rounding trajectories completed; six factors met the angular tolerance and nine reached the solver time target. The corresponding terminal means on 14 reference-bearing graphs are 100.170\%, 100.178\%, 100.238\%, 100.248\%, 100.251\% and 100.259\%, in the same method order. CHS wins six graphs outright, PHS32 three and PHS96 five; all methods tie on adaptive at 13,624,320. On Great Britain, rank-100 EVA plus PHS96 reaches 7,965,932, exceeding the strongest published Table~3 cut (7,912,861, EVA rank 25) by 53,071 edges. This compares independent pipelines, not identical published factors. The middle panel of Figure~\ref{fig:three-benchmark-dashboard} shows the SNAP median time profile.
 
-\begin{figure}[t]
+\paragraph{Biq Mac pilot.}
+A separate native Max-Cut pilot on three Biq Mac instances (g05\_100.0, pm1d\_100.0 and t2g10\_5555) completed 36 independently audited trajectories: three graphs, two paired starts and six methods. Their signed edge weights are retained in the original cut objective. The largest observed pilot cuts are 1,428, 337 and 6,033,914, respectively. PHS96 attains or ties these observed pilot maxima on each graph; this is an exploratory result, not a comparison with certified optima or a statistical claim about all 178 Biq Mac instances. The right panel of Figure~\ref{fig:three-benchmark-dashboard} uses graph-specific \emph{best observed pilot cuts} as denominators, rather than the historical feasible references used for G-set and SNAP. Frozen source trajectories and hashes are available from the successful Experiment061 \url{https://github.com/heri-espino/maxkcut/actions/runs/50081481935}.
+
+\begin{figure*}[t]
 \centering
-\includegraphics[width=\columnwidth]{figures/snap-seconds-median-log.pdf}
-\caption{SNAP/DIMACS10: median incumbent reference quality versus elapsed rounding seconds (logarithmic time window $10^{-1}$--$10^3$ s; incumbent at the left boundary includes earlier completed work; 14 reference-bearing graphs, one start).}
-\label{fig:snap-wall-median}
-\end{figure}
+\includegraphics[width=\textwidth]{figures/three-benchmark-median-dashboard.pdf}
+\caption{Three independent six-method median incumbent convergence profiles (measured elapsed rounding seconds; logarithmic horizontal axes). Left: 71 G-set graphs, 30 paired starts per graph, normalized to frozen historical feasible cuts, cropped to $10^{-5}$--$10^1$\,s. Center: 14 reference-bearing SNAP/DIMACS10 graphs, one start per graph, normalized to published feasible cuts, cropped to $10^{-1}$--$10^3$\,s. Right: three signed-weight Biq Mac \emph{pilot} graphs, two paired starts per graph, normalized to each graph's maximum cut observed across all 12 pilot paths; the positive display boundary retains the initial incumbent at $t=0$. Each curve is the median across graphs of within-graph start medians. These normalization denominators, sample sizes, factor ranks, stopping policies and horizontal display windows differ: heights and apparent convergence rates are not directly comparable across panels. No Biq Mac inferential tests were performed.}
+\label{fig:three-benchmark-dashboard}
+\end{figure*}
 
 The archived time profiles exhibit later improvements on SNAP than on G-set. To investigate whether this reflects clock setup rather than search cost, Experiment060 repeated the first ten GW and HS rounds on Amazon (334,863 vertices, 925,872 edges) using the frozen rank-100 factor and identical initialization, twice per condition \citep{e060timing}. Excluding preflight changed median first-round latency from 28.10 to 28.71\,ms (GW) and from 130.91 to 128.66\,ms (HS); real-graph warm-up yielded 29.80 and 134.64\,ms, respectively. The original certification scan took approximately 1\,ms, and all cut prefixes reproduced exactly. Thus neither tested overhead explains the orders-of-magnitude onset difference on this instance; the larger graph workloads are consistent with the observed latencies. This limited diagnostic does not establish a common kernel-timing protocol or isolate the causes across all graphs. We retain the original elapsed times.
 
