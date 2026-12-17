@@ -60,7 +60,7 @@ jobs:
     timeout-minutes: 330
     defaults:
       run:
-        shell: pwsh
+        shell: powershell -NoProfile -command ". '{0}'"
     steps:
       - name: Verify idle designated Windows runner
         run: |
@@ -72,6 +72,12 @@ jobs:
         with:
           lfs: false
           persist-credentials: false
+          sparse-checkout: |
+            scripts/
+            src/
+            configs/
+            pyproject.toml
+          sparse-checkout-cone-mode: false
       - uses: actions/download-artifact@v4
         with:
           name: e061-validated-official-input
@@ -108,7 +114,7 @@ jobs:
           & $env:E061_PYTHON -u scripts/experiment061_biqmac.py pilot --archive (Join-Path $env:RUNNER_TEMP 'e061-input\mac_all.tar.gz') --catalog (Join-Path $env:RUNNER_TEMP 'e061-input\catalog.json') --archive-root $durable --output $report --starts 2
           if ($LASTEXITCODE -ne 0) { throw 'Pilot incomplete; durable VM checkpoints remain' }
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && env.E061_REPORT != ''
         with:
           name: e061-pilot-receipts-${{ github.run_attempt }}
           path: ${{ env.E061_REPORT }}/
