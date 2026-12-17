@@ -1,0 +1,123 @@
+name: ASC three-benchmark median dashboard (report only)
+on:
+  push:
+    branches: [paper/three-benchmark-dashboard]
+    paths:
+      - .github/workflows/asc-three-benchmark-dashboard.yml
+      - scripts/plot_three_benchmark_dashboard.py
+      - papers/applied-soft-computing/main.tex
+      - papers/applied-soft-computing/sections/10-experimental-methodology.tex
+      - papers/applied-soft-computing/sections/11-computational-results.tex
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: asc-three-benchmark-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  report:
+    if: github.repository == 'heri-espino/maxkcut' && github.ref == 'refs/heads/paper/three-benchmark-dashboard' && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+          sparse-checkout: |
+            /papers/applied-soft-computing/
+            /scripts/plot_three_benchmark_dashboard.py
+            /results/snap/experiment058-rank100/dashboard/benchmark_wall_ns.npz
+            /results/experiment059-wilcoxon/gset-figure-style.json
+            /results/experiment059-wilcoxon/snap-figure-style.json
+          sparse-checkout-cone-mode: false
+      - name: Import the immutable successful E061 36-path pilot artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: e061-pilot-receipts-1
+          repository: heri-espino/maxkcut
+          run-id: 50081481935
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: ${{ runner.temp }}/e061-compact
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Render exact-source three-benchmark dashboard without optimization
+        run: |
+          python -m pip install numpy==2.2.6 matplotlib==3.10.8
+          python -m py_compile scripts/plot_three_benchmark_dashboard.py
+          python -u scripts/plot_three_benchmark_dashboard.py --pilot "$RUNNER_TEMP/e061-compact"
+          python - <<'PY'
+          import hashlib,json,pathlib
+          p=pathlib.Path("papers/applied-soft-computing/figures/three-benchmark-median-dashboard")
+          r=json.loads(pathlib.Path("results/experiment061-biqmac/paper-dashboard/receipt.json").read_text())
+          assert r["no_optimization_rerun"] and r["biqmac"]["run_id"]==50081481935
+          assert r["biqmac"]["graph_names"]==["g05_100.0","pm1d_100.0","t2g10_5555"]
+          assert len(r["biqmac"]["compact_sha256"])==36
+          for ext in ("pdf","png"):
+              data=(p.with_suffix("."+ext)).read_bytes()
+              assert hashlib.sha256(data).hexdigest()==r["figure_"+ext+"_sha256"]
+          assert p.with_suffix(".pdf").stat().st_size>10000
+          assert p.with_suffix(".png").stat().st_size>10000
+          print("PASS immutable E061 source, all 36 path hashes, PDF and PNG image hashes")
+          PY
+          python papers/applied-soft-computing/check_references.py
+      - name: Install identical Elsevier CAS LaTeX build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends latexmk texlive-latex-base texlive-latex-recommended texlive-latex-extra texlive-science texlive-publishers texlive-fonts-recommended texlive-fonts-extra poppler-utils
+      - name: Compile and inspect full two-column ASC manuscript
+        working-directory: papers/applied-soft-computing
+        run: |
+          latexmk -pdf -interaction=nonstopmode -halt-on-error -file-line-error main.tex
+          if grep -E 'LaTeX Warning: (Reference|Citation).*undefined|There were undefined references|There were undefined citations' main.log; then exit 1; fi
+          pdfinfo main.pdf
+          pdftotext main.pdf "$RUNNER_TEMP/manuscript.txt"
+          python - <<'PY'
+          from pathlib import Path
+          import os,re
+          s=" ".join((Path(os.environ["RUNNER_TEMP"])/"manuscript.txt").read_text().split())
+          for phrase in ("G-set","SNAP","Biq Mac pilot","Experiment061","Wilcoxon","Holm","7,965,932","100.259","95.952"):
+              assert phrase in s,phrase
+          t=Path("sections/11-computational-results.tex").read_text()
+          figures=re.findall(r'\\includegraphics\[[^]]*\]\{([^}]+)\}',t)
+          assert figures==["figures/three-benchmark-median-dashboard.pdf","figures/wilcoxon-holm.pdf"],figures
+          assert t.count("three-benchmark-dashboard")>=3
+          assert "no Biq Mac inferential tests" in t.lower() or "No Biq Mac inferential tests" in t
+          assert "signed" in t
+          print("PASS three-panel figure referenced, original Holm figure preserved")
+          PY
+          mkdir -p "$RUNNER_TEMP/rendered"
+          pdftoppm -r 120 -png main.pdf "$RUNNER_TEMP/rendered/page"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: asc-three-cohort-dashboard
+          path: |
+            papers/applied-soft-computing/main.pdf
+            papers/applied-soft-computing/main.log
+            papers/applied-soft-computing/figures/three-benchmark-median-dashboard.pdf
+            papers/applied-soft-computing/figures/three-benchmark-median-dashboard.png
+            results/experiment061-biqmac/paper-dashboard/receipt.json
+            ${{ runner.temp }}/rendered/
+          if-no-files-found: warn
+          retention-days: 90
+      - name: Publish source-linked PDF, figure and full numerical provenance on draft branch only
+        run: |
+          set -euo pipefail
+          git fetch origin "$GITHUB_REF_NAME"
+          test "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add --sparse -f \
+            papers/applied-soft-computing/main.pdf \
+            papers/applied-soft-computing/figures/three-benchmark-median-dashboard.pdf \
+            papers/applied-soft-computing/figures/three-benchmark-median-dashboard.png \
+            results/experiment061-biqmac/paper-dashboard/receipt.json
+          git diff --cached --check
+          git diff --cached --quiet || git commit -m "Publish verified ASC three-cohort dashboard and compiled draft PDF"
+          git push origin HEAD:"$GITHUB_REF_NAME"
