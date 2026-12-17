@@ -54,10 +54,9 @@ def catalog(data: bytes) -> tuple[list[dict], dict[str, bytes]]:
     with tarfile.open(fileobj=io.BytesIO(data), mode="r:gz") as tar:
         for member in tar:
             if not member.isfile(): continue
-            parts = [part.lower() for part in Path(member.name.replace("\\", "/")).parts]
-            if not any(parts[i] == "mac" and parts[i+1] in ("rudy", "ising")
-                       for i in range(len(parts)-1)):
-                continue
+            # mac_all.tar.gz is the official Mac-only archive. Its internal
+            # directory layout need not contain a literal Mac/rudy prefix.
+            # Strict full-name whitelist below excludes non-graph files.
             name = Path(member.name).name
             family = family_of(name)
             if family is None: continue
